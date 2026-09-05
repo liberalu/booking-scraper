@@ -32,6 +32,7 @@ final class ItemValidator
         ?array $attributeSchema = null,
         IssueBuffer $issues = new IssueBuffer,
     ): array {
+        $parsed = self::scrubEncoding($parsed);
 
         if (array_key_exists('price', $parsed) && $parsed['price'] !== null) {
             $price = self::decimal($parsed['price']);
@@ -394,5 +395,35 @@ final class ItemValidator
         }
 
         return $strings;
+    }
+
+    /**
+     * PostgreSQL rejects the whole row for one invalid byte, and a book that
+     * cannot be persisted quietly goes stale. Scrub rather than reject.
+     *
+     * @param  ParsedItem  $parsed
+     * @return ParsedItem
+     */
+    private static function scrubEncoding(array $parsed): array
+    {
+        foreach ($parsed as $key => $value) {
+            $parsed[$key] = self::scrubValue($value);
+        }
+
+        return $parsed;
+    }
+
+    private static function scrubValue(mixed $value): mixed
+    {
+        if (is_string($value)) {
+            return mb_check_encoding($value, 'UTF-8') ? $value : mb_scrub($value, 'UTF-8');
+        }
+        if (is_array($value)) {
+            foreach ($value as $key => $nested) {
+                $value[$key] = self::scrubValue($nested);
+            }
+        }
+
+        return $value;
     }
 }

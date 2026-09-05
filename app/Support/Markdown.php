@@ -11,7 +11,13 @@ use DOMText;
 
 final class Markdown
 {
-    private const string BLANKS = " \t\n\r\0\x0B\u{00A0}";
+    /**
+     * Whitespace as Python's str.strip() sees it, incl. NBSP. Never hand this
+     * to trim(): it works byte-wise, and NBSP's lead byte 0xC2 is shared with
+     * every U+0080–U+00BF character — trim() turned "·" into a lone 0xB7 and
+     * PostgreSQL rejected the row as invalid UTF-8.
+     */
+    private const string BLANKS = '[ \t\n\r\0\x0B\x{00A0}]';
 
     private const string BREAK = "  \n";
 
@@ -138,8 +144,8 @@ final class Markdown
             return $inner === '' ? '' : ' ';
         }
 
-        $lead = ltrim($inner, self::BLANKS) !== $inner ? ' ' : '';
-        $tail = rtrim($inner, self::BLANKS) !== $inner ? ' ' : '';
+        $lead = self::ltrimBlanks($inner) !== $inner ? ' ' : '';
+        $tail = self::rtrimBlanks($inner) !== $inner ? ' ' : '';
 
         return $lead.$marker.$trimmed.$marker.$tail;
     }
@@ -150,14 +156,24 @@ final class Markdown
         $trimmed = $endsWithBreak
             ? rtrim($inner, " \t\n\r\0\x0B")
             : self::pyTrim($inner);
-        $trimmed = ltrim($trimmed, self::BLANKS);
+        $trimmed = self::ltrimBlanks($trimmed);
 
         return $trimmed === '' ? '' : $trimmed."\n\n";
     }
 
     private static function pyTrim(string $text): string
     {
-        return trim($text, self::BLANKS);
+        return self::rtrimBlanks(self::ltrimBlanks($text));
+    }
+
+    private static function ltrimBlanks(string $text): string
+    {
+        return preg_replace('/^'.self::BLANKS.'+/u', '', $text) ?? $text;
+    }
+
+    private static function rtrimBlanks(string $text): string
+    {
+        return preg_replace('/'.self::BLANKS.'+$/u', '', $text) ?? $text;
     }
 
     private static function isBlank(string $text): bool

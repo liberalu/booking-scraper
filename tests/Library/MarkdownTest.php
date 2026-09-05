@@ -17,6 +17,16 @@ final class MarkdownTest extends TestCase
         return json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
     }
 
+    public function test_nbsp_trimming_keeps_neighbouring_latin1_range_characters_intact(): void
+    {
+        // "·" is C2 B7 and NBSP is C2 A0; a byte-wise trim on NBSP ate the C2 of "·"
+        // and every vaga description with a "·" bullet failed to persist as invalid UTF-8.
+        $markdown = Markdown::fromHtml("<p>jus:</p><p>\u{00A0}</p><p>\u{00B7}\u{00A0}\u{00A0} 8 paprastus</p>");
+
+        self::assertTrue(mb_check_encoding($markdown, 'UTF-8'));
+        self::assertStringContainsString("\u{00B7}", $markdown);
+    }
+
     public function test_every_description_converts_as_markdownify_does(): void
     {
         $checked = 0;
