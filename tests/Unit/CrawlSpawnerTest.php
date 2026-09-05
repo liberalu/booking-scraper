@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use App\Runs\RunLaunchRequest;
 use App\Runs\RunPhase;
 use App\Support\CrawlSpawner;
+use App\Support\Database;
 use InvalidArgumentException;
 use RuntimeException;
 use Tests\TestCase;
@@ -118,6 +119,18 @@ final class CrawlSpawnerTest extends TestCase
             chmod($dir, 0700);
             rmdir($dir);
         }
+    }
+
+    public function test_spawns_target_the_database_the_process_was_booted_with(): void
+    {
+        $dsn = getenv('TEST_DATABASE_URL');
+        self::assertIsString($dsn);
+        // Database::boot() is what bin/crawl does: it makes a bare container the
+        // global one, so config('database.default') is gone from here on — the
+        // post-phase validate spawn used to fail on that inside every crawl.
+        Database::boot($dsn);
+
+        self::assertSame($dsn, $this->app->make(CrawlSpawner::class)->databaseUrl());
     }
 
     /** @return list<string> */

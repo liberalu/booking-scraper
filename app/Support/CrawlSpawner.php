@@ -233,8 +233,15 @@ final class CrawlSpawner implements RunLauncher
         return $path;
     }
 
-    private function databaseUrl(): string
+    public function databaseUrl(): string
     {
+        // A crawl child has no Laravel config — bin/crawl boots only the
+        // Capsule — but it knows the DSN it was itself started with, and the
+        // post-phase validate / chain must go to that same database.
+        $booted = Database::bootedDsn();
+        if ($booted !== null) {
+            return $booted;
+        }
         $connection = config('database.default');
         if (! is_string($connection) || $connection === '') {
             throw new RuntimeException('The default database connection is not configured.');
