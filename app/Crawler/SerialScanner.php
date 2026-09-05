@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\Repositories\CanonicalBookRepository;
+use App\Repositories\DiscoveredUrlRepository;
 use App\Runs\ProgressReporter;
 use App\Support\Config;
 use App\Support\ParserRegistry;
@@ -23,6 +24,7 @@ final readonly class SerialScanner
         private ?Watchdog $watchdog = null,
         private CanonicalBookRepository $canonical = new CanonicalBookRepository,
         private ProgressReporter $progress = new ProgressReporter,
+        private DiscoveredUrlRepository $urls = new DiscoveredUrlRepository,
     ) {}
 
     /**
@@ -102,6 +104,9 @@ final readonly class SerialScanner
 
                 if (($parsed['is_book_product'] ?? false) !== true) {
                     $tally['non_product']++;
+                    // Same bookkeeping as the roach path: a former product page
+                    // that stopped being one counts towards delisting.
+                    $this->urls->markNonProduct($this->shopId, $url, $this->runId);
 
                     continue;
                 }

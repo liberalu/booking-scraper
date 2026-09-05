@@ -62,4 +62,29 @@ final class DiscoveredUrlUnreachableTest extends TestCase
         self::assertSame('product', $back->url_type);
         self::assertSame(0, $back->fail_count);
     }
+
+    public function test_a_product_page_that_stops_being_a_product_counts_as_a_miss(): void
+    {
+        $url = 'https://unreachable.test/replaced';
+        $bookId = DB::table('shop_books')->insertGetId([
+            'shop_id' => $this->shopId, 'url' => $url, 'title' => 'Replaced', 'type' => 'book',
+            'match_status' => 'unmatched', 'is_active' => true, 'in_stock' => true,
+            'first_seen_at' => Date::now('UTC'), 'last_seen_at' => Date::now('UTC'),
+        ], 'id');
+        DB::table('discovered_urls')->insert([
+            'shop_id' => $this->shopId, 'url' => $url, 'normalized_url' => $url, 'source' => 'sitemap',
+            'url_type' => 'product', 'fail_count' => 0, 'first_seen_at' => Date::now('UTC'),
+            'last_seen_at' => Date::now('UTC'), 'shop_book_id' => $bookId,
+        ]);
+        $urls = new DiscoveredUrlRepository;
+
+        $urls->markNonProduct($this->shopId, $url);
+        $urls->markNonProduct($this->shopId, $url);
+        self::assertSame('product', DB::table('discovered_urls')->where('url', $url)->value('url_type'), 'two misses keep the type');
+
+        $row = $urls->markNonProduct($this->shopId, $url);
+        self::assertNotNull($row);
+        self::assertSame('unreachable', $row->url_type);
+        self::assertFalse((bool) DB::table('shop_books')->where('id', $bookId)->value('is_active'));
+    }
 }

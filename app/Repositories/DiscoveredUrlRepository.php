@@ -124,10 +124,19 @@ final class DiscoveredUrlRepository
         if ($row === null) {
             return null;
         }
+        $this->recordMiss($row, $httpStatus, $runId);
+        $row->save();
+
+        return $row;
+    }
+
+    private function recordMiss(DiscoveredUrl $row, int $httpStatus, ?int $runId): void
+    {
         $now = Date::now('UTC');
         $row->fail_count++;
         $row->last_http_status = $httpStatus;
         $row->last_checked_at = $now;
+        $row->last_seen_at = $now;
         if ($runId !== null) {
             $row->last_seen_run_id = $runId;
         }
@@ -139,9 +148,6 @@ final class DiscoveredUrlRepository
                     ->update(['is_active' => false, 'inactive_since' => $now]);
             }
         }
-        $row->save();
-
-        return $row;
     }
 
     /** @param list<array{key: string, points: int}> $reasons */
@@ -162,14 +168,19 @@ final class DiscoveredUrlRepository
             return null;
         }
 
-        if ($row->url_type !== 'product') {
+        if ($row->url_type === 'product') {
+            // A page that used to be a product and now is not: the shop replaced
+            // or removed it (WooCommerce and Cloudflare both answer 200 with a
+            // "nothing here" page). Count it like a 404 rather than flip the type.
+            $this->recordMiss($row, 200, $runId);
+        } else {
             $row->url_type = 'non_product';
-        }
-        $row->last_checked_at = $now;
-        $row->last_seen_at = $now;
-        $row->last_http_status = 200;
-        if ($runId !== null) {
-            $row->last_seen_run_id = $runId;
+            $row->last_checked_at = $now;
+            $row->last_seen_at = $now;
+            $row->last_http_status = 200;
+            if ($runId !== null) {
+                $row->last_seen_run_id = $runId;
+            }
         }
         $row->save();
 
