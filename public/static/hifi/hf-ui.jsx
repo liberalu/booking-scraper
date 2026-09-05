@@ -478,7 +478,9 @@ function HFFilter({
                     boxShadow: "0 1px 2px rgba(16,24,40,.03)",
                 }}
             >
-                <span style={{ color: "var(--hf-ink3)" }}>{label}:</span>
+                {label ? (
+                    <span style={{ color: "var(--hf-ink3)" }}>{label}:</span>
+                ) : null}
                 <span
                     style={{
                         color: isActive
