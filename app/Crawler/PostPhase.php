@@ -6,6 +6,7 @@ namespace App\Crawler;
 
 use App\Contracts\RunLauncher;
 use App\Models\CronJob;
+use App\Repositories\MatchingRepository;
 use App\Repositories\PostPhaseRepository;
 use App\Runs\RunEvent;
 use App\Runs\RunFailsafe;
@@ -48,6 +49,13 @@ final readonly class PostPhase
 
         try {
             $linked = $this->matcher->isbnMatch($shopName);
+            if (MatchingRepository::synthesisEnabled()) {
+                // New ISBNs get a canonical right away instead of sitting in
+                // unmatched_has_isbn until somebody runs a manual match.
+                $synthesised = $this->matcher->synthesise();
+                $linked += $this->matcher->isbnMatch($shopName);
+                printf("post-phase: synthesised %d canonical(s)\n", $synthesised);
+            }
             printf("post-phase: ISBN-match linked %d shop_book(s)\n", $linked);
         } catch (Throwable $e) {
             fwrite(STDERR, "post-phase: ISBN-match failed: {$e->getMessage()}\n");

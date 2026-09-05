@@ -22,8 +22,7 @@ final class MatchingRepository
     /** @return array{books_linked: int, authors_linked: int, books_synthesized: int} */
     public function run(string $shopName, ?bool $synthesis = null): array
     {
-        $flag = getenv('MATCH_SYNTHESIS_ENABLED');
-        $synthesis ??= ($flag === false ? '0' : $flag) === '1';
+        $synthesis ??= self::synthesisEnabled();
 
         $booksLinked = $this->isbnMatch($shopName);
         $authorsLinked = $this->authorBackfill($shopName);
@@ -40,6 +39,11 @@ final class MatchingRepository
             'authors_linked' => $authorsLinked,
             'books_synthesized' => $synthesised,
         ];
+    }
+
+    public static function synthesisEnabled(): bool
+    {
+        return getenv('MATCH_SYNTHESIS_ENABLED') === '1';
     }
 
     public function isbnMatch(string $shopName): int
