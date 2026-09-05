@@ -117,7 +117,8 @@ FK actions included. `bin/migrate` refuses a database that has an
 ### Pipeline Phases
 
 1. **Discover** (`discover` spider) — find URLs. Strategies: `sitemap`, `categories`, `full_crawl`, `graphql` (Magento), `lupasearch` (third-party search index, POST endpoint). GraphQL + LupaSearch can also yield full `ShopBookItem` data inline, so for Magento PWA shops the scan phase becomes a no-op.
-2. **Scan** (`scan` spider) — scrape full product pages for discovered URLs. Resumable after crashes.
+2. **Scan** (`scan` spider) — scrape full product pages for discovered URLs. Resumable after crashes. A `delta` scan takes the not-yet-product URLs **plus every active book not seen for 14 days** (`CrawlerQueueRepository::STALE_SWEEP_DAYS`), so a page that stopped persisting or vanished is revisited before the validator's 28-day `stale_active` horizon — pegasas has no full rescan at all, and 243 books sat stale for seven weeks before the sweep existed. A 404/410 on a product URL is recorded (`DiscoveredUrlRepository::markUnreachable`); three in a row flip the URL to `unreachable` and delist the book, and a later 200 undoes both. Roach's default `HttpErrorMiddleware` is off in `ScanSpider` for that reason; 5xx are still ignored as transient.
+   With `[scan] follow_canonical = true` (vaga only) the book is keyed by the page's `<link rel="canonical">`, the fetched URL becomes one more `discovered_url` pointing at it, and a book row keyed by the alias is delisted — OpenCart serves one product under `/slug`, `/category/path/slug`, `index.php?route=…&product_id=N` and `?search=` URLs, which was the whole `isbn_duplicate` backlog on vaga. Opt-in per shop: a shop with wrong canonical tags would re-key its catalogue.
 3. **Match** — link shop books to canonical books by ISBN and backfill normalized authors.
 
 Spiders are generic — the shop is an argument: `php artisan crawler:run discover --shop=vaga --strategy=sitemap`.
@@ -169,7 +170,7 @@ Adaptive subdivision: when a `discover_graphql` page returns 5xx, the spider res
 
 `PostPhase` (`app/Crawler/PostPhase.php`) wires every successful `scan` or `discover` close into:
 
-1. **Match step 1 (ISBN match) inline** — a single fast `UPDATE shop_books SET book_id = bi.book_id WHERE sb.isbn = bi.isbn AND sb.book_id IS NULL`, in the crawler process (no separate `scrape_runs` row). Links any newly-scraped shop_book to existing canonical books by ISBN within milliseconds.
+1. **Match step 1 (ISBN match) inline** — a single fast `UPDATE shop_books SET book_id = bi.book_id WHERE sb.isbn = bi.isbn AND sb.book_id IS NULL`, in the crawler process (no separate `scrape_runs` row). Links any newly-scraped shop_book to existing canonical books by ISBN within milliseconds. With `MATCH_SYNTHESIS_ENABLED=1` it also runs step 3 and matches again, so ISBNs no canonical knows get one here.
 2. **Validate as a subprocess** — spawns `php artisan books:validate --shop=<shop>` as a fire-and-forget detached process (`CRAWLER_PHP_BINARY` overrides which PHP it uses; spawn logs go to `SPAWN_LOG_DIR`, default `/var/log/scrapy_runs`). Creates a regular `scrape_runs` row (phase=`validate`). Picks up data-quality changes immediately and auto-resolves stale issues via `resolve_gone_issues`.
 
 Hooks both `scan` and `discover` because shops like pegasas/iBiblioteka yield `ShopBookItem`s in the discover phase (scan is a no-op for them).
@@ -219,7 +220,7 @@ does something other than what the row asks for.
 | Env var | Default | Effect |
 |---|---|---|
 | `POST_PHASE_AUTO_TRIGGER` | `1` | Auto-runs match step 1 + validate after every scan/discover. Set `0` to disable. |
-| `MATCH_SYNTHESIS_ENABLED` | `0` | When the full `match` phase runs, step 3 (canonical synthesis from shop data) is skipped. Set `1` to re-enable. Disabled because the per-row synthesis loop on shops with ~2.5k unmatched books blocks the reactor past the 60s heartbeat reaper, killing steps 1 + 2 mid-transaction. Re-enable it after synthesis uses batched commits. |
+| `MATCH_SYNTHESIS_ENABLED` | `0` in code, `1` in `docker-compose.yml` | Step 3 (canonical synthesis from shop data). With it on, `PostPhase` also synthesises after every scan/discover, so a new ISBN gets a canonical the same day instead of sitting in `unmatched_has_isbn`. It was off until 2026-09-05 because the Python-era loop blocked the reactor past the heartbeat reaper; the PHP version is one insert per ISBN and did 3,254 in under a minute. |
 
 ### Validator issue types (recent additions)
 
@@ -229,7 +230,7 @@ does something other than what the row asks for.
 | `non_product_active` | info | `shop_book.is_active=true` but all its `discovered_urls` are `non_product`. Auto-heals: validator flips `is_active=false` when the predicate matches, so the issue resolves on the next run. |
 | `non_book_has_isbn` (refined) | info | `type='non_book'` with a 978/979-prefixed ISBN — but **excludes** legitimate non-book products whose categories include `žaislai` / `žaidimai` / `dėlionės` / `sąsiuviniai` / `kortelės` / `žemėlapiai` / `raštinės` / `hobio` / `mokyklinės` / `popieriaus` / `lavinamieji` / `stalo žaid…` (case- and diacritic-insensitive). |
 | `format_is_dimensions` | info | `shop_books.format` looks like a dimension expression (`17x24`, `170 x 205 mm`). Driven by parser bugs — `format_from_cover_type` now drops dimension-only inputs to None instead of leaking them. |
-| `url_aliases` (refined) | info | `discovered_urls` row with a different URL shape than the canonical `shop_books.url`. Now filters URL-encoding mismatches (`mi%C5%A1ku-x` vs `mišku-x`) and OpenCart legacy route URLs (`index.php?route=product/product&product_id=N`) — those are platform-level aliases, not data-quality issues. |
+| `url_aliases` (refined) | info | `discovered_urls` row with a different URL shape than the canonical `shop_books.url`. Filters URL-encoding mismatches (`mi%C5%A1ku-x` vs `mišku-x`), OpenCart legacy route URLs (`index.php?route=product/product&product_id=N`), Magento URL-key renames that keep the numeric product id (`…-kova-22040177` vs `…-mirtis-22040177`) and PrestaShop's numeric disambiguator (`x.html` vs `x-63594.html`) — platform-level aliases, not data-quality issues. `slug_title_mismatch` likewise skips query-string routes, which have no slug. |
 
 ### `match_isbn_drift` is stale state, not a matcher bug
 
@@ -257,6 +258,8 @@ Every validator that queries `shop_books` applies mandatory pre-filters. Missing
 Two regression guards keep this honest: a source-level check that `is_active = true` appears exactly once in the module (`tests/unit/test_validate_service_structural.py`), and an all-inactive-shop integration test asserting **no** validator fires on delisted rows (`tests/integration/test_validate_service.py`) — that one catches a new check that forgets the gate, which a grep cannot. Seven checks had drifted ungated until 2026-07-25 (`book_no_metadata`, `book_no_signals`, `price_zero`, `format_is_dimensions`, `non_book_has_isbn`, `orphan_no_url`, `url_aliases`).
 
 New issue types must be added to `ValidateService::ISSUE_KEYS` **and** `IssueMetadata::DESCRIPTIONS` (`app/Support/IssueMetadata.php`) — `run()` raises on an unregistered key, because a typo'd key makes `resolve_gone_issues` silently close the real backlog and open a bogus one.
+
+**The non-product auto-heal runs first.** `ValidateService::run()` calls `deactivateNonProducts()` before any check; it used to sit inside the classification check, after the duplicate checks, so a book it was about to delist still fired `isbn_duplicate` against its live twin (27 open findings on humanitas pointed at inactive books).
 
 **Structural duplicate validators** (`isbn_duplicate`, `title_author_duplicate`) require `is_active = true` on **both** sides of the duplicate pair, not just the flagged book. Otherwise deactivated shop_books generate spurious duplicate issues against their still-active counterparts. (`sku_duplicate` was deleted in 2026-08: `uq_shop_books_shop_sku` makes the state it looked for impossible, and it only looked alive because the model was missing that index so the test schema allowed it.)
 
@@ -459,7 +462,8 @@ of the run being left `running` for the reaper to find.
 - PHPStan runs at max with strict, deprecation, and disallowed-call rules. There is no baseline or ignored migration debt.
 - Commit directly on main (personal project, no branches)
 - Tests use real PostgreSQL (Docker on port 5433), not mocks
-- Items are plain arrays, validated by `ItemValidator` (`app/Crawler/ItemValidator.php`)
+- Items are plain arrays, validated by `ItemValidator` (`app/Crawler/ItemValidator.php`). It also scrubs invalid UTF-8: PostgreSQL rejects the whole row for one bad byte, and a book that cannot be persisted just goes stale — 23 vaga books did, for two months, because `Markdown::fromHtml` trimmed NBSP byte-wise and ate the lead byte of every `·`. Never `trim()` with a multibyte character in the list.
+- Every `docker compose` PHP service has `DATABASE_URL` set to the same database as `DB_*`, so `docker compose exec dashboard php artisan crawler:run …` and the post-phase spawns inside a crawl child both work; `CrawlSpawner` prefers the DSN the process was booted with over Laravel config for that reason.
 
 - vaga.lt strategy: Notion page "vaga.lt scraping strategy"
 - pegasas.lt strategy: Notion page "pegasas.lt scraping strategy"
