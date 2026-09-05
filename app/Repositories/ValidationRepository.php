@@ -135,6 +135,28 @@ final readonly class ValidationRepository
         return $results;
     }
 
+    /**
+     * Delist books whose every URL turned out to be a non-product page. Runs
+     * before any check, so the row it delists cannot fire findings first.
+     */
+    public function deactivateNonProducts(int $shopId): int
+    {
+        return $this->connection()->update(
+            'update shop_books sb
+             set is_active = false, inactive_since = now()
+             where '.$this->liveBooks('sb')."
+               and not exists (
+                   select 1 from discovered_urls du
+                   where du.shop_book_id = sb.id and du.url_type != 'non_product'
+               )
+               and exists (
+                   select 1 from discovered_urls du
+                   where du.shop_book_id = sb.id and du.url_type = 'non_product'
+               )",
+            [$shopId]
+        );
+    }
+
     /** @return list<array{issue: string, ...}> */
     public function checkClassificationConsistency(int $shopId, int $runId): array
     {
@@ -164,21 +186,6 @@ final readonly class ValidationRepository
             }
             $results[] = $this->issue($runId, $row->string('url'), 'type', 'non_book_has_isbn', $row->nullableString('isbn'), $row->int('id'));
         }
-
-        $this->connection()->update(
-            'update shop_books sb
-             set is_active = false, inactive_since = now()
-             where '.$this->liveBooks('sb')."
-               and not exists (
-                   select 1 from discovered_urls du
-                   where du.shop_book_id = sb.id and du.url_type != 'non_product'
-               )
-               and exists (
-                   select 1 from discovered_urls du
-                   where du.shop_book_id = sb.id and du.url_type = 'non_product'
-               )",
-            [$shopId]
-        );
 
         foreach ($this->rows(
             'select sb.id, sb.url from shop_books sb

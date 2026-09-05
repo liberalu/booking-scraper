@@ -37,6 +37,8 @@ final readonly class ValidateService
     /** @return array<string, int> */
     public function run(int $shopId, int $runId): array
     {
+        $this->validation->deactivateNonProducts($shopId);
+
         $issues = [
             ...$this->validation->checkStructuralDuplicates($shopId, $runId),
             ...$this->validation->checkSlugTitleMismatch($shopId, $runId),

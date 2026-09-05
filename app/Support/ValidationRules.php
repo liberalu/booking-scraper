@@ -29,6 +29,8 @@ final class ValidationRules
 
     private const string OPENCART_ROUTE = '/index\.php\?route=product(?:\/|%2F)product&product_id=\d+/i';
 
+    private const string TRAILING_ID = '/-(\d{4,})$/';
+
     private const string LT_DIACRITICS = 'ąčęėįšųūžĄČĘĖĮŠŲŪŽ';
 
     private const string TRUNCATED_TITLE = '/(?:…|\.\.\.)\s*$/u';
@@ -68,6 +70,10 @@ final class ValidationRules
     public static function shouldFlagSlugTitle(?string $slug, ?string $title): bool
     {
         if ($slug === null || $slug === '' || $title === null || $title === '') {
+            return false;
+        }
+        // A query-string route (OpenCart's index.php?route=…) carries no slug.
+        if (str_contains($slug, '?') || str_contains($slug, '=')) {
             return false;
         }
 
@@ -190,7 +196,21 @@ final class ValidationRules
             return false;
         }
 
-        return self::slugFromUrl($canon) !== self::slugFromUrl($alias);
+        $canonSlug = preg_replace('/\.html?$/', '', self::slugFromUrl($canon)) ?? '';
+        $aliasSlug = preg_replace('/\.html?$/', '', self::slugFromUrl($alias)) ?? '';
+        if ($canonSlug === $aliasSlug) {
+            return false;
+        }
+
+        // Platform rewrites of one product: Magento keeps the numeric product id
+        // when a URL key is renamed; PrestaShop appends a numeric disambiguator.
+        $canonId = preg_match(self::TRAILING_ID, $canonSlug, $m) === 1 ? $m[1] : null;
+        $aliasId = preg_match(self::TRAILING_ID, $aliasSlug, $m) === 1 ? $m[1] : null;
+        if ($canonId !== null && $aliasId !== null) {
+            return $canonId !== $aliasId;
+        }
+
+        return preg_replace(self::TRAILING_ID, '', $canonSlug) !== preg_replace(self::TRAILING_ID, '', $aliasSlug);
     }
 
     /** @return list<string> */
