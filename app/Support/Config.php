@@ -192,6 +192,17 @@ final class Config
         ];
     }
 
+    /**
+     * [scan].follow_canonical — persist a product under the URL its page
+     * declares in <link rel="canonical">, so category-path, legacy-route and
+     * ?search= variants of one product do not become duplicate shop_books.
+     * Opt-in: a shop whose canonical tags are wrong would re-key its catalogue.
+     */
+    public function followCanonical(): bool
+    {
+        return ($this->map($this->shop['scan'] ?? null)['follow_canonical'] ?? false) === true;
+    }
+
     public function hasStrategy(string $name): bool
     {
         return is_array($this->map($this->shop['discover'] ?? null)[$name] ?? null);

@@ -9,11 +9,13 @@ use App\Parsers\ScanUrlRewriter;
 use App\Support\Config;
 use App\Support\CrawlerUrlPolicy;
 use App\Support\ParserRegistry;
+use App\Support\UrlUtils;
 use Closure;
 use Generator;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\UriInterface;
+use RoachPHP\Downloader\Middleware\RequestDeduplicationMiddleware;
 use RoachPHP\Extensions\LoggerExtension;
 use RoachPHP\Extensions\StatsCollectorExtension;
 use RoachPHP\Http\Request;
@@ -30,6 +32,16 @@ final class ScanSpider extends BasicSpider
     }
 
     public array $itemProcessors = [PersistItemProcessor::class];
+
+    /**
+     * Roach's default HttpErrorMiddleware drops every non-2xx response before
+     * parse(), so a product page that vanished was never recorded and its book
+     * stayed active for good. parse() sees every status instead.
+     */
+    public array $downloaderMiddleware = [RequestDeduplicationMiddleware::class];
+
+    /** Statuses that mean "this page is gone", as opposed to a transient failure. */
+    private const array GONE_STATUSES = [404, 410];
 
     public array $extensions = [
         LoggerExtension::class,
@@ -120,6 +132,15 @@ final class ScanSpider extends BasicSpider
         $canonicalUrl = $request->getOptions()['canonical_url'] ?? null;
         $url = is_string($canonicalUrl) ? $canonicalUrl : $request->getUri();
 
+        $status = $response->getStatus();
+        if ($status >= 400) {
+            if (in_array($status, self::GONE_STATUSES, true)) {
+                yield $this->item(['kind' => 'unreachable', 'url' => $url, 'http_status' => $status]);
+            }
+
+            return;
+        }
+
         $parser = $this->parser();
         $body = $response->getBody();
 
@@ -172,7 +193,38 @@ final class ScanSpider extends BasicSpider
             return;
         }
 
-        yield $this->item(['kind' => 'book', 'url' => $url, 'parsed' => $parsed]);
+        $item = ['kind' => 'book', 'url' => $url, 'parsed' => $parsed];
+        $declared = $this->declaredCanonical($body, $url);
+        if ($declared !== null) {
+            $item['canonical_url'] = $declared;
+        }
+
+        yield $this->item($item);
+    }
+
+    /**
+     * The page's <link rel="canonical"> when the shop opts in and it names a
+     * different product URL on the same host; null otherwise.
+     */
+    private function declaredCanonical(string $body, string $url): ?string
+    {
+        $shop = $this->context['shop'] ?? null;
+        if (! is_string($shop) || ! Config::forShop($shop)->followCanonical()) {
+            return null;
+        }
+        $pattern = '/<link\b(?=[^>]*\brel=["\']canonical["\'])[^>]*\bhref=["\']([^"\']+)["\']/i';
+        if (preg_match($pattern, $body, $m) !== 1) {
+            return null;
+        }
+        $canonical = UrlUtils::normalize(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $base = rtrim($this->baseUrl(), '/');
+        if ($canonical === UrlUtils::normalize($url)
+            || $canonical === $base
+            || parse_url($canonical, PHP_URL_HOST) !== parse_url($base, PHP_URL_HOST)) {
+            return null;
+        }
+
+        return $canonical;
     }
 
     /** @return list<string> */

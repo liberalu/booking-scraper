@@ -39,7 +39,12 @@ final class PersistItemProcessor implements ItemProcessorInterface
                 ),
                 'non_product' => $this->markNonProduct($url, $item),
                 'canonical' => $this->persistCanonical($url, $this->parsed($item->get('parsed'))),
-                default => $this->persistBook($url, $this->parsed($item->get('parsed'))),
+                'unreachable' => $this->markUnreachable($url, $item),
+                default => $this->persistBook(
+                    $url,
+                    $this->parsed($item->get('parsed')),
+                    is_string($item->get('canonical_url')) ? $item->get('canonical_url') : null,
+                ),
             };
         } catch (Throwable $e) {
 
@@ -88,14 +93,26 @@ final class PersistItemProcessor implements ItemProcessorInterface
         $this->context->increment('urls');
     }
 
+    private function markUnreachable(string $url, ItemInterface $item): void
+    {
+        $this->context->urls()->markUnreachable(
+            $this->context->shopId(),
+            $url,
+            $this->integer($item->get('http_status', 0), 0),
+            $this->context->runId(),
+        );
+        $this->context->increment('failed');
+    }
+
     /** @param ParsedItem $parsed */
-    private function persistBook(string $url, array $parsed): void
+    private function persistBook(string $url, array $parsed, ?string $canonicalUrl = null): void
     {
         ['result' => $result] = $this->context->persister()?->persist(
             $this->context->shopId(),
             $url,
             $parsed,
             $this->context->runId(),
+            $canonicalUrl,
         ) ?? throw new LogicException('crawler persistence is not configured');
         $this->context->increment($result->created ? 'added' : 'updated');
     }

@@ -77,11 +77,12 @@ final class DiscoveredUrlRepository
             if ($existing->shop_book_id !== $shopBookId) {
                 $existing->shop_book_id = $shopBookId;
             }
-            if ($existing->url_type === 'unknown') {
+            if ($existing->url_type === 'unknown' || $existing->url_type === 'unreachable') {
                 $existing->url_type = $targetType;
             } elseif ($existing->url_type === 'product_partial' && ! $isPartial) {
                 $existing->url_type = 'product';
             }
+            $existing->fail_count = 0;
             $existing->last_seen_at = $now;
             if ($runId !== null) {
                 $existing->last_seen_run_id = $runId;
@@ -105,6 +106,42 @@ final class DiscoveredUrlRepository
         $record->save();
 
         return $record;
+    }
+
+    /** How many consecutive 404/410s before a URL is unreachable and its book delisted. */
+    public const int UNREACHABLE_AFTER = 3;
+
+    /**
+     * A product URL answered 404/410. Three in a row and the URL is
+     * `unreachable` and the book it carried is delisted; a later 200 through
+     * linkToShopBook() undoes both.
+     */
+    public function markUnreachable(int $shopId, string $url, int $httpStatus, ?int $runId = null): ?DiscoveredUrl
+    {
+        $row = DiscoveredUrl::where('shop_id', $shopId)
+            ->where('normalized_url', UrlUtils::normalize($url))
+            ->first();
+        if ($row === null) {
+            return null;
+        }
+        $now = Date::now('UTC');
+        $row->fail_count++;
+        $row->last_http_status = $httpStatus;
+        $row->last_checked_at = $now;
+        if ($runId !== null) {
+            $row->last_seen_run_id = $runId;
+        }
+        if ($row->fail_count >= self::UNREACHABLE_AFTER) {
+            $row->url_type = 'unreachable';
+            if ($row->shop_book_id !== null) {
+                ShopBook::whereKey($row->shop_book_id)
+                    ->where('is_active', true)
+                    ->update(['is_active' => false, 'inactive_since' => $now]);
+            }
+        }
+        $row->save();
+
+        return $row;
     }
 
     /** @param list<array{key: string, points: int}> $reasons */

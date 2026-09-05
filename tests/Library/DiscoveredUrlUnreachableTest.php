@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Library;
+
+use App\Models\Shop;
+use App\Repositories\DiscoveredUrlRepository;
+use App\Support\Database;
+use Illuminate\Database\Capsule\Manager as Capsule;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\TestCase;
+
+final class DiscoveredUrlUnreachableTest extends TestCase
+{
+    private static ?Capsule $capsule = null;
+
+    private int $shopId;
+
+    protected function setUp(): void
+    {
+        self::$capsule ??= Database::boot(
+            getenv('TEST_DATABASE_URL')
+                ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test'
+        );
+        DB::beginTransaction();
+        $this->shopId = Shop::firstOrCreate(['name' => 'unreachable-test'], ['base_url' => 'https://unreachable.test'])->id;
+    }
+
+    protected function tearDown(): void
+    {
+        DB::rollBack();
+    }
+
+    public function test_three_404s_delist_the_book_and_a_200_brings_it_back(): void
+    {
+        $url = 'https://unreachable.test/gone';
+        $bookId = DB::table('shop_books')->insertGetId([
+            'shop_id' => $this->shopId, 'url' => $url, 'title' => 'Gone', 'type' => 'book',
+            'match_status' => 'unmatched', 'is_active' => true, 'in_stock' => true,
+            'first_seen_at' => Date::now('UTC'), 'last_seen_at' => Date::now('UTC'),
+        ], 'id');
+        DB::table('discovered_urls')->insert([
+            'shop_id' => $this->shopId, 'url' => $url, 'normalized_url' => $url, 'source' => 'sitemap',
+            'url_type' => 'product', 'fail_count' => 0, 'first_seen_at' => Date::now('UTC'),
+            'last_seen_at' => Date::now('UTC'), 'shop_book_id' => $bookId,
+        ]);
+        $urls = new DiscoveredUrlRepository;
+
+        $urls->markUnreachable($this->shopId, $url, 404);
+        $urls->markUnreachable($this->shopId, $url, 404);
+        self::assertTrue((bool) DB::table('shop_books')->where('id', $bookId)->value('is_active'), 'two misses are not yet gone');
+
+        $row = $urls->markUnreachable($this->shopId, $url, 404);
+        self::assertNotNull($row);
+        self::assertSame('unreachable', $row->url_type);
+        self::assertSame(404, $row->last_http_status);
+        self::assertFalse((bool) DB::table('shop_books')->where('id', $bookId)->value('is_active'));
+
+        $back = $urls->linkToShopBook($this->shopId, $url, $bookId);
+        self::assertSame('product', $back->url_type);
+        self::assertSame(0, $back->fail_count);
+    }
+}

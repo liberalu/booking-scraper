@@ -35,6 +35,7 @@ final readonly class Persister
         string $url,
         array $parsed,
         ?int $runId = null,
+        ?string $canonicalUrl = null,
     ): array {
 
         ['item' => $parsed, 'reject' => $reject] = ItemValidator::apply(
@@ -55,20 +56,30 @@ final readonly class Persister
 
         ['data' => $data, 'properties' => $properties] = ItemBuilder::fromParsed($parsed);
 
-        return $this->persistence->transaction(function () use ($shopId, $url, $title, $data, $properties, $runId): array {
-            $result = $this->shopBooks->upsert($shopId, $url, $title, $data, $properties, $runId);
+        // The page said it really lives at $canonicalUrl: the book is keyed by
+        // that, the fetched URL is just one more discovered_url pointing at it,
+        // and any book row keyed by the alias itself is delisted.
+        $bookUrl = $canonicalUrl ?? $url;
+
+        return $this->persistence->transaction(function () use ($shopId, $url, $bookUrl, $title, $data, $properties, $runId): array {
+            $result = $this->shopBooks->upsert($shopId, $bookUrl, $title, $data, $properties, $runId);
 
             $this->persistence->recordChanges($result, $runId);
-            $this->recordClearedFields($result, $url);
+            $this->recordClearedFields($result, $bookUrl);
             $priceWritten = $this->persistence->appendPrice($result, $data, $runId);
 
-            $this->urls->linkToShopBook(
-                $shopId,
-                $url,
-                $result->shopBook->id,
-                $runId,
-                isPartial: $result->shopBook->isbn === null,
-            );
+            foreach (array_unique([$bookUrl, $url]) as $linkUrl) {
+                $this->urls->linkToShopBook(
+                    $shopId,
+                    $linkUrl,
+                    $result->shopBook->id,
+                    $runId,
+                    isPartial: $result->shopBook->isbn === null,
+                );
+            }
+            if ($bookUrl !== $url) {
+                $this->shopBooks->delistAliases($shopId, $url, $result->shopBook->id);
+            }
 
             return ['result' => $result, 'price_written' => $priceWritten];
         });

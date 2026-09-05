@@ -71,6 +71,16 @@ final readonly class ShopBookRepository
             : $this->create($shopId, $url, $title, $data, $properties, $runId, $now);
     }
 
+    /** A book row keyed by a URL the shop now declares an alias of $keepId's page. */
+    public function delistAliases(int $shopId, string $aliasUrl, int $keepId): int
+    {
+        return ShopBook::where('shop_id', $shopId)
+            ->where('url', UrlUtils::normalize($aliasUrl))
+            ->where('id', '!=', $keepId)
+            ->where('is_active', true)
+            ->update(['is_active' => false, 'inactive_since' => Date::now('UTC')]);
+    }
+
     private function locate(int $shopId, string $url, ?string $sku): ?ShopBook
     {
         $shopBook = null;

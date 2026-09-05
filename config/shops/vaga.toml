@@ -30,6 +30,10 @@ max_age_hours = 672
 start_url = "https://vaga.lt"
 
 [scan]
+# OpenCart serves one product under /slug, /category/path/slug,
+# index.php?route=product/product&product_id=N and ?search= URLs; the page's
+# canonical link names the real one.
+follow_canonical = true
 
 [match]
 trust = 100

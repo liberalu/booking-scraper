@@ -235,4 +235,32 @@ final class PersisterTest extends TestCase
 
         self::assertFalse(Shop::where('name', $name)->exists());
     }
+
+    public function test_a_page_declaring_a_canonical_url_is_keyed_by_it(): void
+    {
+        $alias = 'https://persister.test/grozine-literatura/sirdies-kauleliai';
+        $canonical = 'https://persister.test/sirdies-kauleliai';
+
+        ['result' => $result] = $this->persister->persist($this->shopId, $alias, $this->fixture(), null, $canonical);
+
+        self::assertSame($canonical, $result->shopBook->url);
+        $linked = DiscoveredUrl::where('shop_id', $this->shopId)->where('shop_book_id', $result->shopBook->id)->pluck('url')->sort()->values()->all();
+        self::assertSame([$alias, $canonical], $linked);
+    }
+
+    public function test_a_book_row_keyed_by_the_alias_is_delisted(): void
+    {
+        $alias = 'https://persister.test/index.php?route=product/product&product_id=7';
+        $canonical = 'https://persister.test/sirdies-kauleliai';
+        $parsed = $this->fixture();
+        $parsed['sku'] = null;
+        ['result' => $stale] = $this->persister->persist($this->shopId, $alias, $parsed);
+        self::assertTrue($stale->shopBook->is_active);
+
+        ['result' => $result] = $this->persister->persist($this->shopId, $alias, $parsed, null, $canonical);
+
+        self::assertNotSame($stale->shopBook->id, $result->shopBook->id);
+        self::assertSame($canonical, $result->shopBook->url);
+        self::assertFalse((bool) DB::table('shop_books')->where('id', $stale->shopBook->id)->value('is_active'));
+    }
 }
