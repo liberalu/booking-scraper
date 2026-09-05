@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\DB;
 
 final class CrawlerQueueRepository
 {
+    /** Half of the validator's stale_active horizon (ValidationRepository::STALE_CADENCE_DAYS × 2). */
+    private const int STALE_SWEEP_DAYS = 14;
+
     public function discoveredUrlCount(int $shopId): int
     {
         return DB::table('discovered_urls')->where('shop_id', $shopId)->count();
@@ -103,7 +106,20 @@ final class CrawlerQueueRepository
             });
 
         if ($mode === 'delta') {
-            $query->where('url_type', '!=', 'product');
+            // Not-yet-products, plus a sweep of active books nobody has seen
+            // for a fortnight: a product page that stopped persisting or
+            // vanished would otherwise never be visited again until the
+            // twice-monthly full rescan — which pegasas does not even have.
+            $query->where(static function (Builder $query): void {
+                $query->where('url_type', '!=', 'product')
+                    ->orWhereExists(static function (Builder $sub): void {
+                        $sub->selectRaw('1')
+                            ->from('shop_books')
+                            ->whereColumn('shop_books.id', 'discovered_urls.shop_book_id')
+                            ->where('shop_books.is_active', true)
+                            ->where('shop_books.last_seen_at', '<', Date::now('UTC')->subDays(self::STALE_SWEEP_DAYS));
+                    });
+            });
         }
 
         return $query;
