@@ -158,9 +158,18 @@ final class CrawlSpawner implements RunLauncher
             escapeshellarg(...),
             $cmd,
         ));
+        // The redirection below fails inside the backgrounded subshell, so a
+        // log directory the process cannot write to would still yield a pid —
+        // a crawl that never started, reported as spawned. Check up front.
+        $dir = dirname($log);
+        if (! is_dir($dir) && ! @mkdir($dir, 0700, true) && ! is_dir($dir)) {
+            throw new RuntimeException("Spawn log directory {$dir} could not be created");
+        }
+        if (! is_writable($dir)) {
+            throw new RuntimeException("Spawn log directory {$dir} is not writable by ".get_current_user());
+        }
         $script = sprintf(
-            'mkdir -p %s && nohup %s >> %s 2>&1 & echo $!',
-            escapeshellarg(dirname($log)),
+            'nohup %s >> %s 2>&1 & echo $!',
             $quoted,
             escapeshellarg($log)
         );

@@ -90,6 +90,8 @@ services:
       postgres:
         condition: service_healthy
     command: ["php", "artisan", "runs:schedule", "--watch", "--max-per-tick=1"]
+    healthcheck:
+      disable: true  # the image healthcheck probes the dashboard's HTTP port; this service has none
     environment: *php_env
     stop_grace_period: 30s
     restart: unless-stopped
@@ -104,6 +106,8 @@ services:
       postgres:
         condition: service_healthy
     command: ["php", "artisan", "runs:reap", "--watch"]
+    healthcheck:
+      disable: true  # the image healthcheck probes the dashboard's HTTP port; this service has none
     environment: *php_env
     restart: unless-stopped
 

@@ -83,6 +83,13 @@ curl -s 'http://localhost:12345/-/ready'                             # Alloy rea
 > the watchdog fails the run, the reaper cleans up, and the run is resumable.
 > For a crawl by hand:
 > `docker compose exec dashboard php artisan crawler:run scan --shop=vaga --max-urls=20`.
+>
+> The image runs as `app` (uid 10001) and spawn logs go to the shared
+> `scraper_logs` volume. A volume created by an older root-running image is
+> root-owned, and the spawner then fails loudly (`not writable`) rather than
+> reporting a pid for a crawl that died on the log redirection — that was
+> the failure mode until 2026-09-05. Fix it once with
+> `docker compose exec -u root scheduler chown app:app /var/log/scrapy_runs`.
 
 ## Architecture
 

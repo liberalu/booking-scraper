@@ -8,6 +8,7 @@ use App\Runs\RunLaunchRequest;
 use App\Runs\RunPhase;
 use App\Support\CrawlSpawner;
 use InvalidArgumentException;
+use RuntimeException;
 use Tests\TestCase;
 
 final class CrawlSpawnerTest extends TestCase
@@ -98,6 +99,28 @@ final class CrawlSpawnerTest extends TestCase
         );
     }
 
+    public function test_spawn_fails_loudly_when_the_log_directory_is_not_writable(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            self::markTestSkipped('root ignores directory permissions');
+        }
+        $dir = sys_get_temp_dir().'/spawn-ro-'.bin2hex(random_bytes(4));
+        mkdir($dir, 0500);
+        $previous = getenv('SPAWN_LOG_DIR');
+        putenv("SPAWN_LOG_DIR={$dir}");
+        try {
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessageMatches('/not writable/');
+            $this->app->make(CrawlSpawner::class)
+                ->spawnRequest(new RunLaunchRequest(RunPhase::Validate, 'vaga'));
+        } finally {
+            putenv($previous === false ? 'SPAWN_LOG_DIR' : "SPAWN_LOG_DIR={$previous}");
+            chmod($dir, 0700);
+            rmdir($dir);
+        }
+    }
+
+    /** @return list<string> */
     private function command(RunLaunchRequest $request): array
     {
         return CrawlSpawner::buildCommand(
