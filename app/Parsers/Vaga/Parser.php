@@ -166,6 +166,12 @@ final class Parser implements DiscoveryParser, ProductParser
             }
         }
 
+        // The shop hides the cart button on products it will not sell while the
+        // JSON-LD still says InStock (and often price 0.00).
+        if (preg_match('/id="button-cart"[^>]*class="[^"]*\bhidden\b/', $html) === 1) {
+            $data['in_stock'] = false;
+        }
+
         $special = self::firstPrice('/class="price-new (?:special|coupon)"[^>]*>\s*([\d,]+)€/u', $html);
         if ($special !== null) {
             $data['price'] = $special;
