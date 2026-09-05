@@ -6,6 +6,7 @@ namespace App\Crawler;
 
 use App\Parsers\ProductParser;
 use App\Parsers\ScanUrlRewriter;
+use App\Support\Config;
 use App\Support\CrawlerUrlPolicy;
 use App\Support\ParserRegistry;
 use Closure;
@@ -98,11 +99,17 @@ final class ScanSpider extends BasicSpider
     private function baseUrl(): string
     {
         $baseUrl = $this->context['base_url'] ?? null;
-        if (! is_string($baseUrl) || $baseUrl === '') {
+        if (is_string($baseUrl) && $baseUrl !== '') {
+            return $baseUrl;
+        }
+        // bin/crawl starts scans with only `shop` and `urls`; the shop config
+        // is the source of truth for its base URL anyway.
+        $shop = $this->context['shop'] ?? null;
+        if (! is_string($shop) || $shop === '') {
             throw new RuntimeException('Crawler base URL is missing');
         }
 
-        return $baseUrl;
+        return Config::forShop($shop)->baseUrl();
     }
 
     /** @return Generator<mixed, ParseResult, mixed, mixed> */
