@@ -84,7 +84,11 @@ final readonly class RunLifecycleRepository implements RunLifecycleRepositoryInt
     public function stampCronJob(int $shopId, string $phase, ?string $strategy): void
     {
         $query = CronJob::where('shop_id', $shopId)->where('phase', $phase);
-        $query->where('strategy', $strategy);
+        if ($phase === 'discover') {
+            // Scan rows carry 'delta' in this column as a label, not a strategy
+            // (CronJob::launchStrategy); only discover rows are really keyed by it.
+            $query->where('strategy', $strategy);
+        }
         $query->update(['last_run_at' => Date::now('UTC')]);
     }
 }
