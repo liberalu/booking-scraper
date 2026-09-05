@@ -84,10 +84,15 @@ final class DiscoveredUrlRepository
             }
             $existing->fail_count = 0;
             $existing->last_seen_at = $now;
+            // A successful fetch is a check; the scan queue's "checked in the
+            // last 7 days" rule and the failure ledger both key off it.
+            $existing->last_checked_at = $now;
+            $existing->last_http_status = 200;
             if ($runId !== null) {
                 $existing->last_seen_run_id = $runId;
             }
             $existing->save();
+            $this->resolveOpenFailures($shopId, $url);
 
             return $existing;
         }
@@ -101,11 +106,28 @@ final class DiscoveredUrlRepository
         $record->url_type = $targetType;
         $record->first_seen_at = $now;
         $record->last_seen_at = $now;
+        $record->last_checked_at = $now;
+        $record->last_http_status = 200;
         $record->last_seen_run_id = $runId;
         $record->shop_book_id = $shopBookId;
         $record->save();
+        $this->resolveOpenFailures($shopId, $url);
 
         return $record;
+    }
+
+    /**
+     * Open scrape_failures for a URL the crawler has since decided about — it
+     * either persisted (linkToShopBook) or is unreachable — are history, not
+     * work: 23k of them sat in the New tab from runs months finished.
+     */
+    public function resolveOpenFailures(int $shopId, string $url): int
+    {
+        return DB::table('scrape_failures')
+            ->where('shop_id', $shopId)
+            ->whereIn('url', array_unique([$url, UrlUtils::normalize($url)]))
+            ->where('lifecycle_state', 'new')
+            ->update(['lifecycle_state' => 'resolved']);
     }
 
     /** How many consecutive 404/410s before a URL is unreachable and its book delisted. */
@@ -147,6 +169,7 @@ final class DiscoveredUrlRepository
                     ->where('is_active', true)
                     ->update(['is_active' => false, 'inactive_since' => $now]);
             }
+            $this->resolveOpenFailures($row->shop_id, $row->url);
         }
     }
 

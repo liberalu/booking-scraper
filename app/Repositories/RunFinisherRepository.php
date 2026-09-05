@@ -54,6 +54,9 @@ final readonly class RunFinisherRepository
             }
 
             $this->abortProcessingItems($runId);
+            if ($status === 'completed') {
+                $this->resolveMechanicsFailures($runId);
+            }
             if ($status === 'failed') {
                 $this->recordFailureIssue($runId, $row->int('shop_id'), $reason ?? 'finished_failed');
             }
@@ -107,6 +110,20 @@ final readonly class RunFinisherRepository
         )->all());
 
         return $items->count();
+    }
+
+    /**
+     * run_aborted / stuck_in_processing describe how the run stopped, and the
+     * replacement process re-queued them; once it completes they are history.
+     * URL-level failures (http_*) stay until the URL itself is decided.
+     */
+    private function resolveMechanicsFailures(int $runId): void
+    {
+        DB::table('scrape_failures')
+            ->where('run_id', $runId)
+            ->whereIn('error_reason', ['run_aborted', 'stuck_in_processing'])
+            ->where('lifecycle_state', 'new')
+            ->update(['lifecycle_state' => 'resolved']);
     }
 
     private function recordFailureIssue(int $runId, int $shopId, string $reason): void

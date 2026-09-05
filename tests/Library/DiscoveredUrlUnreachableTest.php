@@ -87,4 +87,38 @@ final class DiscoveredUrlUnreachableTest extends TestCase
         self::assertSame('unreachable', $row->url_type);
         self::assertFalse((bool) DB::table('shop_books')->where('id', $bookId)->value('is_active'));
     }
+
+    public function test_a_decision_about_the_url_resolves_its_open_scrape_failures(): void
+    {
+        $url = 'https://unreachable.test/failed-once';
+        $bookId = DB::table('shop_books')->insertGetId([
+            'shop_id' => $this->shopId, 'url' => $url, 'title' => 'Failed once', 'type' => 'book',
+            'match_status' => 'unmatched', 'is_active' => true, 'in_stock' => true,
+            'first_seen_at' => Date::now('UTC'), 'last_seen_at' => Date::now('UTC'),
+        ], 'id');
+        $urlId = DB::table('discovered_urls')->insertGetId([
+            'shop_id' => $this->shopId, 'url' => $url, 'normalized_url' => $url, 'source' => 'sitemap',
+            'url_type' => 'product', 'fail_count' => 0, 'first_seen_at' => Date::now('UTC'),
+            'last_seen_at' => Date::now('UTC'), 'shop_book_id' => $bookId,
+        ], 'id');
+        $runId = DB::table('scrape_runs')->insertGetId([
+            'shop_id' => $this->shopId, 'phase' => 'scan', 'status' => 'completed',
+            'started_at' => Date::now('UTC'), 'urls_processed' => 0, 'items_added' => 0,
+            'items_updated' => 0, 'errors_4xx' => 0, 'errors_5xx' => 0, 'error_count' => 0,
+        ], 'id');
+        $itemId = DB::table('scrape_url_items')->insertGetId([
+            'run_id' => $runId, 'shop_id' => $this->shopId, 'discovered_url_id' => $urlId, 'url' => $url,
+            'status' => 'failed', 'created_at' => Date::now('UTC'),
+        ], 'id');
+        DB::table('scrape_failures')->insert([
+            'scrape_url_item_id' => $itemId, 'run_id' => $runId, 'shop_id' => $this->shopId, 'url' => $url,
+            'discovered_url_id' => $urlId, 'error_reason' => 'stuck_in_processing', 'lifecycle_state' => 'new',
+        ]);
+
+        $row = (new DiscoveredUrlRepository)->linkToShopBook($this->shopId, $url, $bookId);
+
+        self::assertNotNull($row->last_checked_at);
+        self::assertSame(200, $row->last_http_status);
+        self::assertSame('resolved', DB::table('scrape_failures')->where('url', $url)->value('lifecycle_state'));
+    }
 }
