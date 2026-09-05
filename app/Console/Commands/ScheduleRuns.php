@@ -149,7 +149,7 @@ final class ScheduleRuns extends Command
                     $result = $this->launcher->spawn(
                         phase: $job->phase,
                         shop: $shop,
-                        strategy: $job->strategy ?? '',
+                        strategy: $job->launchStrategy(),
                         mode: $mode,
                         cronJobId: $job->id,
                         role: 'cron',

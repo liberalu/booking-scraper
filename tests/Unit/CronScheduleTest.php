@@ -146,6 +146,14 @@ final class CronScheduleTest extends TestCase
         self::assertSame([], $due[0]['unknownArgs']);
     }
 
+    public function test_a_scan_job_launches_without_its_display_strategy(): void
+    {
+        // cron_jobs.strategy is 'delta' on every scan row (the dashboard's label
+        // for a delta scan); RunLaunchRequest rejects any strategy on a scan.
+        self::assertSame('', $this->job(2, '0 3 * * *', phase: 'scan', strategy: 'delta')->launchStrategy());
+        self::assertSame('sitemap', $this->job(1, '0 2 * * *')->launchStrategy());
+    }
+
     public function test_no_args_means_a_delta_scan(): void
     {
         $job = $this->job(2, '0 3 * * *', phase: 'scan', strategy: 'delta');

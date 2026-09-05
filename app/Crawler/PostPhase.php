@@ -97,7 +97,7 @@ final readonly class PostPhase
             $result = $this->launcher->spawn(
                 phase: $phase,
                 shop: $shop,
-                strategy: $job->strategy ?? '',
+                strategy: $job->launchStrategy(),
                 mode: $translated['mode'] ?? 'delta',
                 cronJobId: $job->id,
                 role: 'cron-chain',

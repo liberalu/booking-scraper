@@ -50,6 +50,12 @@ final class CronJob extends Model
         return $this->belongsTo(self::class, 'chain_to_job_id');
     }
 
+    /** What to pass as --strategy: scan rows carry 'delta' as a label, not a strategy. */
+    public function launchStrategy(): string
+    {
+        return $this->phase === 'discover' ? ($this->strategy ?? '') : '';
+    }
+
     public function runPhase(): string
     {
         if ($this->phase === 'scan') {
