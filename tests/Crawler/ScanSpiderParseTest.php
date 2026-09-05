@@ -41,16 +41,23 @@ final class ScanSpiderParseTest extends TestCase
         self::assertSame([['kind' => 'unreachable', 'url' => 'https://vaga.lt/gone-book', 'http_status' => 404]], $items);
     }
 
+    public function test_a_graphql_answer_with_no_product_is_the_api_form_of_gone(): void
+    {
+        $items = $this->parse('https://www.pegasas.lt/elfu-kraujas-e-knyga-11001759', 200, '{"data":{"products":{"items":[]}}}', shop: 'pegasas');
+
+        self::assertSame([['kind' => 'unreachable', 'url' => 'https://www.pegasas.lt/elfu-kraujas-e-knyga-11001759', 'http_status' => 200]], $items);
+    }
+
     public function test_a_server_error_is_transient_and_records_nothing(): void
     {
         self::assertSame([], $this->parse('https://vaga.lt/flaky-book', 503, ''));
     }
 
     /** @return list<array<string, mixed>> */
-    private function parse(string $url, int $status, string $body): array
+    private function parse(string $url, int $status, string $body, string $shop = 'vaga'): array
     {
         $spider = new ScanSpider;
-        $spider->withContext(['shop' => 'vaga', 'urls' => [$url]]);
+        $spider->withContext(['shop' => $shop, 'urls' => [$url]]);
         $request = new Request('GET', $url, static fn (): never => throw new LogicException('unused'));
         $response = new Response(new PsrResponse($status, [], $body), $request);
 
@@ -58,7 +65,9 @@ final class ScanSpiderParseTest extends TestCase
         foreach ($spider->parse($response) as $result) {
             $value = $result->value();
             if ($value instanceof ItemInterface) {
-                $out[] = $value->all();
+                /** @var array<string, mixed> $all */
+                $all = $value->all();
+                $out[] = $all;
             }
         }
 

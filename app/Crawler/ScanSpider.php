@@ -170,6 +170,14 @@ final class ScanSpider extends BasicSpider
 
         $parsed = $parser::parseProductPage($body);
 
+        if ($this->saysGone($parsed)) {
+            // A 200 whose body says "no such product" — pegasas' GraphQL answers
+            // an empty item list for a delisted SKU — is the API form of a 404.
+            yield $this->item(['kind' => 'unreachable', 'url' => $url, 'http_status' => $status]);
+
+            return;
+        }
+
         $title = $parsed['title'] ?? null;
         if (! is_string($title) || trim($title) === '') {
 
@@ -200,6 +208,17 @@ final class ScanSpider extends BasicSpider
         }
 
         yield $this->item($item);
+    }
+
+    /** @param array<string, mixed> $parsed */
+    private function saysGone(array $parsed): bool
+    {
+        $reasons = $parsed['book_score_reasons'] ?? null;
+        if (! is_array($reasons)) {
+            return false;
+        }
+
+        return array_any($reasons, static fn (mixed $reason): bool => is_array($reason) && ($reason['key'] ?? null) === 'graphql_no_match');
     }
 
     /**
