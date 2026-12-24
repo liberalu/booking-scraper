@@ -14,11 +14,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class BookListReadRepository
 {
-    private const string CONFLICT_HAVING = 'count(distinct lower(title)) > 1'
-        . ' or count(distinct lower(author)) > 1'
-        . ' or count(distinct year) > 1'
-        . ' or count(distinct lower(publisher)) > 1';
-
     public function index(BookQueryInput $input): BookPage
     {
         $query = DB::table('books');
@@ -46,16 +41,14 @@ final class BookListReadRepository
             }
         }
         if ($input->hasConflicts !== null) {
-            $conflicting = DB::table('shop_books')
-                ->select('book_id')
-                ->whereNotNull('book_id')
-                ->groupBy('book_id')
-                ->havingRaw(self::CONFLICT_HAVING);
-            if ($input->hasConflicts) {
-                $query->whereIn('id', $conflicting);
-            } else {
-                $query->whereNotIn('id', $conflicting);
-            }
+            $conflicting = 'select book_id from shop_books where book_id is not null'
+                . ' group by book_id having ' . ShopConflicts::HAVING;
+            // Not `id in`: the planner takes the HAVING for a handful of rows and
+            // rescans the 13k conflicts per book, 3 s instead of 0.5. `not in` is
+            // hashed, `not any` is not.
+            $query->whereRaw($input->hasConflicts
+                ? "id = any(array({$conflicting}))"
+                : "id not in ({$conflicting})");
         }
 
         if ($input->shopCountMin !== null || $input->shopCountMax !== null) {
@@ -160,7 +153,7 @@ final class BookListReadRepository
             ->select('book_id')
             ->whereIn('book_id', $ids)
             ->groupBy('book_id')
-            ->havingRaw(self::CONFLICT_HAVING)
+            ->havingRaw(ShopConflicts::HAVING)
             ->pluck('book_id')
             ->all();
         $conflicting = [];

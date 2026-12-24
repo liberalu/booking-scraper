@@ -8,11 +8,6 @@ use Illuminate\Support\Facades\DB;
 
 final class BookStatisticsReadRepository
 {
-    private const string CONFLICT_HAVING = 'count(distinct lower(title)) > 1'
-        . ' or count(distinct lower(author)) > 1'
-        . ' or count(distinct year) > 1'
-        . ' or count(distinct lower(publisher)) > 1';
-
     /**
      * @return array<string, int|float>
      */
@@ -40,7 +35,7 @@ final class BookStatisticsReadRepository
             ->select('book_id')
             ->whereNotNull('book_id')
             ->groupBy('book_id')
-            ->havingRaw(self::CONFLICT_HAVING);
+            ->havingRaw(ShopConflicts::HAVING);
         $conflicts = DB::query()->fromSub($conflictQuery, 'c')->count();
 
         return [
