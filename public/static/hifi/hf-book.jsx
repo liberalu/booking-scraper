@@ -245,7 +245,7 @@ function HFBook({ nav, goto, params }) {
                                                   color:
                                                       i.type === "isbn13"
                                                           ? HF.ink3
-                                                          : HF.ink4,
+                                                          : HF.ink3,
                                               }}
                                           >
                                               {i.isbn}
@@ -563,7 +563,7 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                                         style={{
                                             fontFamily: HF.mono,
                                             fontSize: 11,
-                                            color: HF.ink4,
+                                            color: HF.ink3,
                                             overflow: "hidden",
                                             textOverflow: "ellipsis",
                                             whiteSpace: "nowrap",
@@ -591,7 +591,7 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                         sortVal: (r) => r.price ?? 999,
                         cell: (v) =>
                             v == null ? (
-                                <span style={{ color: HF.ink4 }}>—</span>
+                                <span style={{ color: HF.ink3 }}>—</span>
                             ) : (
                                 <span
                                     style={{
@@ -616,7 +616,7 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                                     {v === lowest && (
                                         <span
                                             style={{
-                                                fontSize: 10,
+                                                fontSize: 11,
                                                 color: HF.okInk,
                                                 fontWeight: 600,
                                                 letterSpacing: 0.4,
@@ -637,12 +637,12 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                         cell: (_, r) => {
                             if (r.price == null || r.prev == null)
                                 return (
-                                    <span style={{ color: HF.ink4 }}>—</span>
+                                    <span style={{ color: HF.ink3 }}>—</span>
                                 );
                             const d = r.price - r.prev;
                             if (Math.abs(d) < 0.01)
                                 return (
-                                    <span style={{ color: HF.ink4 }}>0.00</span>
+                                    <span style={{ color: HF.ink3 }}>0.00</span>
                                 );
                             return (
                                 <span
@@ -681,7 +681,7 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                         mono: true,
                         sortable: true,
                         cell: (v) => (
-                            <span style={{ color: HF.ink3, fontSize: 11.5 }}>
+                            <span style={{ color: HF.ink3, fontSize: 12 }}>
                                 {v}
                             </span>
                         ),
@@ -741,7 +741,7 @@ function HFBookPrices({ HF, shops, lowest, history }) {
         return (
             <HFCard>
                 <div
-                    style={{ padding: 40, textAlign: "center", color: HF.ink4 }}
+                    style={{ padding: 40, textAlign: "center", color: HF.ink3 }}
                 >
                     No price data available.
                 </div>
@@ -1053,7 +1053,7 @@ function HFLibraryRecordCard({ HF, book }) {
                                         marginLeft: 8,
                                         fontFamily: HF.mono,
                                         fontSize: 11,
-                                        color: HF.ink4,
+                                        color: HF.ink3,
                                     }}
                                 >
                                     {code}
@@ -1100,7 +1100,7 @@ function HFFieldGrid({ HF, rows, order, shops, labelHeader }) {
                                 letterSpacing: 0,
                                 fontWeight: 600,
                                 color: HF.ink2,
-                                fontSize: 11.5,
+                                fontSize: 12,
                             }}
                         >
                             <ShopMark name={n} HF={HF} />
@@ -1135,7 +1135,7 @@ function HFFieldGrid({ HF, rows, order, shops, labelHeader }) {
                             style={{
                                 color: HF.ink,
                                 fontWeight: 600,
-                                fontSize: 12.5,
+                                fontSize: 13,
                             }}
                         >
                             {c.role}
@@ -1160,8 +1160,8 @@ function HFFieldGrid({ HF, rows, order, shops, labelHeader }) {
                                     <span
                                         key={n}
                                         style={{
-                                            color: HF.ink4,
-                                            fontSize: 11.5,
+                                            color: HF.ink3,
+                                            fontSize: 12,
                                             fontFamily: HF.mono,
                                         }}
                                     >
@@ -1179,7 +1179,7 @@ function HFFieldGrid({ HF, rows, order, shops, labelHeader }) {
                                             alignItems: "center",
                                             gap: 6,
                                             color: HF.warnInk,
-                                            fontSize: 11.5,
+                                            fontSize: 12,
                                             minWidth: 0,
                                             fontFamily: c.mono
                                                 ? HF.mono
@@ -1215,13 +1215,13 @@ function HFFieldGrid({ HF, rows, order, shops, labelHeader }) {
                                     </span>
                                 );
                             }
-                            const color = match === "exact" ? HF.ink2 : HF.ink4;
+                            const color = match === "exact" ? HF.ink2 : HF.ink3;
                             return (
                                 <span
                                     key={n}
                                     style={{
                                         color,
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                         overflow: "hidden",
                                         textOverflow: "ellipsis",
                                         whiteSpace: "nowrap",
@@ -1443,7 +1443,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                         letterSpacing: 0,
                                         fontWeight: 600,
                                         color: HF.ink2,
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                     }}
                                 >
                                     <ShopMark name={name} HF={HF} />
@@ -1486,7 +1486,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                         style={{
                                             color: HF.ink,
                                             fontWeight: 600,
-                                            fontSize: 12.5,
+                                            fontSize: 13,
                                         }}
                                     >
                                         {row.field}
@@ -1497,8 +1497,8 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                                 "conflict",
                                             )
                                                 ? HF.warnInk
-                                                : HF.ink4,
-                                            fontSize: 10.5,
+                                                : HF.ink3,
+                                            fontSize: 11,
                                             fontFamily: HF.mono,
                                         }}
                                     >
@@ -1509,7 +1509,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                     style={{
                                         color: HF.ink,
                                         fontWeight: 500,
-                                        fontSize: 12.5,
+                                        fontSize: 13,
                                         paddingRight: 12,
                                         overflow: "hidden",
                                         textOverflow: "ellipsis",
@@ -1530,8 +1530,8 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                                     display: "flex",
                                                     alignItems: "center",
                                                     gap: 6,
-                                                    color: HF.ink4,
-                                                    fontSize: 11.5,
+                                                    color: HF.ink3,
+                                                    fontSize: 12,
                                                     fontFamily: HF.mono,
                                                 }}
                                             >
@@ -1559,7 +1559,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                                     alignItems: "center",
                                                     gap: 6,
                                                     color: HF.warnInk,
-                                                    fontSize: 11.5,
+                                                    fontSize: 12,
                                                     minWidth: 0,
                                                 }}
                                             >
@@ -1601,7 +1601,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                                 alignItems: "center",
                                                 gap: 6,
                                                 color: HF.okInk,
-                                                fontSize: 11.5,
+                                                fontSize: 12,
                                             }}
                                         >
                                             <span
@@ -1683,7 +1683,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                     gridTemplateColumns: "1fr 1fr 1fr auto",
                                     gap: 16,
                                     alignItems: "center",
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                 }}
                             >
                                 <div
@@ -1712,14 +1712,14 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                         display: "flex",
                                         flexDirection: "column",
                                         gap: 2,
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                     }}
                                 >
                                     <span
                                         style={{
-                                            color: HF.ink4,
+                                            color: HF.ink3,
                                             fontFamily: HF.mono,
-                                            fontSize: 10.5,
+                                            fontSize: 11,
                                             textTransform: "uppercase",
                                             letterSpacing: 0.4,
                                         }}
@@ -1740,14 +1740,14 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                         display: "flex",
                                         flexDirection: "column",
                                         gap: 2,
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                     }}
                                 >
                                     <span
                                         style={{
                                             color: HF.warnInk,
                                             fontFamily: HF.mono,
-                                            fontSize: 10.5,
+                                            fontSize: 11,
                                             textTransform: "uppercase",
                                             letterSpacing: 0.4,
                                         }}
@@ -1819,7 +1819,7 @@ function ShopMark({ name, HF }) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: 700,
                 letterSpacing: -0.3,
                 fontFamily: HF.sans,
@@ -1891,7 +1891,7 @@ function PriceBars({ HF, shops, lowest }) {
                             gridTemplateColumns: "90px 1fr 70px",
                             alignItems: "center",
                             gap: 10,
-                            fontSize: 12.5,
+                            fontSize: 13,
                         }}
                     >
                         <span
@@ -1923,7 +1923,7 @@ function PriceBars({ HF, shops, lowest }) {
                                         alignItems: "center",
                                         paddingLeft: 8,
                                         fontSize: 11,
-                                        color: HF.ink4,
+                                        color: HF.ink3,
                                         fontFamily: HF.mono,
                                     }}
                                 >
@@ -1947,7 +1947,7 @@ function PriceBars({ HF, shops, lowest }) {
                                 fontFamily: HF.mono,
                                 color:
                                     p == null
-                                        ? HF.ink4
+                                        ? HF.ink3
                                         : isMin
                                           ? HF.okInk
                                           : HF.ink,
@@ -2028,7 +2028,7 @@ function MatchTimeline({ HF, shops, methodTone }) {
                                 display: "flex",
                                 alignItems: "center",
                                 gap: 8,
-                                fontSize: 12.5,
+                                fontSize: 13,
                                 flexWrap: "wrap",
                             }}
                         >
@@ -2055,7 +2055,7 @@ function MatchTimeline({ HF, shops, methodTone }) {
                         </div>
                         <div
                             style={{
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 color: HF.ink3,
                                 display: "flex",
                                 gap: 10,
@@ -2065,7 +2065,7 @@ function MatchTimeline({ HF, shops, methodTone }) {
                             <span style={{ fontFamily: HF.mono }}>
                                 {s.matchedAt}
                             </span>
-                            <span style={{ color: HF.ink4 }}>·</span>
+                            <span style={{ color: HF.ink3 }}>·</span>
                             <span>{s.by}</span>
                         </div>
                     </div>
@@ -2132,7 +2132,7 @@ function MatchStrategy({ HF, shops }) {
                                     style={{
                                         color: HF.ink,
                                         fontWeight: 600,
-                                        fontSize: 12.5,
+                                        fontSize: 13,
                                     }}
                                 >
                                     {labels[k][0]}
@@ -2167,7 +2167,7 @@ function MatchStrategy({ HF, shops }) {
                             </div>
                             <span
                                 style={{
-                                    fontSize: 11.5,
+                                    fontSize: 12,
                                     color: HF.ink3,
                                     lineHeight: 1.5,
                                 }}
@@ -2220,8 +2220,8 @@ function MultiLineChart({ HF, series, h }) {
                         x={padL - 8}
                         y={ys(t) + 3}
                         textAnchor="end"
-                        fontSize="10"
-                        fill={HF.ink4}
+                        fontSize="11"
+                        fill={HF.ink3}
                         fontFamily={HF.mono}
                     >
                         €{t.toFixed(0)}
@@ -2234,8 +2234,8 @@ function MultiLineChart({ HF, series, h }) {
                     x={xs(i)}
                     y={h - 6}
                     textAnchor="middle"
-                    fontSize="10"
-                    fill={HF.ink4}
+                    fontSize="11"
+                    fill={HF.ink3}
                     fontFamily={HF.mono}
                 >
                     D-{n - 1 - i}
@@ -2274,7 +2274,7 @@ function MultiLineChart({ HF, series, h }) {
 function btnSm(HF) {
     return {
         padding: "3px 8px",
-        fontSize: 11.5,
+        fontSize: 12,
         height: 24,
         background: HF.surface,
         border: `1px solid ${HF.borderStrong}`,

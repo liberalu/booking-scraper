@@ -482,6 +482,8 @@ function HFFilter({
     const HF = getHF();
     const [open, setOpen] = React.useState(false);
     const ref = React.useRef(null);
+    const triggerRef = React.useRef(null);
+    const listRef = React.useRef(null);
     const isActive =
         active !== undefined
             ? active
@@ -496,9 +498,47 @@ function HFFilter({
         return () => document.removeEventListener("mousedown", onDoc);
     }, [open]);
 
+    React.useEffect(() => {
+        if (!open || !listRef.current) return;
+        const list = listRef.current;
+        const target =
+            list.querySelector('[aria-selected="true"]') ||
+            list.firstElementChild;
+        if (target) target.focus();
+    }, [open]);
+
+    const close = () => {
+        setOpen(false);
+        if (triggerRef.current) triggerRef.current.focus();
+    };
+
     const handlePick = (v) => {
         onChange && onChange(v);
-        setOpen(false);
+        close();
+    };
+
+    const onListKey = (e) => {
+        if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+            return;
+        }
+        if (e.key === "Tab") {
+            close();
+            return;
+        }
+        const items = Array.from(listRef.current.children);
+        const at = items.indexOf(document.activeElement);
+        const next = {
+            ArrowDown: Math.min(at + 1, items.length - 1),
+            ArrowUp: Math.max(at - 1, 0),
+            Home: 0,
+            End: items.length - 1,
+        }[e.key];
+        if (next === undefined) return;
+        e.preventDefault();
+        items[next].focus();
     };
 
     return (
@@ -507,8 +547,18 @@ function HFFilter({
             style={{ position: "relative", display: "inline-block" }}
         >
             <button
+                ref={triggerRef}
+                type="button"
                 className="hf-btn"
+                aria-haspopup={options ? "listbox" : undefined}
+                aria-expanded={options ? open : undefined}
                 onClick={() => options && setOpen(!open)}
+                onKeyDown={(e) => {
+                    if (options && !open && e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOpen(true);
+                    }
+                }}
                 style={{
                     padding: "5px 10px",
                     height: 30,
@@ -553,6 +603,10 @@ function HFFilter({
             </button>
             {open && options && (
                 <div
+                    ref={listRef}
+                    role="listbox"
+                    aria-label={label || "Options"}
+                    onKeyDown={onListKey}
                     style={{
                         position: "absolute",
                         top: "calc(100% + 4px)",
@@ -576,10 +630,19 @@ function HFFilter({
                                 : opt.label || opt.value;
                         const sel = v === value;
                         return (
-                            <div
+                            <button
                                 key={v}
+                                type="button"
+                                role="option"
+                                aria-selected={sel}
+                                tabIndex={-1}
+                                className="hf-focus"
                                 onClick={() => handlePick(v)}
                                 style={{
+                                    width: "100%",
+                                    border: "none",
+                                    textAlign: "left",
+                                    fontFamily: "var(--hf-sans)",
                                     padding: "6px 10px",
                                     fontSize: 13,
                                     borderRadius: 4,
@@ -617,7 +680,7 @@ function HFFilter({
                                         {HF_ICONS.check}
                                     </span>
                                 )}
-                            </div>
+                            </button>
                         );
                     })}
                 </div>
@@ -640,7 +703,7 @@ function HFSearch({ placeholder = "Search…", width = 260, value, onChange }) {
                 background: "var(--hf-surface)",
                 border: `1px solid ${"var(--hf-border-strong)"}`,
                 borderRadius: 6,
-                color: "var(--hf-ink4)",
+                color: "var(--hf-ink3)",
                 fontSize: 13,
                 width,
                 boxShadow: "0 1px 2px rgba(16,24,40,.03)",
@@ -674,7 +737,7 @@ function HFSearch({ placeholder = "Search…", width = 260, value, onChange }) {
                         onChange("");
                     }}
                     style={{
-                        color: "var(--hf-ink4)",
+                        color: "var(--hf-ink3)",
                         fontSize: 14,
                         cursor: "pointer",
                         padding: "0 2px",
@@ -1045,7 +1108,7 @@ function HFAreaChart({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "var(--hf-ink4)",
+                    color: "var(--hf-ink3)",
                     fontSize: 12,
                 }}
             >
@@ -1135,7 +1198,7 @@ function HFBarChart({ data, h = 140, colorFn, label = "Bar chart" }) {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "var(--hf-ink4)",
+                    color: "var(--hf-ink3)",
                     fontSize: 12,
                 }}
             >
@@ -1200,7 +1263,7 @@ function HFSparkBars({ data, h = 80, label = "Activity" }) {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "var(--hf-ink4)",
+                    color: "var(--hf-ink3)",
                     fontSize: 12,
                 }}
             >

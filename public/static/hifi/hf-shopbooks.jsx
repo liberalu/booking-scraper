@@ -5,7 +5,7 @@ function HFChangesPanel({ changes, fmtDate }) {
         setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
 
     const TruncValue = ({ value, expKey, dimmed }) => {
-        if (!value) return <span style={{ color: "var(--hf-ink4)" }}>—</span>;
+        if (!value) return <span style={{ color: "var(--hf-ink3)" }}>—</span>;
         const str = String(value);
         const isLong = str.length > TRUNC;
         const isExp = expanded[expKey];
@@ -103,7 +103,7 @@ function HFChangesPanel({ changes, fmtDate }) {
                         <span
                             style={{
                                 fontSize: 12,
-                                color: "var(--hf-ink4)",
+                                color: "var(--hf-ink3)",
                                 fontFamily: "var(--hf-mono)",
                             }}
                         >
@@ -127,7 +127,7 @@ function HFChangesPanel({ changes, fmtDate }) {
                         >
                             <div
                                 style={{
-                                    fontSize: 10,
+                                    fontSize: 11,
                                     color: "var(--hf-err-ink)",
                                     fontWeight: 600,
                                     textTransform: "uppercase",
@@ -153,7 +153,7 @@ function HFChangesPanel({ changes, fmtDate }) {
                         >
                             <div
                                 style={{
-                                    fontSize: 10,
+                                    fontSize: 11,
                                     color: "var(--hf-ok-ink)",
                                     fontWeight: 600,
                                     textTransform: "uppercase",
@@ -217,7 +217,7 @@ function HFPriceChart({ priceHistory, h = 160 }) {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "var(--hf-ink4)",
+                    color: "var(--hf-ink3)",
                     fontSize: 13,
                 }}
             >
@@ -541,7 +541,7 @@ function HFShopBooks({ nav, goto }) {
                                     fontSize: 12,
                                     color: activeCount
                                         ? "var(--hf-accent-ink)"
-                                        : "var(--hf-ink4)",
+                                        : "var(--hf-ink3)",
                                     fontFamily: "var(--hf-mono)",
                                     fontVariantNumeric: "tabular-nums",
                                     fontWeight: activeCount ? 500 : 400,
@@ -764,7 +764,7 @@ function HFShopBooks({ nav, goto }) {
                                         style={{
                                             color:
                                                 v === "—"
-                                                    ? "var(--hf-ink4)"
+                                                    ? "var(--hf-ink3)"
                                                     : "var(--hf-ink)",
                                             fontWeight: 500,
                                         }}
@@ -921,7 +921,7 @@ function HFShopBooks({ nav, goto }) {
                                             key={k}
                                             style={{
                                                 padding: "6px 4px",
-                                                color: "var(--hf-ink4)",
+                                                color: "var(--hf-ink3)",
                                             }}
                                         >
                                             …
@@ -1421,7 +1421,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                                     display: "flex",
                                                     alignItems: "center",
                                                     justifyContent: "center",
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                     fontSize: 13,
                                                 }}
                                             >
@@ -1485,7 +1485,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                                         justifyContent:
                                                             "space-between",
                                                         fontSize: 11,
-                                                        color: "var(--hf-ink4)",
+                                                        color: "var(--hf-ink3)",
                                                         fontFamily:
                                                             "var(--hf-mono)",
                                                         marginBottom: 4,
@@ -1510,7 +1510,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                                         justifyContent:
                                                             "space-between",
                                                         fontSize: 11,
-                                                        color: "var(--hf-ink4)",
+                                                        color: "var(--hf-ink3)",
                                                         fontFamily:
                                                             "var(--hf-mono)",
                                                         marginTop: 6,
@@ -1605,7 +1605,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                             style={{
                                                 color:
                                                     v === "—"
-                                                        ? "var(--hf-ink4)"
+                                                        ? "var(--hf-ink3)"
                                                         : "var(--hf-ink)",
                                                 fontWeight:
                                                     v === "—" ? 400 : 500,
@@ -1649,7 +1649,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                 <div
                                     style={{
                                         padding: `10px var(--hf-card-p)`,
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         fontSize: 13,
                                     }}
                                 >
@@ -1708,7 +1708,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                 <div
                                     style={{
                                         padding: `10px var(--hf-card-p)`,
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         fontSize: 13,
                                     }}
                                 >
@@ -1800,7 +1800,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                                 display: "flex",
                                                 alignItems: "center",
                                                 justifyContent: "center",
-                                                color: "var(--hf-ink4)",
+                                                color: "var(--hf-ink3)",
                                                 fontSize: 13,
                                             }}
                                         >
@@ -1819,7 +1819,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                         >
                                             <div
                                                 style={{
-                                                    fontSize: 36,
+                                                    fontSize: 28,
                                                     fontWeight: 700,
                                                     fontFamily:
                                                         "var(--hf-mono)",
@@ -1842,7 +1842,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                             <div
                                                 style={{
                                                     fontSize: 12,
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                     fontFamily:
                                                         "var(--hf-mono)",
                                                 }}
@@ -1866,7 +1866,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                                     justifyContent:
                                                         "space-between",
                                                     fontSize: 11,
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                     fontFamily:
                                                         "var(--hf-mono)",
                                                     marginBottom: 4,
@@ -1889,7 +1889,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                                     justifyContent:
                                                         "space-between",
                                                     fontSize: 11,
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                     fontFamily:
                                                         "var(--hf-mono)",
                                                     marginTop: 6,
@@ -2270,7 +2270,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                         ) : (
                                             <span
                                                 style={{
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                 }}
                                             >
                                                 —
@@ -2298,7 +2298,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                         ) : (
                                             <span
                                                 style={{
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                 }}
                                             >
                                                 —
@@ -2491,7 +2491,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                     <div style={{ flex: 1, minWidth: 0 }}>
                                         <div
                                             style={{
-                                                fontSize: 17,
+                                                fontSize: 18,
                                                 fontWeight: 700,
                                                 color: isBook
                                                     ? "var(--hf-ok-ink)"
@@ -2579,7 +2579,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                         <div
                                             style={{
                                                 fontSize: 11,
-                                                color: "var(--hf-ink4)",
+                                                color: "var(--hf-ink3)",
                                             }}
                                         >
                                             total score
@@ -2595,7 +2595,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                     <div
                                         style={{
                                             fontSize: 11,
-                                            color: "var(--hf-ink4)",
+                                            color: "var(--hf-ink3)",
                                             marginBottom: 6,
                                             display: "flex",
                                             justifyContent: "space-between",
@@ -2654,8 +2654,8 @@ function HFShopBookDetail({ nav, goto, params }) {
                                         style={{
                                             display: "flex",
                                             justifyContent: "space-between",
-                                            fontSize: 10,
-                                            color: "var(--hf-ink4)",
+                                            fontSize: 11,
+                                            color: "var(--hf-ink3)",
                                             fontFamily: "var(--hf-mono)",
                                             marginTop: 4,
                                         }}
@@ -2777,7 +2777,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                                         <div
                                                             style={{
                                                                 fontSize: 12,
-                                                                color: "var(--hf-ink4)",
+                                                                color: "var(--hf-ink3)",
                                                                 marginTop: 1,
                                                             }}
                                                         >
@@ -2796,7 +2796,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                                             ? "var(--hf-ok-ink)"
                                                             : isNegative
                                                               ? "var(--hf-err-ink)"
-                                                              : "var(--hf-ink4)",
+                                                              : "var(--hf-ink3)",
                                                         minWidth: 36,
                                                         textAlign: "right",
                                                         fontVariantNumeric:
@@ -2873,7 +2873,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                             <div
                                                 style={{
                                                     fontSize: 11,
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                     textTransform: "uppercase",
                                                     letterSpacing: 0.5,
                                                     fontWeight: 600,
@@ -3003,7 +3003,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                             style={{
                                                 color:
                                                     v === "—"
-                                                        ? "var(--hf-ink4)"
+                                                        ? "var(--hf-ink3)"
                                                         : "var(--hf-ink)",
                                                 fontWeight:
                                                     v === "—" ? 400 : 500,
@@ -3038,10 +3038,10 @@ function HFShopBookDetail({ nav, goto, params }) {
                                         >
                                             <span
                                                 style={{
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                     fontFamily:
                                                         "var(--hf-mono)",
-                                                    fontSize: 10,
+                                                    fontSize: 11,
                                                     textTransform: "uppercase",
                                                     letterSpacing: "0.06em",
                                                 }}
@@ -3085,7 +3085,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                                     <span
                                                         style={{
                                                             color: empty
-                                                                ? "var(--hf-ink4)"
+                                                                ? "var(--hf-ink3)"
                                                                 : "var(--hf-ink)",
                                                             fontWeight: empty
                                                                 ? 400

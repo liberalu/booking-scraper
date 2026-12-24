@@ -617,7 +617,7 @@ function HFCommandK({ open, onClose, goto }) {
                         outline: "none",
                         background: "transparent",
                         color: "var(--hf-ink)",
-                        fontSize: 15,
+                        fontSize: 14,
                         fontFamily: "var(--hf-sans)",
                         padding: "4px 0",
                     }}
@@ -668,7 +668,7 @@ function HFCommandK({ open, onClose, goto }) {
                             <div
                                 style={{
                                     fontSize: 11,
-                                    color: "var(--hf-ink4)",
+                                    color: "var(--hf-ink3)",
                                     fontWeight: 600,
                                     textTransform: "uppercase",
                                     letterSpacing: 0.6,
@@ -1867,7 +1867,7 @@ function HFParserPicker({ open, onClose, goto }) {
                     <div
                         style={{
                             padding: "20px",
-                            color: "var(--hf-ink4)",
+                            color: "var(--hf-ink3)",
                             fontSize: 13,
                             textAlign: "center",
                         }}
@@ -1881,7 +1881,7 @@ function HFParserPicker({ open, onClose, goto }) {
                             ? "var(--hf-ok-ink)"
                             : s.last_run_status === "failed"
                               ? "var(--hf-err-ink)"
-                              : "var(--hf-ink4)";
+                              : "var(--hf-ink3)";
                     const sStatus =
                         s.last_run_status === "completed"
                             ? "healthy"
@@ -2254,7 +2254,7 @@ function HFSettings({
                                         display: "flex",
                                         alignItems: "center",
                                         justifyContent: "center",
-                                        fontSize: 20,
+                                        fontSize: 18,
                                         fontWeight: 600,
                                     }}
                                 >
@@ -2918,7 +2918,7 @@ function HFToast({ toast, onDismiss }) {
                     background: "transparent",
                     border: "none",
                     cursor: "pointer",
-                    color: "var(--hf-ink4)",
+                    color: "var(--hf-ink3)",
                     fontSize: 16,
                     lineHeight: 1,
                     padding: "2px 4px",

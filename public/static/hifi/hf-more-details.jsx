@@ -169,7 +169,7 @@ function HFRunsPanel({ goto, scope = "shop", entity = "vaga" }) {
                                     {v}
                                 </span>
                             ) : (
-                                <span style={{ color: "var(--hf-ink4)" }}>
+                                <span style={{ color: "var(--hf-ink3)" }}>
                                     —
                                 </span>
                             ),
@@ -331,7 +331,7 @@ function HFPricesPanel() {
                             display: "flex",
                             justifyContent: "space-between",
                             fontSize: 11,
-                            color: "var(--hf-ink4)",
+                            color: "var(--hf-ink3)",
                             fontFamily: "var(--hf-mono)",
                             marginTop: 10,
                             fontVariantNumeric: "tabular-nums",
@@ -410,7 +410,7 @@ function HFPricesPanel() {
                             sortVal: (r) => r.pct || 0,
                             cell: (v) =>
                                 v == null ? (
-                                    <span style={{ color: "var(--hf-ink4)" }}>
+                                    <span style={{ color: "var(--hf-ink3)" }}>
                                         —
                                     </span>
                                 ) : (
@@ -765,7 +765,7 @@ function HFScheduleDetail({ nav, goto, params }) {
                                 <div
                                     style={{
                                         fontSize: 11,
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         textTransform: "uppercase",
                                         letterSpacing: 0.5,
                                         fontWeight: 600,
@@ -799,7 +799,7 @@ function HFScheduleDetail({ nav, goto, params }) {
                         <div
                             style={{
                                 fontSize: 11,
-                                color: "var(--hf-ink4)",
+                                color: "var(--hf-ink3)",
                                 textTransform: "uppercase",
                                 letterSpacing: 0.5,
                                 fontWeight: 600,
@@ -812,7 +812,7 @@ function HFScheduleDetail({ nav, goto, params }) {
                             <div
                                 style={{
                                     fontSize: 13,
-                                    color: "var(--hf-ink4)",
+                                    color: "var(--hf-ink3)",
                                 }}
                             >
                                 No runs yet.
@@ -842,7 +842,7 @@ function HFScheduleDetail({ nav, goto, params }) {
                                 display: "flex",
                                 justifyContent: "space-between",
                                 fontSize: 11,
-                                color: "var(--hf-ink4)",
+                                color: "var(--hf-ink3)",
                                 fontFamily: "var(--hf-mono)",
                                 marginTop: 6,
                                 fontVariantNumeric: "tabular-nums",
@@ -941,7 +941,7 @@ function HFScheduleDetail({ nav, goto, params }) {
                                     </span>
                                     <span
                                         style={{
-                                            color: "var(--hf-ink4)",
+                                            color: "var(--hf-ink3)",
                                             fontFamily: "var(--hf-mono)",
                                             fontSize: 12,
                                         }}
@@ -1069,7 +1069,7 @@ function HFScheduleDetail({ nav, goto, params }) {
                                         ) : (
                                             <span
                                                 style={{
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                 }}
                                             >
                                                 —
@@ -1135,7 +1135,7 @@ function HFScheduleDetail({ nav, goto, params }) {
                         <div
                             style={{
                                 fontSize: 12,
-                                color: "var(--hf-ink4)",
+                                color: "var(--hf-ink3)",
                                 marginTop: 4,
                             }}
                         >

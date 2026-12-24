@@ -413,7 +413,7 @@ function HFOverview({ nav, goto }) {
                                                 display: "flex",
                                                 justifyContent: "space-between",
                                                 fontSize: 11,
-                                                color: "var(--hf-ink4)",
+                                                color: "var(--hf-ink3)",
                                                 fontFamily: "var(--hf-mono)",
                                                 marginTop: 8,
                                                 fontVariantNumeric:
@@ -821,7 +821,7 @@ function HFOverview({ nav, goto }) {
                                         />
                                         <span
                                             style={{
-                                                fontSize: 15,
+                                                fontSize: 14,
                                                 fontWeight: 600,
                                                 color: "var(--hf-ink)",
                                             }}
@@ -881,7 +881,7 @@ function HFOverview({ nav, goto }) {
                                                 <div
                                                     style={{
                                                         fontSize: 11,
-                                                        color: "var(--hf-ink4)",
+                                                        color: "var(--hf-ink3)",
                                                         textTransform:
                                                             "uppercase",
                                                         letterSpacing: 0.5,
@@ -894,7 +894,7 @@ function HFOverview({ nav, goto }) {
                                                     style={{
                                                         fontFamily:
                                                             "var(--hf-mono)",
-                                                        fontSize: 16,
+                                                        fontSize: 18,
                                                         color: "var(--hf-ink)",
                                                         marginTop: 3,
                                                         fontWeight: 600,

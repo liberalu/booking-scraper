@@ -156,7 +156,7 @@ function HFShell({
                                 background: "var(--hf-surface)",
                                 border: `1px solid ${"var(--hf-border-strong)"}`,
                                 borderRadius: 6,
-                                color: "var(--hf-ink4)",
+                                color: "var(--hf-ink3)",
                                 fontSize: 13,
                                 fontFamily: "var(--hf-sans)",
                                 boxShadow: "0 1px 2px rgba(16,24,40,.03)",
@@ -204,7 +204,7 @@ function HFShell({
                                 <div
                                     style={{
                                         fontSize: 11,
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         fontWeight: 600,
                                         textTransform: "uppercase",
                                         letterSpacing: 0.7,

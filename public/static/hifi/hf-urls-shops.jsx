@@ -183,7 +183,7 @@ function HFUrls({ nav, goto, params: initParams }) {
                                     fontSize: 12,
                                     color: activeCount
                                         ? "var(--hf-accent-ink)"
-                                        : "var(--hf-ink4)",
+                                        : "var(--hf-ink3)",
                                     fontFamily: "var(--hf-mono)",
                                     fontVariantNumeric: "tabular-nums",
                                     fontWeight: activeCount ? 500 : 400,
@@ -337,7 +337,7 @@ function HFUrls({ nav, goto, params: initParams }) {
                                                         "var(--hf-mono)",
                                                     color:
                                                         urlStatus === "error"
-                                                            ? "var(--hf-ink4)"
+                                                            ? "var(--hf-ink3)"
                                                             : "var(--hf-ink2)",
                                                     overflow: "hidden",
                                                     textOverflow: "ellipsis",
@@ -396,7 +396,7 @@ function HFUrls({ nav, goto, params: initParams }) {
                                     ) : (
                                         <span
                                             style={{
-                                                color: "var(--hf-ink4)",
+                                                color: "var(--hf-ink3)",
                                                 fontSize: 12,
                                             }}
                                         >
@@ -559,7 +559,7 @@ function HFUrls({ nav, goto, params: initParams }) {
                                             key={k}
                                             style={{
                                                 padding: "6px 4px",
-                                                color: "var(--hf-ink4)",
+                                                color: "var(--hf-ink3)",
                                             }}
                                         >
                                             …
@@ -689,7 +689,7 @@ function HFShops({ nav, goto }) {
                                         />
                                         <span
                                             style={{
-                                                fontSize: 15,
+                                                fontSize: 14,
                                                 fontWeight: 600,
                                             }}
                                         >
@@ -736,7 +736,7 @@ function HFShops({ nav, goto }) {
                                             <div
                                                 style={{
                                                     fontSize: 11,
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                     textTransform: "uppercase",
                                                     letterSpacing: 0.5,
                                                     fontWeight: 600,
@@ -1004,7 +1004,7 @@ function HFShopDetail({ nav, goto, params }) {
                                     <div
                                         style={{
                                             fontSize: 11,
-                                            color: "var(--hf-ink4)",
+                                            color: "var(--hf-ink3)",
                                             textTransform: "uppercase",
                                             letterSpacing: 0.5,
                                             fontWeight: 600,
@@ -1131,7 +1131,7 @@ function HFShopDetail({ nav, goto, params }) {
                                 <div
                                     style={{
                                         padding: `20px var(--hf-card-p)`,
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         fontSize: 13,
                                     }}
                                 >
@@ -1183,7 +1183,7 @@ function HFShopDetail({ nav, goto, params }) {
                                         style={{
                                             color:
                                                 r.fail_count >= 3
-                                                    ? "var(--hf-ink4)"
+                                                    ? "var(--hf-ink3)"
                                                     : "var(--hf-ink2)",
                                             overflow: "hidden",
                                             textOverflow: "ellipsis",
@@ -1266,7 +1266,7 @@ function HFShopDetail({ nav, goto, params }) {
                         <div
                             style={{
                                 padding: "20px",
-                                color: "var(--hf-ink4)",
+                                color: "var(--hf-ink3)",
                                 fontSize: 13,
                                 textAlign: "center",
                             }}
@@ -1389,7 +1389,7 @@ function HFShopDetail({ nav, goto, params }) {
                         <div
                             style={{
                                 padding: "20px",
-                                color: "var(--hf-ink4)",
+                                color: "var(--hf-ink3)",
                                 fontSize: 13,
                                 textAlign: "center",
                             }}
