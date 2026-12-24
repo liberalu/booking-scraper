@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Crawler;
 
 use App\Crawler\DiscoverSpider;
+use App\Discovery\IbibliotekaApiUrls;
+use GuzzleHttp\Psr7\Response as PsrResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -279,5 +281,36 @@ final class DiscoverEmitTest extends TestCase
 
         self::assertSame($urls, array_values(array_unique($urls)), 'no duplicates emitted');
         self::assertNotEmpty($urls);
+    }
+
+    public function test_ibiblioteka_asks_for_every_page_from_the_first_one(): void
+    {
+        $seed = IbibliotekaApiUrls::buildSeedUrls(2027, 2028, 100)[0];
+        $body = json_encode(['totalHits' => 250, 'results' => ['content' => [['id' => '7', 'titleView' => 'T']]]]);
+
+        self::assertSame(
+            ['https://ibiblioteka.lt/metis-api/bibliographic-records/public/7', 100, 200],
+            $this->ibiblioteka($seed, $body, []),
+        );
+        self::assertSame(
+            ['https://ibiblioteka.lt/metis-api/bibliographic-records/public/7', 100],
+            $this->ibiblioteka($seed, $body, ['max_pages' => 2]),
+        );
+    }
+
+    /** @return list<int|string> saved URLs, then the offsets still to fetch */
+    private function ibiblioteka(string $url, string $body, array $context): array
+    {
+        $spider = $this->spider(['shop' => 'ibiblioteka', 'strategy' => 'ibiblioteka_api'] + $context);
+        $request = new Request('POST', $url, $spider->parseIbiblioteka(...), ['page' => 1]);
+        $out = [];
+        foreach ($spider->parseIbiblioteka(new Response(new PsrResponse(200, [], $body), $request)) as $result) {
+            $value = $result->value();
+            $out[] = $value instanceof ItemInterface
+                ? $value->get('url')
+                : IbibliotekaApiUrls::parseParams($value->getUri())[0];
+        }
+
+        return $out;
     }
 }

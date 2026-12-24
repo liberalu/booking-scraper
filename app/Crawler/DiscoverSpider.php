@@ -523,22 +523,19 @@ final class DiscoverSpider extends BasicSpider
             }
         }
 
-        $url = $response->getRequest()->getUri();
-        [$psi, $ps] = IbibliotekaApiUrls::parseParams($url);
-        $count = count($products);
-
-        if ($count < $ps || $psi + $count >= 9900) {
-            return;
-        }
-
+        // Every remaining page is asked for here, so one failed page costs only itself.
+        $data = json_decode($response->getBody(), true);
+        $total = is_array($data) && is_int($data['totalHits'] ?? null) ? $data['totalHits'] : 0;
         $maxPages = $this->contextInt('max_pages');
-        if ($maxPages > 0 && $page >= $maxPages) {
-            return;
+        foreach (IbibliotekaApiUrls::followUps($response->getRequest()->getUri(), $total) as $nextUrl) {
+            [$offset, $pageSize] = IbibliotekaApiUrls::parseParams($nextUrl);
+            $nextPage = intdiv($offset, $pageSize) + 1;
+            if ($maxPages > 0 && $nextPage > $maxPages) {
+                continue;
+            }
+            yield $this->request('POST', $nextUrl, 'parseIbiblioteka',
+                ['page' => $nextPage] + $this->guzzleOptions(IbibliotekaApiUrls::postRequest($nextUrl)));
         }
-
-        $nextUrl = IbibliotekaApiUrls::advance($url, $psi + $count);
-        yield $this->request('POST', $nextUrl, 'parseIbiblioteka',
-            ['page' => $page + 1] + $this->guzzleOptions(IbibliotekaApiUrls::postRequest($nextUrl)));
     }
 
     /** @return Generator<mixed, ParseResult, mixed, mixed> */

@@ -101,12 +101,9 @@ final class DiscoveryUrlsTest extends TestCase
     public function test_ibiblioteka_urls_match_python(): void
     {
         foreach ($this->golden()['ibiblioteka_api'] as $case) {
-            $seeds = IbibliotekaApiUrls::buildSeedUrls(
-                $case['year_from'],
-                $case['year_to'],
-                $case['page_size'],
-            );
-            self::assertSame($case['seed_urls'], $seeds, "ibib seeds: {$case['label']}");
+            // Python's monthly seeds are only an input here: the API filters by
+            // year, so seeding by month was dropped on purpose (see below).
+            $seeds = $case['seed_urls'];
             self::assertSame(
                 $case['params'],
                 IbibliotekaApiUrls::parseParams($seeds[0]),
@@ -143,10 +140,68 @@ final class DiscoveryUrlsTest extends TestCase
         }
     }
 
-    public function test_monthly_bands_cover_every_month(): void
+    public function test_ibiblioteka_seeds_one_stable_pass_per_year(): void
     {
-        $seeds = IbibliotekaApiUrls::buildSeedUrls(2023, 2025, 100);
-        self::assertCount(24, $seeds);
-        self::assertStringContainsString('df=2023-12-01&dt=2024-01-01', $seeds[11]);
+        $seeds = IbibliotekaApiUrls::buildSeedUrls(2023, 2025, 500);
+
+        self::assertCount(2, $seeds);
+        self::assertSame([0, 500, '2023-01-01', '2023-12-31'], IbibliotekaApiUrls::parseParams($seeds[0]));
+        self::assertSame([0, 500, '2024-01-01', '2024-12-31'], IbibliotekaApiUrls::parseParams($seeds[1]));
+        self::assertSame('TITLE_VIEW_ASC', $this->body($seeds[0])['sortBy']);
+        self::assertSame([], $this->body($seeds[0])['languages']);
+    }
+
+    public function test_a_year_that_fits_the_result_window_only_needs_its_pages(): void
+    {
+        $more = IbibliotekaApiUrls::followUps(IbibliotekaApiUrls::buildSeedUrls(2027, 2028, 500)[0], 1200);
+
+        self::assertSame([[500, 'TITLE_VIEW_ASC'], [1000, 'TITLE_VIEW_ASC']], $this->passes($more));
+        self::assertSame([], IbibliotekaApiUrls::followUps($more[0], 1200), 'only a first page fans out');
+    }
+
+    public function test_a_year_beyond_the_window_is_also_read_from_the_other_end(): void
+    {
+        $more = IbibliotekaApiUrls::followUps(IbibliotekaApiUrls::buildSeedUrls(2024, 2025, 500)[0], 14701);
+
+        self::assertCount(20, $more);
+        self::assertSame([9500, 'TITLE_VIEW_ASC'], $this->passes($more)[18], 'psi + ps may not pass 10000');
+        self::assertSame([0, 'TITLE_VIEW_DESC'], $this->passes($more)[19]);
+
+        $back = $this->passes(IbibliotekaApiUrls::followUps($more[19], 14701));
+        self::assertSame([5000, 'TITLE_VIEW_DESC'], end($back), 'stops one page after the ends meet');
+    }
+
+    public function test_a_year_beyond_both_ends_is_also_split_by_language(): void
+    {
+        $more = IbibliotekaApiUrls::followUps(IbibliotekaApiUrls::buildSeedUrls(2012, 2013, 500)[0], 30630);
+
+        self::assertCount(24, $more);
+        $groups = array_map(fn (string $url): array => array_column($this->body($url)['languages'], 'code'), array_slice($more, 20));
+        self::assertSame([['lit'], ['rus'], ['eng']], array_slice($groups, 0, 3));
+        self::assertContains('deu', $groups[3]);
+        self::assertSame([], array_intersect($groups[3], ['lit', 'rus', 'eng']));
+
+        $lithuanian = IbibliotekaApiUrls::followUps($more[20], 19369);
+        self::assertCount(20, $lithuanian, 'a language reads both ends too, but never splits again');
+        self::assertSame([['code' => 'lit']], $this->body($lithuanian[19])['languages']);
+        self::assertSame('TITLE_VIEW_DESC', $this->body($lithuanian[19])['sortBy']);
+    }
+
+    /** @return array<string, mixed> */
+    private function body(string $url): array
+    {
+        return json_decode(IbibliotekaApiUrls::postRequest($url)['body'], true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param  list<string>  $urls
+     * @return list<array{int, string}>
+     */
+    private function passes(array $urls): array
+    {
+        return array_map(
+            fn (string $url): array => [IbibliotekaApiUrls::parseParams($url)[0], $this->body($url)['sortBy']],
+            $urls,
+        );
     }
 }

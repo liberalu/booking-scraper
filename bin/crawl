@@ -214,8 +214,8 @@ if ($command === '' || isset($opts['help'])) {
         --strategy=S     sitemap (default), categories, graphql, lupasearch,
                          ibiblioteka_api or full_crawl
         --max-pages=N    cap category pages (dev runs)
-        --max-bands=N    ibiblioteka_api only: cap how many monthly bands
-                         open. Without it a run covers every month in the
+        --max-bands=N    ibiblioteka_api only: cap how many years are
+                         searched. Without it a run covers every year in the
                          configured year range (1990 to the end of
                          next year unless the shop sets year_to).
 

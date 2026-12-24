@@ -752,6 +752,13 @@ both stacks on the same footing. The crawler itself takes `--max-bands` for
 dev runs; there is deliberately no default cap, because a production run has
 to cover every month.
 
+**Superseded on 2026-12-24.** The API filters by *year*, so the monthly seeds
+fetched each year twelve times, in an unstable order, and never past offset
+9,900 of up to 30,630 records. Discovery now makes one pass per year sorted by
+title, reads a year over 10,000 records from both ends, and one over 20,000
+also per language group (`IbibliotekaApiUrls::followUps`). `--max-bands` counts
+years.
+
 ### Adaptive subdivision
 
 When a GraphQL page returns 5xx, the same range is refetched as N smaller
