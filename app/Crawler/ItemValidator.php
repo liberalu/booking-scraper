@@ -21,6 +21,9 @@ final class ItemValidator
 
     private const array PAGED_FORMATS = ['book', 'hardcover', 'paperback'];
 
+    /** What shops print in the author field when there is no author. */
+    private const array NO_AUTHOR = ['nėra autoriaus', 'nera autoriaus'];
+
     /**
      * @param  ParsedItem  $parsed
      * @param  AttributeSchema|null  $attributeSchema
@@ -92,6 +95,10 @@ final class ItemValidator
                 $trimmed = trim($parsed[$field]);
                 $parsed[$field] = $trimmed !== '' ? $trimmed : null;
             }
+        }
+        if (is_string($parsed['author'] ?? null)
+            && in_array(mb_strtolower($parsed['author']), self::NO_AUTHOR, true)) {
+            $parsed['author'] = null;
         }
 
         if ($url === '' || ! str_starts_with($url, 'http://') && ! str_starts_with($url, 'https://')) {

@@ -110,6 +110,33 @@ final class PegasasParserDifferentialTest extends TestCase
         ];
     }
 
+    #[DataProvider('magnetNames')]
+    public function test_magnetic_car_signs_are_dropped_but_magnet_books_are_kept(string $name, bool $kept): void
+    {
+        $category = [['id' => 5838, 'name' => 'Negrožinė literatūra']];
+        $listed = Parser::parseLupasearchResponse((string) json_encode(['total' => 1, 'items' => [
+            ['name' => $name, 'url' => '/x-1/', 'is_book' => 0, 'category_ids' => [5107]],
+        ]]));
+        $graphql = Parser::parseCategoryPage((string) json_encode(['data' => ['products' => ['total_count' => 1, 'items' => [
+            ['name' => $name, 'url_key' => 'x-1', 'is_book' => false, 'categories' => $category],
+        ]]]]));
+
+        self::assertCount($kept ? 1 : 0, $listed['products']);
+        self::assertCount($kept ? 1 : 0, $graphql['products']);
+    }
+
+    public static function magnetNames(): array
+    {
+        return [
+            'sticker' => ['Magnetinis lipdukas " Mokomasis "', false],
+            'sign' => ['Magnetinis ženklas "Mokomasis"', false],
+            'learner leaf' => ['Magnetinis Klevo lapas', false],
+            'alphabet book' => ['Magnetinis raidynas. TAI BENT ABĖCĖLĖ!', true],
+            'board book' => ['Ūkyje. Su 25 magnetukais', true],
+            'novel' => ['Magnetinė sala', true],
+        ];
+    }
+
     public function test_category_evidence_overrides_a_false_is_book_flag(): void
     {
 
