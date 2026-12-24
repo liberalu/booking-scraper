@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Support\UrlUtils;
 use Generator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Date;
@@ -41,15 +42,17 @@ final class CrawlerQueueRepository
         DB::transaction(static function () use ($runId, $shopId, $batches): void {
             $now = Date::now('UTC');
             foreach ($batches as $urls) {
+                // By normalized_url: it is indexed and `url` is not. A 266k-URL queue
+                // must not outlast the reaper, as nothing heartbeats until it is written.
                 $discovered = DB::table('discovered_urls')
                     ->where('shop_id', $shopId)
-                    ->whereIn('url', $urls)
-                    ->pluck('id', 'url');
+                    ->whereIn('normalized_url', array_map(UrlUtils::normalize(...), $urls))
+                    ->pluck('id', 'normalized_url');
                 DB::table('scrape_url_items')->insertOrIgnore(array_map(
                     static fn (string $url): array => [
                         'run_id' => $runId,
                         'shop_id' => $shopId,
-                        'discovered_url_id' => $discovered[$url] ?? null,
+                        'discovered_url_id' => $discovered[UrlUtils::normalize($url)] ?? null,
                         'url' => $url,
                         'status' => 'pending',
                         'created_at' => $now,
