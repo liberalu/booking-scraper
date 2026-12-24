@@ -36,6 +36,7 @@ final class Database
         $container = new Application(dirname(__DIR__, 2));
         $capsule = new Capsule($container);
         $capsule->addConnection(self::parseDsn($resolved));
+        $capsule->setAsGlobal();
         self::bootEloquent($capsule);
 
         $container->instance('db', $capsule->getDatabaseManager());
@@ -83,15 +84,17 @@ final class Database
         Facade::setFacadeApplication($container);
 
         Facade::clearResolvedInstances();
+        $capsule->setAsGlobal();
+
         self::bootEloquent($capsule);
     }
 
     /**
-     * A model registers its listeners once, with the dispatcher of that moment, so it has to boot again under this one.
+     * Eloquent gets a new event dispatcher here, so a model that booted earlier has to boot
+     * again: its `creating` listener, which fills `started_at`, sits on the previous one.
      */
     private static function bootEloquent(Capsule $capsule): void
     {
-        $capsule->setAsGlobal();
         $capsule->bootEloquent();
         Model::clearBootedModels();
     }
