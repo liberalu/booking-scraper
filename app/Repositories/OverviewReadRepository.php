@@ -42,7 +42,7 @@ final readonly class OverviewReadRepository
                 'last_run_ago' => RunPresenter::relative(
                     $last?->started_at,
                 ),
-                'last_run_status' => $last->status ?? '—',
+                'last_run_status' => $last instanceof ScrapeRun ? RunPresenter::outcome($last->status, $last->close_reason) : '—',
             ];
         })->values()->all();
 

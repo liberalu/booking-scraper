@@ -545,13 +545,6 @@ function HFScheduleDetail({ nav, goto, params }) {
     const upcoming = detail?.upcoming || [];
     const last24 = detail?.last24 || [];
     const runs = detail?.runs || [];
-    const statusTone = {
-        completed: "neutral",
-        failed: "err",
-        running: "ok",
-        queued: "warn",
-        stopping: "warn",
-    };
 
     const nextKpi = upcoming[0]
         ? {
@@ -1088,13 +1081,7 @@ function HFScheduleDetail({ nav, goto, params }) {
                                     label: "Status",
                                     w: "0.8fr",
                                     sortable: true,
-                                    cell: (v) => (
-                                        <HFPill
-                                            tone={statusTone[v] || "neutral"}
-                                        >
-                                            {v}
-                                        </HFPill>
-                                    ),
+                                    cell: (v, r) => <HFRunStatusPill run={r} />,
                                 },
                                 {
                                     key: "_",

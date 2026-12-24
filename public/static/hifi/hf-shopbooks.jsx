@@ -1050,13 +1050,6 @@ function HFShopBookDetail({ nav, goto, params }) {
         }
     };
 
-    const statusTone = {
-        completed: "neutral",
-        failed: "err",
-        running: "ok",
-        queued: "warn",
-        stopping: "warn",
-    };
     const sevTone = { critical: "err", warning: "warn", info: "neutral" };
 
     const fmtDate = (iso) =>
@@ -2317,13 +2310,7 @@ function HFShopBookDetail({ nav, goto, params }) {
                                     label: "Status",
                                     w: "0.8fr",
                                     sortable: true,
-                                    cell: (v) => (
-                                        <HFPill
-                                            tone={statusTone[v] || "neutral"}
-                                        >
-                                            {v}
-                                        </HFPill>
-                                    ),
+                                    cell: (v, r) => <HFRunStatusPill run={r} />,
                                 },
                                 {
                                     key: "_",

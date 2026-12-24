@@ -43,7 +43,7 @@ final readonly class ShopReadRepository
                 'discovered_urls' => $stats['discovered_urls'],
                 'prices' => $stats['prices'],
                 'last_run_ago' => RunPresenter::relative($last?->started_at),
-                'last_run_status' => $last->status ?? '—',
+                'last_run_status' => $last instanceof ScrapeRun ? RunPresenter::outcome($last->status, $last->close_reason) : '—',
                 'discover_strategies' => $this->strategies($shop->name),
             ];
         })->values()->all();
@@ -101,7 +101,7 @@ final readonly class ShopReadRepository
 
             'books' => $stats['shop_books'],
             'last_run_ago' => RunPresenter::relative($last?->started_at),
-            'last_run_status' => $last->status ?? '—',
+            'last_run_status' => $last instanceof ScrapeRun ? RunPresenter::outcome($last->status, $last->close_reason) : '—',
             'field_stats' => $this->fieldStats($shop->id),
             'recent_runs' => $runs->map(fn (ScrapeRun $run): array => RunPresenter::toArray(
                 $run,

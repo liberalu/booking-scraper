@@ -350,6 +350,55 @@ function HFPill({ children, tone = "neutral", soft = true, style }) {
     );
 }
 
+// The database has no "stopped" status: a run someone stopped is saved as
+// "failed" with one of these reasons. RunPresenter::outcome() is the same rule.
+const STOP_REASONS = ["stopped", "stopped_by_operator", "stop_timeout"];
+const RUN_STATUS_TONE = {
+    running: "ok",
+    paused: "warn",
+    stopping: "warn",
+    stopped: "warn",
+    completed: "neutral",
+    failed: "err",
+    queued: "warn",
+};
+
+function runOutcome(run) {
+    return run.status === "failed" && STOP_REASONS.includes(run.close_reason)
+        ? "stopped"
+        : run.status;
+}
+
+function HFRunStatus({ run }) {
+    const outcome = runOutcome(run);
+    return (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+            <HFDot
+                tone={RUN_STATUS_TONE[outcome]}
+                pulse={outcome === "running"}
+            />
+            <span
+                style={{
+                    color:
+                        outcome === "failed"
+                            ? "var(--hf-err-ink)"
+                            : "var(--hf-ink)",
+                    fontWeight: outcome === "running" ? 500 : 400,
+                }}
+            >
+                {outcome}
+            </span>
+        </span>
+    );
+}
+
+function HFRunStatusPill({ run }) {
+    const outcome = runOutcome(run);
+    return (
+        <HFPill tone={RUN_STATUS_TONE[outcome] || "neutral"}>{outcome}</HFPill>
+    );
+}
+
 function HFDot({ tone = "ok", pulse = false, size = 8 }) {
     const HF = getHF();
     const c =
@@ -1414,4 +1463,9 @@ Object.assign(window, {
     HFTableSkeleton,
     HFKpiStripSkeleton,
     HFBreadcrumbLink,
+    STOP_REASONS,
+    RUN_STATUS_TONE,
+    runOutcome,
+    HFRunStatus,
+    HFRunStatusPill,
 });

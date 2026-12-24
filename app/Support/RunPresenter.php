@@ -10,6 +10,17 @@ use Illuminate\Support\Facades\Date;
 
 final class RunPresenter
 {
+    /** Close reasons of a run someone stopped. The same list is STOP_REASONS in hf-ui.jsx. */
+    private const array STOP_REASONS = ['stopped', 'stopped_by_operator', 'stop_timeout'];
+
+    /** The run's status, with a deliberate stop told apart from a failure; the database saves both as failed. */
+    public static function outcome(string $status, ?string $closeReason): string
+    {
+        return $status === 'failed' && in_array($closeReason, self::STOP_REASONS, true)
+            ? 'stopped'
+            : $status;
+    }
+
     /** @return array<string, bool|float|int|string|null> */
     public static function toArray(
         ScrapeRun $run,

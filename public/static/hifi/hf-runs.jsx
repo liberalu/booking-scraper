@@ -1,13 +1,5 @@
 function HFRuns({ nav, goto }) {
     const HF = getHF();
-    const statusTone = {
-        running: "ok",
-        paused: "warn",
-        stopping: "warn",
-        completed: "neutral",
-        failed: "err",
-        queued: "warn",
-    };
     const typeTone = {
         full: "accent",
         sitemap: "neutral",
@@ -521,32 +513,7 @@ function HFRuns({ nav, goto }) {
                                 label: "Status",
                                 w: "0.8fr",
                                 sortable: true,
-                                cell: (v, r) => (
-                                    <span
-                                        style={{
-                                            display: "inline-flex",
-                                            alignItems: "center",
-                                            gap: 7,
-                                        }}
-                                    >
-                                        <HFDot
-                                            tone={statusTone[v]}
-                                            pulse={v === "running"}
-                                        />
-                                        <span
-                                            style={{
-                                                color:
-                                                    v === "failed"
-                                                        ? "var(--hf-err-ink)"
-                                                        : "var(--hf-ink)",
-                                                fontWeight:
-                                                    v === "running" ? 500 : 400,
-                                            }}
-                                        >
-                                            {v}
-                                        </span>
-                                    </span>
-                                ),
+                                cell: (v, r) => <HFRunStatus run={r} />,
                             },
                             {
                                 key: "progress",
@@ -579,7 +546,8 @@ function HFRuns({ nav, goto }) {
                                                     width: `${v}%`,
                                                     height: "100%",
                                                     background:
-                                                        r.status === "failed"
+                                                        runOutcome(r) ===
+                                                        "failed"
                                                             ? "var(--hf-err)"
                                                             : r.status ===
                                                                 "running"
@@ -979,6 +947,7 @@ const CLOSE_REASON_LABELS = {
     stop_timeout: "Stop never completed",
     orphan_on_boot: "Killed by restart",
     stale_pre_scan: "Reaped before next run",
+    stopped: "Stopped",
     stopped_by_operator: "Stopped by operator",
     finished_failed: "Spider exited with errors",
 };
@@ -1021,8 +990,9 @@ function _eventSummary(eventType, payload) {
             return [processed, errors].filter(Boolean).join(" · ");
         }
         case "failed": {
+            const closeReason = p.close_reason || p.reason;
             const reason =
-                CLOSE_REASON_LABELS[p.close_reason] || p.close_reason || "";
+                CLOSE_REASON_LABELS[closeReason] || closeReason || "";
             const processed =
                 p.urls_processed != null
                     ? `${_nfmt(p.urls_processed)} URLs processed`
@@ -1094,8 +1064,8 @@ function _eventSummary(eventType, payload) {
 function _eventTone(ev) {
     if (ev.event_type === "completed") return "ok";
     if (ev.event_type === "failed") {
-        const reason = ev.payload && ev.payload.close_reason;
-        if (reason === "stopped_by_operator" || reason === "shutdown")
+        const reason = ev.payload?.close_reason || ev.payload?.reason;
+        if (STOP_REASONS.includes(reason) || reason === "shutdown")
             return "warn";
         return "err";
     }
@@ -4244,26 +4214,22 @@ function HFRunDetail({ nav, goto, params }) {
     }
 
     const runStatus = data.status || "completed";
-    const runStatusTone = {
-        running: "ok",
-        stopping: "warn",
-        paused: "warn",
-        completed: "neutral",
-        failed: "err",
-    };
+    const outcome = runOutcome({ ...data, status: runStatus });
     const isTerminal = runStatus === "completed" || runStatus === "failed";
     const closeReason = data.close_reason || null;
     const pendingCount = data.pending_count ?? urlData?.breakdown?.pending ?? 0;
     const canContinue = runStatus === "failed" && pendingCount > 0;
     const closeReasonTone =
-        runStatus === "failed"
-            ? "err"
-            : runStatus === "completed" &&
-                closeReason === "completed_with_errors"
-              ? "warn"
-              : runStatus === "completed"
-                ? "ok"
-                : "neutral";
+        outcome === "stopped"
+            ? "warn"
+            : runStatus === "failed"
+              ? "err"
+              : runStatus === "completed" &&
+                  closeReason === "completed_with_errors"
+                ? "warn"
+                : runStatus === "completed"
+                  ? "ok"
+                  : "neutral";
 
     const isTerminalForLive =
         runStatus === "completed" || runStatus === "failed";
@@ -4338,13 +4304,13 @@ function HFRunDetail({ nav, goto, params }) {
                     >
                         Run #{id}
                     </span>
-                    <HFPill tone={runStatusTone[runStatus] || "neutral"}>
+                    <HFPill tone={RUN_STATUS_TONE[outcome] || "neutral"}>
                         <HFDot
-                            tone={runStatusTone[runStatus] || "neutral"}
+                            tone={RUN_STATUS_TONE[outcome] || "neutral"}
                             pulse={runStatus === "running"}
                             size={6}
                         />{" "}
-                        {runStatus}
+                        {outcome}
                     </HFPill>
 
                     {(runStatus === "running" ||
