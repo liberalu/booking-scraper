@@ -886,7 +886,14 @@ function HFIssues({ nav, goto }) {
                             value={typeFilter}
                             options={[
                                 "all",
-                                ...HF_ISSUE_TYPES.map((t) => t.type),
+                                ...new Set(
+                                    [
+                                        ...groupsData.map((g) => g.issue_type),
+                                        typeFilter,
+                                    ]
+                                        .filter((t) => t !== "all")
+                                        .sort(),
+                                ),
                             ]}
                             onChange={setTypeFilter}
                         />

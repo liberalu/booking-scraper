@@ -738,6 +738,7 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
 }
 
 function HFBookPrices({ HF, shops, lowest, history }) {
+    const shopColor = useShopColor(HF);
     if (shops.length === 0 || shops.every((s) => s.price == null)) {
         return (
             <HFCard>
@@ -757,16 +758,11 @@ function HFBookPrices({ HF, shops, lowest, history }) {
 
     const series = shops
         .filter((s) => s.price != null)
-        .map((s) => {
-            const hist = historyByShop[s.shop] || [];
-            const data =
-                hist.length > 0
-                    ? hist
-                          .map((p) => parseFloat(p.price))
-                          .filter((p) => !isNaN(p))
-                    : [s.price];
-            return { shop: s.shop, data, current: s.price, history: hist };
-        });
+        .map((s) => ({
+            shop: s.shop,
+            current: s.price,
+            history: historyByShop[s.shop] || [],
+        }));
 
     const allHistoryPrices = (history || [])
         .flatMap((h) =>
@@ -795,7 +791,7 @@ function HFBookPrices({ HF, shops, lowest, history }) {
         <>
             <HFCard
                 title="30-day price comparison"
-                sub="every shop overlaid · click a shop to isolate"
+                sub="every shop overlaid"
                 style={{ marginBottom: HF.gap }}
             >
                 <div style={{ padding: HF.cardP }}>
@@ -810,7 +806,7 @@ function HFBookPrices({ HF, shops, lowest, history }) {
                             borderTop: `1px solid ${HF.borderFaint}`,
                         }}
                     >
-                        {series.map((s, i) => (
+                        {series.map((s) => (
                             <div
                                 key={s.shop}
                                 style={{
@@ -825,7 +821,7 @@ function HFBookPrices({ HF, shops, lowest, history }) {
                                         width: 10,
                                         height: 10,
                                         borderRadius: 2,
-                                        background: shopColor(i, HF),
+                                        background: shopColor(s.shop),
                                     }}
                                 />
                                 <span
@@ -1786,29 +1782,19 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
     );
 }
 
-const SHOP_COLORS = [
-    "accent",
-    "#0e7490",
-    "#b45309",
-    "#7c3aed",
-    "#16a34a",
-    "#6b7280",
-];
-function shopColor(i, HF) {
-    const map = [
-        HF.accent,
-        "#0e7490",
-        "#b45309",
-        "#7c3aed",
-        "#16a34a",
-        "#6b7280",
-    ];
-    return map[i % map.length];
+const SHOP_COLORS = ["#0e7490", "#b45309", "#7c3aed", "#be185d"];
+// ponytail: five distinct colours for five shops; a sixth repeats the first
+function useShopColor(HF) {
+    const names = useShopNames().slice(1).sort();
+    const palette = [HF.accent, ...SHOP_COLORS];
+    return (name) => {
+        const i = names.indexOf(name);
+        return i < 0 ? "#6b7280" : palette[i % palette.length];
+    };
 }
 
 function ShopMark({ name, HF }) {
-    const i = (name.charCodeAt(0) + name.charCodeAt(name.length - 1)) % 6;
-    const c = shopColor(i, HF);
+    const c = useShopColor(HF)(name);
     return (
         <span
             style={{
@@ -2182,17 +2168,48 @@ function MatchStrategy({ HF, shops }) {
     );
 }
 
+const CHART_DAYS = 30;
+const DAY_MS = 24 * 3600 * 1000;
+
+function hfPricePoints(series, now) {
+    const from = now - CHART_DAYS * DAY_MS;
+    const points = series.history
+        .map((p) => ({ t: new Date(p.date).getTime(), v: parseFloat(p.price) }))
+        .filter((p) => !isNaN(p.v) && !isNaN(p.t))
+        .sort((a, b) => a.t - b.t);
+    const before = points.filter((p) => p.t < from).pop();
+    return [
+        ...(before ? [{ t: from, v: before.v }] : []),
+        ...points.filter((p) => p.t >= from && p.t <= now),
+        { t: now, v: series.current },
+    ];
+}
+
 function MultiLineChart({ HF, series, h }) {
-    const w = 720;
-    const padL = 36,
-        padR = 12,
+    const shopColor = useShopColor(HF);
+    const ref = React.useRef(null);
+    const [w, setW] = React.useState(720);
+    React.useEffect(() => {
+        const observer = new ResizeObserver(([entry]) =>
+            setW(Math.max(200, entry.contentRect.width)),
+        );
+        observer.observe(ref.current);
+        return () => observer.disconnect();
+    }, []);
+    const padL = 52,
+        padR = 16,
         padT = 12,
         padB = 22;
-    const all = series.flatMap((s) => s.data);
+    const now = Date.now();
+    const lines = series.map((s) => ({
+        shop: s.shop,
+        points: hfPricePoints(s, now),
+    }));
+    const all = lines.flatMap((l) => l.points.map((p) => p.v));
     const min = Math.min(...all) - 0.5;
     const max = Math.max(...all) + 0.5;
-    const n = series[0]?.data.length || 30;
-    const xs = (i) => padL + (i / (n - 1)) * (w - padL - padR);
+    const xs = (t) =>
+        padL + (1 - (now - t) / (CHART_DAYS * DAY_MS)) * (w - padL - padR);
     const ys = (v) => padT + (1 - (v - min) / (max - min)) * (h - padT - padB);
 
     const yTicks = 4;
@@ -2202,73 +2219,86 @@ function MultiLineChart({ HF, series, h }) {
     );
 
     return (
-        <svg
-            viewBox={`0 0 ${w} ${h}`}
-            style={{ width: "100%", height: "auto", display: "block" }}
-            preserveAspectRatio="none"
-        >
-            {ticks.map((t, i) => (
-                <g key={i}>
-                    <line
-                        x1={padL}
-                        x2={w - padR}
-                        y1={ys(t)}
-                        y2={ys(t)}
-                        stroke={HF.chartGrid}
-                        strokeWidth={1}
-                    />
-                    <text
-                        x={padL - 8}
-                        y={ys(t) + 3}
-                        textAnchor="end"
-                        fontSize="11"
-                        fill={HF.ink3}
-                        fontFamily={HF.mono}
-                    >
-                        €{t.toFixed(0)}
-                    </text>
-                </g>
-            ))}
-            {[0, Math.floor(n / 3), Math.floor((2 * n) / 3), n - 1].map((i) => (
-                <text
-                    key={i}
-                    x={xs(i)}
-                    y={h - 6}
-                    textAnchor="middle"
-                    fontSize="11"
-                    fill={HF.ink3}
-                    fontFamily={HF.mono}
+        <div ref={ref}>
+            {all.length === 0 ? (
+                <div style={{ fontSize: 13, color: HF.ink3 }}>
+                    No prices recorded.
+                </div>
+            ) : (
+                <svg
+                    width="100%"
+                    height={h}
+                    viewBox={`0 0 ${w} ${h}`}
+                    style={{ display: "block" }}
+                    role="img"
+                    aria-label={`Prices over the last ${CHART_DAYS} days: ${series.map((s) => `${s.shop} €${s.current.toFixed(2)}`).join(", ")}`}
                 >
-                    D-{n - 1 - i}
-                </text>
-            ))}
-            {series.map((s, idx) => {
-                const c = shopColor(idx, HF);
-                const path = s.data
-                    .map((v, i) => `${i === 0 ? "M" : "L"} ${xs(i)} ${ys(v)}`)
-                    .join(" ");
-                return (
-                    <g key={s.shop}>
-                        <path
-                            d={path}
-                            fill="none"
-                            stroke={c}
-                            strokeWidth={1.7}
-                            strokeLinejoin="round"
-                            strokeLinecap="round"
-                        />
-                        <circle
-                            cx={xs(n - 1)}
-                            cy={ys(s.data[n - 1])}
-                            r={3}
-                            fill={c}
-                            stroke={HF.surface}
-                            strokeWidth={1.5}
-                        />
-                    </g>
-                );
-            })}
-        </svg>
+                    {ticks.map((t, i) => (
+                        <g key={i}>
+                            <line
+                                x1={padL}
+                                x2={w - padR}
+                                y1={ys(t)}
+                                y2={ys(t)}
+                                stroke={HF.chartGrid}
+                                strokeWidth={1}
+                            />
+                            <text
+                                x={padL - 8}
+                                y={ys(t) + 3}
+                                textAnchor="end"
+                                fontSize="11"
+                                fill={HF.ink3}
+                                fontFamily={HF.mono}
+                            >
+                                €{t.toFixed(max - min < 5 ? 1 : 0)}
+                            </text>
+                        </g>
+                    ))}
+                    {[30, 20, 10, 0].map((d) => (
+                        <text
+                            key={d}
+                            x={xs(now - d * DAY_MS)}
+                            y={h - 6}
+                            textAnchor="middle"
+                            fontSize="11"
+                            fill={HF.ink3}
+                            fontFamily={HF.mono}
+                        >
+                            D-{d}
+                        </text>
+                    ))}
+                    {lines.map(({ shop, points }) => {
+                        const c = shopColor(shop);
+                        return (
+                            <g key={shop}>
+                                <path
+                                    d={points
+                                        .map(
+                                            (p, i) =>
+                                                `${i === 0 ? "M" : "L"} ${xs(p.t)} ${ys(p.v)}`,
+                                        )
+                                        .join(" ")}
+                                    fill="none"
+                                    stroke={c}
+                                    strokeWidth={1.7}
+                                    strokeLinejoin="round"
+                                    strokeLinecap="round"
+                                />
+                                <circle
+                                    cx={xs(now)}
+                                    cy={ys(points[points.length - 1].v)}
+                                    r={3}
+                                    fill={c}
+                                    stroke={HF.surface}
+                                    strokeWidth={1.5}
+                                />
+                            </g>
+                        );
+                    })}
+                </svg>
+            )}
+        </div>
     );
 }
 
