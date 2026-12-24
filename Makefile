@@ -101,7 +101,7 @@ compose-up-scheduler: compose-up
 	docker compose up -d scheduler
 
 compose-down:
-	docker compose down
+	docker compose --profile crawl down
 
 compose-logs:
 	docker compose logs -f dashboard scheduler reaper
