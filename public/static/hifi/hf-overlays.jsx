@@ -245,6 +245,7 @@ function HFModalHead({ title, sub, onClose, icon }) {
             </div>
             {onClose && (
                 <button
+                    type="button"
                     onClick={onClose}
                     aria-label="Close dialog"
                     className="hf-btn"

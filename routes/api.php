@@ -61,6 +61,8 @@ Route::get('/cron', [CronController::class, 'index']);
 Route::get('/cron/{job}/detail', [CronController::class, 'show']);
 
 Route::post('/books', [BooksController::class, 'store']);
+Route::put('/books/{book}', [BooksController::class, 'update']);
+Route::post('/books/{book}/listings', [BooksController::class, 'addListing']);
 
 Route::middleware('throttle:spawn')->group(function (): void {
     Route::post('/runs', [RunSpawnController::class, 'store']);

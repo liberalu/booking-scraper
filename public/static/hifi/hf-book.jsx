@@ -8,6 +8,8 @@ function HFBook({ nav, goto, params }) {
     const [tab, setTab] = React.useState("overview");
     const [history, setHistory] = React.useState(null);
     const [rescrapingAll, setRescrapingAll] = React.useState(false);
+    const [dialog, setDialog] = React.useState(null);
+    const [version, setVersion] = React.useState(0);
 
     React.useEffect(() => {
         if (!bookId) {
@@ -38,7 +40,12 @@ function HFBook({ nav, goto, params }) {
                 if (d) setHistory(d.series || []);
             })
             .catch(() => {});
-    }, [bookId]);
+    }, [bookId, version]);
+
+    const closeDialog = (saved) => {
+        setDialog(null);
+        if (saved === true) setVersion((v) => v + 1);
+    };
 
     if (loading)
         return (
@@ -367,8 +374,8 @@ function HFBook({ nav, goto, params }) {
                                         const msg = `Failed to re-scrape ${s.shop} (HTTP ${r.status})`;
                                         if (window.HF_APP?.toast)
                                             window.HF_APP.toast({
-                                                kind: "err",
-                                                text: msg,
+                                                tone: "err",
+                                                message: msg,
                                             });
                                         setRescrapingAll(false);
                                         return;
@@ -378,8 +385,8 @@ function HFBook({ nav, goto, params }) {
                             } catch (e) {
                                 if (window.HF_APP?.toast)
                                     window.HF_APP.toast({
-                                        kind: "err",
-                                        text: `Re-scrape failed: ${e.message}`,
+                                        tone: "err",
+                                        message: `Re-scrape failed: ${e.message}`,
                                     });
                                 setRescrapingAll(false);
                             }
@@ -390,31 +397,25 @@ function HFBook({ nav, goto, params }) {
                         </span>{" "}
                         Re-scrape all{rescrapingAll ? "…" : ""}
                     </HFButton>
-                    <HFButton
-                        onClick={() =>
-                            window.HF_APP?.toast?.({
-                                kind: "info",
-                                text: "Add shop listing — dialog coming soon",
-                            })
-                        }
-                    >
+                    <HFButton onClick={() => setDialog("listing")}>
                         <span style={{ display: "flex" }}>{HF_ICONS.plus}</span>{" "}
                         Add shop listing
                     </HFButton>
                     <HFButton
                         variant="primary"
-                        onClick={() =>
-                            window.HF_APP?.toast?.({
-                                kind: "info",
-                                text: "Edit book — dialog coming soon",
-                            })
-                        }
+                        onClick={() => setDialog("edit")}
                     >
                         Edit book
                     </HFButton>
                 </>
             }
         >
+            {dialog === "edit" && (
+                <HFEditBookDialog book={data} onClose={closeDialog} />
+            )}
+            {dialog === "listing" && (
+                <HFAddListingDialog book={data} onClose={closeDialog} />
+            )}
             <HFKpiStrip
                 items={[
                     {
@@ -2283,6 +2284,215 @@ function btnSm(HF) {
         cursor: "pointer",
         fontFamily: HF.sans,
     };
+}
+
+async function hfSendBook(url, method, body) {
+    const resp = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+    const json = await resp.json().catch(() => ({}));
+    if (resp.ok) return json;
+    const detail = json.detail;
+    const error = new Error(
+        detail?.message ||
+            (typeof detail === "string" && detail) ||
+            json.message ||
+            `Error ${resp.status}`,
+    );
+    error.bookId = detail?.existing_book_id;
+    throw error;
+}
+
+const hfSplitList = (value, separator) =>
+    value
+        .split(separator)
+        .map((item) => item.trim())
+        .filter(Boolean);
+
+function HFBookDialog({
+    title,
+    sub,
+    icon,
+    submitLabel,
+    canSubmit,
+    onSubmit,
+    onClose,
+    children,
+}) {
+    const [saving, setSaving] = React.useState(false);
+    const [error, setError] = React.useState(null);
+
+    const submit = async (e) => {
+        e.preventDefault();
+        if (!canSubmit || saving) return;
+        setSaving(true);
+        setError(null);
+        try {
+            const message = await onSubmit();
+            window.HF_APP?.toast?.({ tone: "ok", message });
+            onClose(true);
+        } catch (err) {
+            setError(err);
+            setSaving(false);
+        }
+    };
+
+    return (
+        <HFModal open onClose={onClose} width={520}>
+            <form onSubmit={submit}>
+                <HFModalHead
+                    title={title}
+                    sub={sub}
+                    onClose={onClose}
+                    icon={icon}
+                />
+                <HFModalBody>
+                    {children}
+                    {error && (
+                        <div
+                            role="alert"
+                            style={{
+                                marginTop: 8,
+                                padding: "8px 12px",
+                                borderRadius: 6,
+                                background: "var(--hf-err-soft)",
+                                border: "1px solid var(--hf-err-border)",
+                                fontSize: 13,
+                                color: "var(--hf-err-ink)",
+                            }}
+                        >
+                            {error.message}{" "}
+                            {error.bookId && (
+                                <a
+                                    href={`/books/${error.bookId}`}
+                                    style={{ fontWeight: 600 }}
+                                >
+                                    View book →
+                                </a>
+                            )}
+                        </div>
+                    )}
+                </HFModalBody>
+                <HFModalFoot>
+                    <HFButton type="button" onClick={onClose}>
+                        Cancel
+                    </HFButton>
+                    <HFButton
+                        type="submit"
+                        variant="primary"
+                        disabled={!canSubmit || saving}
+                    >
+                        {saving ? "Saving…" : submitLabel}
+                    </HFButton>
+                </HFModalFoot>
+            </form>
+        </HFModal>
+    );
+}
+
+function HFEditBookDialog({ book, onClose }) {
+    const [title, setTitle] = React.useState(book.title || "");
+    const [isbns, setIsbns] = React.useState(
+        (book.isbns || []).map((i) => i.isbn).join(", "),
+    );
+    const [authors, setAuthors] = React.useState(
+        (book.authors || [])
+            .filter((a) => a.role === "author")
+            .map((a) => a.name)
+            .join("; "),
+    );
+    const [publisher, setPublisher] = React.useState(book.publisher || "");
+    const [year, setYear] = React.useState(String(book.year ?? ""));
+
+    const save = async () => {
+        await hfSendBook(`/api/books/${book.id}`, "PUT", {
+            title: title.trim(),
+            isbns: hfSplitList(isbns, ","),
+            authors: hfSplitList(authors, ";"),
+            publisher: publisher.trim() || null,
+            year: year.trim() || null,
+        });
+        return "Book saved";
+    };
+
+    return (
+        <HFBookDialog
+            title="Edit book"
+            sub={
+                book.data_source === "ibiblioteka"
+                    ? "The next ibiblioteka import can overwrite title, year, authors and ISBNs"
+                    : undefined
+            }
+            icon={HF_ICONS.books}
+            submitLabel="Save"
+            canSubmit={title.trim() !== ""}
+            onSubmit={save}
+            onClose={onClose}
+        >
+            <HFField label="Title" required>
+                <HFInput value={title} onChange={setTitle} autoFocus />
+            </HFField>
+            <HFField label="ISBNs" hint="Separate with commas">
+                <HFInput value={isbns} onChange={setIsbns} mono />
+            </HFField>
+            <HFField label="Authors" hint="Separate with semicolons">
+                <HFInput value={authors} onChange={setAuthors} />
+            </HFField>
+            <div
+                style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 100px",
+                    gap: 12,
+                }}
+            >
+                <HFField label="Publisher">
+                    <HFInput value={publisher} onChange={setPublisher} />
+                </HFField>
+                <HFField label="Year">
+                    <HFInput value={year} onChange={setYear} mono />
+                </HFField>
+            </div>
+        </HFBookDialog>
+    );
+}
+
+function HFAddListingDialog({ book, onClose }) {
+    const [url, setUrl] = React.useState("");
+
+    const link = async () => {
+        const result = await hfSendBook(
+            `/api/books/${book.id}/listings`,
+            "POST",
+            { url: url.trim() },
+        );
+        return result.changed
+            ? `${result.shop} listing added`
+            : `This ${result.shop} listing was already on the book`;
+    };
+
+    return (
+        <HFBookDialog
+            title="Add shop listing"
+            sub={`Link an already scraped shop page to “${book.title}”`}
+            icon={HF_ICONS.plus}
+            submitLabel="Add listing"
+            canSubmit={url.trim() !== ""}
+            onSubmit={link}
+            onClose={onClose}
+        >
+            <HFField label="Product page URL" required>
+                <HFInput
+                    value={url}
+                    onChange={setUrl}
+                    placeholder="https://vaga.lt/…"
+                    mono
+                    autoFocus
+                />
+            </HFField>
+        </HFBookDialog>
+    );
 }
 
 Object.assign(window, { HFBook });

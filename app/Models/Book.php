@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** @property int $id */
 final class Book extends Model
 {
     protected $table = 'books';
