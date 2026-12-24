@@ -24,7 +24,7 @@ final class IbibliotekaApiUrls
         'lit', 'rus', 'eng',
         'deu,pol,fre,ukr,lav,nor,ita,bel,spa,swe,zho,est,lat,heb,jpn,dan,yid,ell,fin,por,kat,mul,grc,ron,sla,'
         .'esp,srp,aze,bul,kor,ara,hun,slv,arc,kaz,mis,hrv,tus,scr,cat,isl,hye,arz,san,kdr,fas,sqi,roh,vie,rue,'
-        .'tur,mkd,prg',
+        .'tur,mkd,prg,fra',
     ];
 
     /**

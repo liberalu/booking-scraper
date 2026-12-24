@@ -29,6 +29,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
 
     private const string PAGES = '/(\d+)\s*(?:p\b|psl\.)/u';
 
+    /** "173, [2] p.": the numbered pages, then the unnumbered ones. Some records spell p. or с. in Cyrillic. */
+    private const string PAGES_WITH_UNNUMBERED = '/(\d+)\]?(?:\s*,\s*\[?\d+\])*\s*[pрс]\b/u';
+
     private const string DURATION = '/\d+\s*(?:val|min|sek)\.?(?:[^)]*)/u';
 
     private const string YEAR = '/\b(1[89]\d{2}|20\d{2})\b/';
@@ -115,7 +118,10 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
                     ? rtrim(trim($m[0]), ',;')
                     : null;
             } else {
-                $pages = preg_match(self::PAGES, $physical, $m) === 1 ? (int) $m[1] : null;
+                // What follows "+" or "(" describes an insert, not the book.
+                $book = substr($physical, 0, strcspn($physical, '+('));
+                $pages = preg_match(self::PAGES, $physical, $m) === 1
+                    || preg_match(self::PAGES_WITH_UNNUMBERED, $book, $m) === 1 ? (int) $m[1] : null;
             }
         }
 
@@ -148,15 +154,15 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
 
         $languages = is_array($raw['languages'] ?? null) ? $raw['languages'] : [];
         $language = isset($languages[0]) && is_array($languages[0])
-            ? self::nonEmptyString($languages[0]['code'] ?? null)
+            ? self::languageName($languages[0])
             : null;
 
         $translatedFrom = [];
         foreach (is_array($raw['translatedFromLanguages'] ?? null) ? $raw['translatedFromLanguages'] : [] as $lang) {
             if (is_array($lang)) {
-                $code = self::nonEmptyString($lang['code'] ?? null);
-                if ($code !== null) {
-                    $translatedFrom[] = $code;
+                $name = self::languageName($lang);
+                if ($name !== null) {
+                    $translatedFrom[] = $name;
                 }
             }
         }
@@ -203,6 +209,17 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             'isbns' => $isbns,
             'authors' => self::extractAuthors($raw),
         ];
+    }
+
+    /**
+     * The API stopped sending `code` and gives only the names.
+     *
+     * @param  array<mixed>  $language
+     */
+    private static function languageName(array $language): ?string
+    {
+        return self::nonEmptyString($language['code'] ?? null)
+            ?? self::nonEmptyString($language['nameLt'] ?? null);
     }
 
     /**

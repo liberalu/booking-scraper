@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Library;
 
 use App\Parsers\Ibiblioteka\Parser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class IbibliotekaParserDifferentialTest extends TestCase
@@ -25,7 +26,8 @@ final class IbibliotekaParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'ibiblioteka_translated',
-            Parser::parseProductPage(self::fixture('product_detail_translated.json'))
+            Parser::parseProductPage(self::fixture('product_detail_translated.json')),
+            ['language' => 'lietuvių', 'translated_from' => ['anglų']],
         );
     }
 
@@ -33,7 +35,8 @@ final class IbibliotekaParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'ibiblioteka_audio',
-            Parser::parseProductPage(self::fixture('product_detail_audio.json'))
+            Parser::parseProductPage(self::fixture('product_detail_audio.json')),
+            ['language' => 'lietuvių'],
         );
     }
 
@@ -255,13 +258,19 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         self::assertNull($empty['title']);
     }
 
-    private function assertMatchesGolden(string $name, mixed $actual): void
+    /** @param array<string, mixed> $corrected fields Python lost, so the frozen file has them as null */
+    private function assertMatchesGolden(string $name, mixed $actual, array $corrected = []): void
     {
         $golden = json_decode(
             (string) file_get_contents(self::GOLDEN."/{$name}.json"),
             true,
             flags: JSON_THROW_ON_ERROR
         );
+
+        foreach ($corrected as $field => $value) {
+            self::assertNull($golden[$field]);
+            $golden[$field] = $value;
+        }
 
         self::assertSame(self::sorted($golden), self::sorted($actual));
     }
@@ -282,5 +291,45 @@ final class IbibliotekaParserDifferentialTest extends TestCase
     private static function fixture(string $name): string
     {
         return (string) file_get_contents(self::FIXTURES.'/'.$name);
+    }
+
+    public function test_languages_are_kept_when_the_api_gives_only_their_names(): void
+    {
+        $parsed = Parser::parseProductPage(json_encode([
+            'title' => 'T',
+            'languages' => [['nameLt' => 'lenkų', 'nameEn' => 'Polish'], ['nameLt' => 'anglų', 'nameEn' => 'English']],
+            'translatedFromLanguages' => [['nameLt' => 'lietuvių', 'nameEn' => 'Lithuanian']],
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertSame('lenkų', $parsed['language']);
+        self::assertSame(['lietuvių'], $parsed['translated_from']);
+    }
+
+    #[DataProvider('extents')]
+    public function test_page_count_is_read_past_the_unnumbered_pages(string $extent, ?int $pages): void
+    {
+        $parsed = Parser::parseProductPage(json_encode([
+            'title' => 'T', 'publicationFormat' => 'PRINTED', 'allPhysicalAttributes' => $extent,
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertSame($pages, $parsed['pages']);
+    }
+
+    /** @return list<array{string, int|null}> */
+    public static function extents(): array
+    {
+        return [
+            ['122 p. ; 21 cm', 122],
+            ['173, [2] p. : iliustr. ; 26 cm', 173],
+            ['314,[2] p.', 314],
+            ['[8], 195, [2] p.', 195],
+            ['187, 3] p.', 187],
+            ['[218] p. : iliustr. ; 15 cm + 1 CD', 218],
+            ['411 с.', 411],
+            ['137, [1] p. : iliustr. + dodatek nutowy (47, [1] p.)', 137],
+            ['1 diskas (75 min., 44 sek.) + 1 lapelis (sulankst. į [4] p.)', null],
+            ['xix, 120, [15] žml. lap. : žml.', null],
+            ['2 t.', null],
+        ];
     }
 }
