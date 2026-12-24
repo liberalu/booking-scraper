@@ -23,22 +23,23 @@ final readonly class ValidationIssueRepository
      */
     public function upsert(array $issues, int $shopId, int $runId): void
     {
-        if ($issues === []) {
-            return;
-        }
-
         $issues = $this->resolveEntityFks($issues, $shopId);
 
         $byShopBook = [];
         $byDiscoveredUrl = [];
         $byUrl = [];
         foreach ($issues as $issue) {
-            if (($issue['shop_book_id'] ?? null) !== null) {
-                $byShopBook[] = $issue;
-            } elseif (($issue['discovered_url_id'] ?? null) !== null) {
-                $byDiscoveredUrl[] = $issue;
+            // One statement may not touch a row twice, so a repeated issue keeps only its last value.
+            $row = DatabaseRow::from($issue);
+            $kind = [$row->nullableString('field'), $row->nullableString('issue')];
+            $shopBookId = $row->nullableInt('shop_book_id');
+            $discoveredUrlId = $row->nullableInt('discovered_url_id');
+            if ($shopBookId !== null) {
+                $byShopBook[serialize([$shopBookId, $kind])] = $issue;
+            } elseif ($discoveredUrlId !== null) {
+                $byDiscoveredUrl[serialize([$discoveredUrlId, $kind])] = $issue;
             } else {
-                $byUrl[] = $issue;
+                $byUrl[serialize([$row->nullableString('url'), $kind])] = $issue;
             }
         }
 
@@ -65,20 +66,14 @@ final readonly class ValidationIssueRepository
      */
     private function resolveEntityFks(array $issues, int $shopId): array
     {
-        $urls = [];
-        foreach ($issues as $issue) {
-            $row = DatabaseRow::from($issue);
-            $url = $row->nullableString('url');
-            if ($row->nullableInt('shop_book_id') === null
-                && $row->nullableInt('discovered_url_id') === null
-                && $url !== null && $url !== '') {
-                $urls[$url] = true;
-            }
-        }
-        if ($urls === []) {
-            return $issues;
-        }
-        $urls = array_keys($urls);
+        $unlinked = array_filter(
+            $issues,
+            static fn (array $issue): bool => !isset($issue['shop_book_id']) && !isset($issue['discovered_url_id']),
+        );
+        $urls = array_map(
+            static fn (array $issue): string => DatabaseRow::from($issue)->nullableString('url') ?? '',
+            $unlinked,
+        );
 
         $shopBookRows = $this->connection()->table('shop_books')
             ->where('shop_id', $shopId)
@@ -90,41 +85,21 @@ final readonly class ValidationIssueRepository
             $shopBookByUrl[$row->string('url')] = $row->int('id');
         }
 
-        $leftover = array_values(array_filter(
-            $urls,
-            static fn (string $url): bool => !array_key_exists($url, $shopBookByUrl),
-        ));
+        $discoveredRows = $this->connection()->table('discovered_urls')
+            ->where('shop_id', $shopId)
+            ->whereIn('normalized_url', array_map(UrlUtils::normalize(...), $urls))
+            ->get(['id', 'normalized_url']);
         $discoveredByUrl = [];
-        if ($leftover !== []) {
-
-            $normalised = [];
-            foreach ($leftover as $leftoverUrl) {
-                $normalised[UrlUtils::normalize($leftoverUrl)] = $leftoverUrl;
-            }
-            $rows = $this->connection()->table('discovered_urls')
-                ->where('shop_id', $shopId)
-                ->whereIn('normalized_url', array_keys($normalised))
-                ->get(['id', 'normalized_url']);
-            foreach ($rows as $raw) {
-                $row = DatabaseRow::from($raw);
-                $url = $normalised[$row->string('normalized_url')] ?? null;
-                if ($url !== null) {
-                    $discoveredByUrl[$url] = $row->int('id');
-                }
-            }
+        foreach ($discoveredRows as $raw) {
+            $row = DatabaseRow::from($raw);
+            $discoveredByUrl[$row->string('normalized_url')] = $row->int('id');
         }
 
-        foreach ($issues as $index => $unlinkedIssue) {
-            $row = DatabaseRow::from($unlinkedIssue);
-            if ($row->nullableInt('shop_book_id') !== null
-                || $row->nullableInt('discovered_url_id') !== null) {
-                continue;
-            }
-            $url = $row->nullableString('url') ?? '';
+        foreach ($urls as $index => $url) {
             if (isset($shopBookByUrl[$url])) {
                 $issues[$index]['shop_book_id'] = $shopBookByUrl[$url];
-            } elseif (isset($discoveredByUrl[$url])) {
-                $issues[$index]['discovered_url_id'] = $discoveredByUrl[$url];
+            } else {
+                $issues[$index]['discovered_url_id'] = $discoveredByUrl[UrlUtils::normalize($url)] ?? null;
             }
         }
 
@@ -132,14 +107,10 @@ final readonly class ValidationIssueRepository
     }
 
     /**
-     * @param list<array<string, mixed>> $batch
+     * @param array<string, array<string, mixed>> $batch
      */
     private function upsertBatch(array $batch, int $shopId, int $runId, string $conflictTarget): void
     {
-        if ($batch === []) {
-            return;
-        }
-
         $now = Date::now('UTC');
 
         foreach (array_chunk($batch, 500) as $chunk) {

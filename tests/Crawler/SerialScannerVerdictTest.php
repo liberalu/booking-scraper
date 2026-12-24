@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class SerialScannerVerdictTest extends TestCase
 {
@@ -83,12 +84,11 @@ final class SerialScannerVerdictTest extends TestCase
         self::assertSame(1, $tally['non_product']);
         self::assertSame(0, $tally['failed']);
 
-        $row = DB::table('discovered_urls')->where('shop_id', $shopId)->where('url', $url)->first();
+        $row = DB::table('discovered_urls')->where('shop_id', $shopId)->where('url', $url)->sole();
         self::assertSame('non_product', $row->url_type, 'the URL keeps being refetched through FlareSolverr until it is classified');
-        $classification = DB::table('url_classifications')->where('discovered_url_id', $row->id)->first();
-        self::assertNotNull($classification);
+        $classification = DB::table('url_classifications')->where('discovered_url_id', $row->id)->sole();
         self::assertFalse((bool) $classification->is_book_product);
-        self::assertStringContainsString('book_categories', (string) $classification->reasons);
+        self::assertStringContainsString('book_categories', Typed::string($classification->reasons));
     }
 
     public function testABlankPageIsANonProductNotAFailedFetch(): void

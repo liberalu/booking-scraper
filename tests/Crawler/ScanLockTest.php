@@ -27,7 +27,7 @@ final class ScanLockTest extends TestCase
     protected function tearDown(): void
     {
 
-        while (DB::selectOne('select pg_advisory_unlock(?, ?) as r', [4242, (new ScanLock())->key()])->r) {
+        while (DB::scalar('select pg_advisory_unlock(?, ?) as r', [4242, (new ScanLock())->key()])) {
         }
     }
 

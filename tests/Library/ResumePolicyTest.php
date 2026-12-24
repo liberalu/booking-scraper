@@ -201,7 +201,7 @@ final class ResumePolicyTest extends TestCase
         try {
             $written = (new RunFailsafe())->finalize($runId, 'failed', 'stall_timeout', true, $this->dsn());
 
-            $row = DB::table('scrape_runs')->where('id', $runId)->first();
+            $row = DB::table('scrape_runs')->where('id', $runId)->sole();
             self::assertTrue($written);
             self::assertSame('failed', $row->status);
             self::assertSame('stall_timeout', $row->close_reason);
@@ -227,7 +227,7 @@ final class ResumePolicyTest extends TestCase
                 $this->dsn(),
             );
 
-            $row = DB::table('scrape_runs')->where('id', $runId)->first();
+            $row = DB::table('scrape_runs')->where('id', $runId)->sole();
             self::assertTrue($written, 'finalize reported failure');
             self::assertSame('failed', $row->status);
             self::assertSame('SQLSTATE[08006] connection refused', $row->close_reason);

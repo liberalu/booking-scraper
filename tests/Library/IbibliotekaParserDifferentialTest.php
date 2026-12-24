@@ -8,6 +8,7 @@ use App\Parsers\Ibiblioteka\Parser;
 use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Typed;
 
 final class IbibliotekaParserDifferentialTest extends TestCase
 {
@@ -47,11 +48,8 @@ final class IbibliotekaParserDifferentialTest extends TestCase
 
     public function testScanUrlRewriteMatchesPython(): void
     {
-        $golden = json_decode(
-            (string) file_get_contents(self::GOLDEN . '/ibiblioteka_rewrite.json'),
-            true,
-            flags: JSON_THROW_ON_ERROR,
-        );
+        /** @var list<array{url: string, result: array<string, mixed>}> $golden */
+        $golden = json_decode(Typed::file(self::GOLDEN . '/ibiblioteka_rewrite.json'), true, flags: JSON_THROW_ON_ERROR);
         foreach ($golden as $case) {
             self::assertSame(
                 self::sorted($case['result']),
@@ -87,7 +85,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         $result = Parser::parseProductPage(json_encode([
             'publicationFormat' => 'ELECTRONIC',
             'allPhysicalAttributes' => '1 mp3 failas (9 val., 25 min.)',
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         self::assertSame('audio', $result['type']);
         self::assertNull($result['pages'], 'an audiobook must not carry a page count');
@@ -99,7 +97,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         $result = Parser::parseProductPage(json_encode([
             'publicationFormat' => 'ELECTRONIC',
             'allPhysicalAttributes' => '1 elektroninis failas',
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         self::assertSame('ebook', $result['type']);
     }
@@ -114,7 +112,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
             $result = Parser::parseProductPage(json_encode([
                 'publicationFormat' => 'PRINTED',
                 'allPhysicalAttributes' => $physical,
-            ]));
+            ], JSON_THROW_ON_ERROR));
 
             self::assertSame($expectedType, $result['type']);
         }
@@ -125,7 +123,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         $result = Parser::parseProductPage(json_encode([
             'publicationFormat' => 'PRINTED',
             'allPhysicalAttributes' => '312 p. : iliustr. ; 21 cm',
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         self::assertSame(312, $result['pages']);
         self::assertSame('21 cm', $result['dimensions']);
@@ -142,7 +140,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
             ], [
                 'code' => 'C1B0000814702',
             ]],
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         self::assertSame([
             'https://ibiblioteka.lt/metis-api/bibliographic-records/public/C1B0000814701',
@@ -158,7 +156,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
             'parts' => [[
                 'code' => 'ignored',
             ]],
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         self::assertSame([], $result['_part_urls']);
     }
@@ -186,7 +184,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     ]],
                 ],
             ],
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         self::assertSame([
             [
@@ -227,7 +225,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     ]],
                 ],
             ],
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         self::assertSame([
             [
@@ -261,9 +259,9 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     ]],
                 ],
             ],
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
-        self::assertCount(1, $result['authors']);
+        self::assertCount(1, Typed::array($result['authors']));
     }
 
     public function testUnknownRoleCodesAreIgnored(): void
@@ -278,7 +276,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     ]],
                 ],
             ],
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         self::assertSame([], $result['authors']);
     }
@@ -293,7 +291,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     'publicationView' => 'Vilnius : Alma littera, 2022',
                 ]],
             ],
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         $product = $result['products'][0];
         self::assertSame(2022, $product['year']);
@@ -310,7 +308,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     'publicationView' => '2022',
                 ]],
             ],
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         self::assertSame(2022, $result['products'][0]['year']);
         self::assertNull($result['products'][0]['publisher']);
@@ -331,10 +329,10 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     ],
                 ],
             ],
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         self::assertCount(1, $result['products']);
-        self::assertStringEndsWith('/7', $result['products'][0]['url']);
+        self::assertStringEndsWith('/7', Typed::string($result['products'][0]['url']));
     }
 
     public function testMalformedJsonYieldsEmptyResults(): void
@@ -410,7 +408,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
     }
 
     /**
-     * @return Iterator<int<0, max>, array{string, int|null}>
+     * @return Iterator<int, array{string, int|null}>
      */
     public static function extents(): Iterator
     {
@@ -432,11 +430,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
      */
     private function assertMatchesGolden(string $name, mixed $actual, array $corrected = []): void
     {
-        $golden = json_decode(
-            (string) file_get_contents(self::GOLDEN . "/{$name}.json"),
-            true,
-            flags: JSON_THROW_ON_ERROR,
-        );
+        $golden = Typed::json(Typed::file(self::GOLDEN . "/{$name}.json"));
 
         foreach ($corrected as $field => $value) {
             self::assertNull($golden[$field]);

@@ -47,7 +47,6 @@ final class ProgressReporter
         $this->runId = null;
         $this->processedFrom = null;
         $this->baseline = [];
-        $this->ticks = 0;
     }
 
     /**
@@ -55,8 +54,8 @@ final class ProgressReporter
      */
     public function tick(array $tally): void
     {
-        $this->ticks++;
-        if ($this->ticks % self::EVERY === 0) {
+        if (++$this->ticks === self::EVERY) {
+            $this->ticks = 0;
             $this->flush($tally);
         }
     }

@@ -63,9 +63,6 @@ final class IssueBuffer
     public function flush(int $shopId, int $runId): int
     {
         $issues = $this->drain();
-        if ($issues === []) {
-            return 0;
-        }
 
         try {
             (new ValidationIssueRepository(Database::manager()))->upsert($issues, $shopId, $runId);

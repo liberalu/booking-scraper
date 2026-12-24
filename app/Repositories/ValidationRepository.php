@@ -19,9 +19,8 @@ final readonly class ValidationRepository
     public function __construct(
         private ValidationIssueRepository $writer,
         private DatabaseManager $database,
-        ?StructuralValidationRepository $structural = null,
     ) {
-        $this->structural = $structural ?? new StructuralValidationRepository($database);
+        $this->structural = new StructuralValidationRepository($database);
     }
 
     /**
@@ -82,10 +81,9 @@ final readonly class ValidationRepository
                and isbn is null and author is null and year is null",
             [$shopId],
         ) as $row) {
-            if ($this->looksNonBook($row)) {
-                continue;
+            if (!$this->looksNonBook($row)) {
+                $results[] = $this->issue($runId, $row->string('url'), 'metadata', 'book_no_metadata', null, $row->int('id'));
             }
-            $results[] = $this->issue($runId, $row->string('url'), 'metadata', 'book_no_metadata', null, $row->int('id'));
         }
 
         foreach ($this->rows(
@@ -172,10 +170,9 @@ final readonly class ValidationRepository
                and year is null and format is null",
             [$shopId],
         ) as $row) {
-            if ($this->looksNonBook($row)) {
-                continue;
+            if (!$this->looksNonBook($row)) {
+                $results[] = $this->issue($runId, $row->string('url'), 'type', 'book_no_signals', null, $row->int('id'));
             }
-            $results[] = $this->issue($runId, $row->string('url'), 'type', 'book_no_signals', null, $row->int('id'));
         }
 
         foreach ($this->rows(
@@ -184,16 +181,18 @@ final readonly class ValidationRepository
                and isbn is not null and isbn ~ '^97[89]'",
             [$shopId],
         ) as $row) {
-            if ($this->looksNonBook($row)) {
-                continue;
+            if (!$this->looksNonBook($row)) {
+                $results[] = $this->issue($runId, $row->string('url'), 'type', 'non_book_has_isbn', $row->nullableString('isbn'), $row->int('id'));
             }
-            $results[] = $this->issue($runId, $row->string('url'), 'type', 'non_book_has_isbn', $row->nullableString('isbn'), $row->int('id'));
         }
 
         foreach ($this->rows(
             'select sb.id, sb.url from shop_books sb
-             join discovered_urls du on du.shop_book_id = sb.id
-             where ' . $this->liveBooks('sb') . " and du.url_type = 'non_product'",
+             where ' . $this->liveBooks('sb') . "
+               and exists (
+                   select 1 from discovered_urls du
+                   where du.shop_book_id = sb.id and du.url_type = 'non_product'
+               )",
             [$shopId],
         ) as $row) {
             $results[] = $this->issue($runId, $row->string('url'), 'url_type', 'non_product_active', 'non_product', $row->int('id'));
@@ -221,8 +220,11 @@ final readonly class ValidationRepository
 
         foreach ($this->rows(
             'select sb.id, sb.url from shop_books sb
-             join discovered_urls du on du.shop_book_id = sb.id
-             where ' . $this->liveBooks('sb') . " and du.url_type = 'unreachable'",
+             where ' . $this->liveBooks('sb') . "
+               and exists (
+                   select 1 from discovered_urls du
+                   where du.shop_book_id = sb.id and du.url_type = 'unreachable'
+               )",
             [$shopId],
         ) as $row) {
             $results[] = $this->issue($runId, $row->string('url'), 'url_type', 'unreachable_active', 'unreachable', $row->int('id'));
@@ -291,19 +293,17 @@ final readonly class ValidationRepository
         $candidates = $this->rows(
             'select sb.id, sb.url, du.url as alias_url
              from shop_books sb
-             join discovered_urls du on du.shop_book_id = sb.id
-             where ' . $this->liveBooks('sb') . "
-               and rtrim(du.url, '/') != rtrim(sb.url, '/')
-               and regexp_replace(rtrim(du.url, '/'), '^.+/', '')
-                 != regexp_replace(rtrim(sb.url, '/'), '^.+/', '')",
+             join discovered_urls du on du.shop_book_id = sb.id and du.url != sb.url
+             where ' . $this->liveBooks('sb'),
             [$shopId],
         );
 
         $perBook = [];
-        foreach ($candidates as $row) {
-            if (!ValidationRules::isGenuineUrlAlias($row->string('url'), $row->string('alias_url'))) {
-                continue;
-            }
+        $aliases = array_filter(
+            $candidates,
+            static fn (DatabaseRow $row): bool => ValidationRules::isGenuineUrlAlias($row->string('url'), $row->string('alias_url')),
+        );
+        foreach ($aliases as $row) {
             $id = $row->int('id');
             if (isset($perBook[$id])) {
                 $perBook[$id]['count']++;
@@ -391,10 +391,12 @@ final readonly class ValidationRepository
      */
     private function rows(string $sql, array $bindings): array
     {
-        return array_values(array_map(
-            DatabaseRow::from(...),
-            $this->connection()->select($sql, $bindings),
-        ));
+        $rows = [];
+        foreach ($this->connection()->select($sql, $bindings) as $row) {
+            $rows[] = DatabaseRow::from($row);
+        }
+
+        return $rows;
     }
 
     private function connection(): ConnectionInterface

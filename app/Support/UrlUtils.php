@@ -45,30 +45,22 @@ final class UrlUtils
 
     private static function collapseSlashes(string $path): string
     {
-        if (!str_contains($path, '//')) {
-            return $path;
-        }
-
         return preg_replace('#/{2,}#', '/', $path) ?? $path;
     }
 
     private static function filterQuery(string $query): string
     {
-        if ($query === '') {
-            return '';
-        }
-
         $pairs = [];
         foreach (explode('&', $query) as $chunk) {
             if ($chunk === '') {
                 continue;
             }
-            [$rawKey, $rawValue] = array_pad(explode('=', $chunk, 2), 2, '');
-            $key = urldecode($rawKey);
+            $parts = explode('=', $chunk, 2);
+            $key = urldecode($parts[0]);
             if ($key === '' || self::isTracking($key)) {
                 continue;
             }
-            $pairs[] = rawurlencode($key) . '=' . rawurlencode(urldecode($rawValue));
+            $pairs[] = rawurlencode($key) . '=' . rawurlencode(urldecode($parts[1] ?? ''));
         }
 
         return str_replace('%20', '+', implode('&', $pairs));
@@ -88,14 +80,9 @@ final class UrlUtils
 
     private static function unsplit(string $scheme, string $netloc, string $path, string $query): string
     {
-        $out = '';
-        if ($netloc !== '' || str_starts_with($path, '//')) {
-            if ($scheme !== '') {
-                $out .= $scheme . ':';
-            }
+        $out = $scheme === '' ? '' : $scheme . ':';
+        if ($netloc !== '') {
             $out .= '//' . $netloc;
-        } elseif ($scheme !== '') {
-            $out .= $scheme . ':';
         }
         $out .= $path;
         if ($query !== '') {

@@ -10,8 +10,14 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
+/**
+ * @phpstan-type Outcome array{fixture: string, item_status: string, item_done: bool, item_attempts: int, failure_reasons: string|null, run_status: string, run_close_reason: string|null, run_resumable: bool}
+ * @phpstan-type Spec array{marker: string, runs: list<array{fixture: string, phase: string, status: string, heartbeat: string|null}>, items: list<array{run: string, status: string, claimed: string|null}>}
+ */
 final class ReaperCharacterisationTest extends TestCase
 {
     private const string SPEC = __DIR__ . '/../golden/reaper_fixtures.json';
@@ -20,7 +26,9 @@ final class ReaperCharacterisationTest extends TestCase
     #[Group('db')]
     public function testEachFixtureIsReapedAsPythonReapedIt(): void
     {
+        /** @var Spec $spec */
         $spec = $this->json(self::SPEC);
+        /** @var list<Outcome> $expected */
         $expected = $this->json(self::EXPECTED);
         $marker = $spec['marker'];
 
@@ -29,7 +37,7 @@ final class ReaperCharacterisationTest extends TestCase
         DB::beginTransaction();
 
         try {
-            $shopId = (int) (DB::table('shops')->where('name', 'reaper-char')->value('id')
+            $shopId = Typed::int(DB::table('shops')->where('name', 'reaper-char')->value('id')
                 ?? DB::table('shops')->insertGetId(
                     [
                         'name' => 'reaper-char',
@@ -41,7 +49,7 @@ final class ReaperCharacterisationTest extends TestCase
             $runIds = [];
             foreach ($spec['runs'] as $run) {
                 $heartbeat = $this->interval($run['heartbeat']);
-                $runIds[$run['fixture']] = (int) DB::selectOne(
+                $runIds[$run['fixture']] = Typed::int(DB::scalar(
                     "insert into scrape_runs (shop_id, phase, status, started_at,
                          urls_total, urls_processed, items_added, items_updated,
                          errors_4xx, errors_5xx, error_count, last_heartbeat,
@@ -51,7 +59,7 @@ final class ReaperCharacterisationTest extends TestCase
                          case when ? in ('completed','failed') then now() end)
                      returning id",
                     [$shopId, $run['phase'], $run['status'], $marker, $run['status']],
-                )->id;
+                ));
             }
 
             foreach ($spec['items'] as $index => $item) {
@@ -89,6 +97,7 @@ final class ReaperCharacterisationTest extends TestCase
 
     public function testTheFixturesStillCoverEveryRule(): void
     {
+        /** @var list<Outcome> $expected */
         $expected = $this->json(self::EXPECTED);
 
         $reasons = array_filter(array_column($expected, 'failure_reasons'), static fn (mixed $reason): bool => (bool) $reason);
@@ -152,17 +161,17 @@ final class ReaperCharacterisationTest extends TestCase
     private function outcome(string $marker, int $shopId): array
     {
         return array_map(
-            static fn (object $r): array => [
+            static fn (stdClass $r): array => [
                 'fixture' => $r->fixture,
                 'item_status' => $r->item_status,
                 'item_done' => (bool) $r->item_done,
-                'item_attempts' => (int) $r->item_attempts,
+                'item_attempts' => Typed::int($r->item_attempts),
                 'failure_reasons' => $r->failure_reasons,
                 'run_status' => $r->run_status,
                 'run_close_reason' => $r->run_close_reason,
                 'run_resumable' => (bool) $r->run_resumable,
             ],
-            DB::select(
+            Typed::rows(DB::select(
                 "select split_part(sui.url, '/', 5) as fixture,
                         sui.status as item_status,
                         sui.done_at is not null as item_done,
@@ -179,7 +188,7 @@ final class ReaperCharacterisationTest extends TestCase
                   where sui.url like ? and sui.shop_id = ?
                   order by sui.url",
                 ["%{$marker}%", $shopId],
-            ),
+            )),
         );
     }
 
@@ -189,12 +198,12 @@ final class ReaperCharacterisationTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private function json(string $path): array
     {
         self::assertFileExists($path, 'run `make reaper-diff FREEZE=1` first');
 
-        return json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        return Typed::array(json_decode(Typed::file($path), true, 512, JSON_THROW_ON_ERROR));
     }
 }

@@ -6,6 +6,7 @@ namespace Tests\Library;
 
 use App\Support\Markdown;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Typed;
 
 final class MarkdownTest extends TestCase
 {
@@ -71,13 +72,16 @@ final class MarkdownTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * @return list<array{label: string, html: string, markdown: string}>
      */
     private function golden(): array
     {
         $path = __DIR__ . '/../golden/descriptions.json';
         self::assertFileExists($path, 'run `make markdown-golden` first');
 
-        return json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        /** @var list<array{label: string, html: string, markdown: string}> $cases */
+        $cases = json_decode(Typed::file($path), true, 512, JSON_THROW_ON_ERROR);
+
+        return $cases;
     }
 }

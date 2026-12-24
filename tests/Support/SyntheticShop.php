@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use Illuminate\Database\Connection;
 use RuntimeException;
+use stdClass;
 
 final class SyntheticShop
 {
@@ -35,12 +36,12 @@ final class SyntheticShop
             self::clear($db);
             self::assertNoIsbnCollision($db);
 
-            return (int) $db->selectOne(
+            return Typed::int($db->scalar(
                 'insert into shops (name, base_url) values (?, ?) '
                 . 'on conflict (name) do update set base_url = excluded.base_url '
                 . 'returning id',
                 [self::SHOP, self::BASE],
-            )->id;
+            ));
         });
 
         $cases = self::cases();
@@ -61,7 +62,7 @@ final class SyntheticShop
     }
 
     /**
-     * @return array<int, array<int, mixed>>
+     * @return list<array{string, array<string, mixed>}>
      */
     private static function cases(): array
     {
@@ -235,7 +236,7 @@ final class SyntheticShop
 
     private static function insertRunFixtures(Connection $db, int $shopId): int
     {
-        $runId = (int) $db->selectOne(
+        $runId = Typed::int($db->scalar(
             'insert into scrape_runs (shop_id, phase, status, started_at, finished_at, '
             . 'urls_total, urls_processed, items_added, items_updated, errors_4xx, '
             . 'errors_5xx, error_count, last_heartbeat, pid, resumable_after_failure, '
@@ -243,12 +244,12 @@ final class SyntheticShop
             . 'now() - make_interval(mins => 5), 26, 26, 20, 6, 1, 1, 2, '
             . "now() - make_interval(mins => 5), 4242, false, 'finished') returning id",
             [$shopId],
-        )->id;
+        ));
 
-        $urls = $db->select(
+        $urls = Typed::rows($db->select(
             'select id, url from discovered_urls where shop_id = ? order by id limit 3',
             [$shopId],
-        );
+        ));
 
         $states = [
             ['done', 200, 12_345],
@@ -275,10 +276,10 @@ final class SyntheticShop
             [$shopId],
         );
 
-        $book = $db->selectOne(
+        $book = Typed::row($db->selectOne(
             'select id, url from shop_books where shop_id = ? order by id limit 1',
             [$shopId],
-        );
+        ));
         $db->statement(
             'insert into validation_issues (last_seen_run_id, url, field, issue, raw_value, '
             . 'shop_book_id, lifecycle_state, shop_id, first_seen_run_id, run_count) '
@@ -291,22 +292,22 @@ final class SyntheticShop
 
     private static function insertCanonical(Connection $db, string $title, string $slug): int
     {
-        $publisher = $db->selectOne(
+        $publisher = $db->scalar(
             'select id from publishers where name = ?',
             ['Synthetic Press'],
         );
-        $publisherId = $publisher !== null ? (int) $publisher->id : (int) $db->selectOne(
+        $publisherId = $publisher !== null ? Typed::int($publisher) : Typed::int($db->scalar(
             'insert into publishers (name, created_at) values (?, now()) returning id',
             ['Synthetic Press'],
-        )->id;
+        ));
 
-        $canonical = (int) $db->selectOne(
+        $canonical = Typed::int($db->scalar(
             'insert into books (data_source, title, year, publisher_id, type, format, '
             . 'language, upcoming_release, created_at, updated_at, source_url) values '
             . "('shop_inferred', ?, 2024, ?, 'book', 'paperback', 'lt', false, now(), "
             . 'now(), ?) returning id',
             [$title, $publisherId, self::BASE . '/canonical/' . $slug],
-        )->id;
+        ));
 
         $db->statement(
             'insert into book_authors (book_id, author_id, role, position) '
@@ -319,22 +320,22 @@ final class SyntheticShop
 
     private static function authorId(Connection $db): int
     {
-        $found = $db->selectOne('select id from authors where name = ?', [self::AUTHOR]);
+        $found = $db->scalar('select id from authors where name = ?', [self::AUTHOR]);
 
-        return $found !== null ? (int) $found->id : (int) $db->selectOne(
+        return $found !== null ? Typed::int($found) : Typed::int($db->scalar(
             'insert into authors (name, normalized_name, created_at) '
             . 'values (?, ?, now()) returning id',
             [self::AUTHOR, mb_strtolower(self::AUTHOR)],
-        )->id;
+        ));
     }
 
     private static function insertHistoryFixtures(Connection $db, int $shopId, int $runId): void
     {
-        $book = $db->selectOne(
+        $book = Typed::row($db->selectOne(
             'select id, url, price from shop_books where shop_id = ? and price is not null '
             . 'order by id limit 1',
             [$shopId],
-        );
+        ));
 
         $db->statement(
             'insert into prices (shop_book_id, price, in_stock, scraped_at) '
@@ -344,7 +345,7 @@ final class SyntheticShop
         $db->statement(
             'insert into shop_book_changes (shop_book_id, scrape_run_id, field, '
             . 'old_value, new_value, changed_at) values (?, ?, ?, ?, ?, now())',
-            [$book->id, $runId, 'price', '7.49', (string) $book->price],
+            [$book->id, $runId, 'price', '7.49', Typed::string($book->price)],
         );
 
         $db->statement(
@@ -353,11 +354,11 @@ final class SyntheticShop
             [$runId, '{"note": "fixture run started"}'],
         );
 
-        $item = $db->selectOne(
+        $item = Typed::row($db->selectOne(
             'select id, url, discovered_url_id from scrape_url_items '
             . "where run_id = ? and status = 'failed' order by id limit 1",
             [$runId],
-        );
+        ));
         $db->statement(
             'insert into scrape_failures (scrape_url_item_id, run_id, shop_id, url, '
             . 'occurred_at, error_reason, http_status, lifecycle_state) values '
@@ -371,7 +372,7 @@ final class SyntheticShop
         );
 
         for ($i = 3; $i >= 1; $i--) {
-            $failed = (int) $db->selectOne(
+            $failed = Typed::int($db->scalar(
                 'insert into scrape_runs (shop_id, phase, status, started_at, finished_at, '
                 . 'urls_total, urls_processed, items_added, items_updated, errors_4xx, '
                 . 'errors_5xx, error_count, last_heartbeat, resumable_after_failure, '
@@ -380,15 +381,15 @@ final class SyntheticShop
                 . "1, 0, 0, 0, 1, 0, 1, now() - make_interval(days => ?), true, 'http_403') "
                 . 'returning id',
                 [$shopId, $i, $i, $i],
-            )->id;
+            ));
 
             $blocked = self::BASE . '/blocked-category-' . $i;
-            $failedItem = (int) $db->selectOne(
+            $failedItem = Typed::int($db->scalar(
                 'insert into scrape_url_items (run_id, shop_id, url, status, created_at, '
                 . 'done_at, url_type, http_status, retry_count, attempts) values '
                 . "(?, ?, ?, 'failed', now(), now(), 'category', 403, 0, 1) returning id",
                 [$failed, $shopId, $blocked],
-            )->id;
+            ));
             $db->statement(
                 'insert into scrape_failures (scrape_url_item_id, run_id, shop_id, url, '
                 . 'occurred_at, error_reason, http_status, lifecycle_state) values '
@@ -419,18 +420,18 @@ final class SyntheticShop
 
     private static function insertSecondShop(Connection $db): void
     {
-        $shopId = (int) $db->selectOne(
+        $shopId = Typed::int($db->scalar(
             'insert into shops (name, base_url) values (?, ?) '
             . 'on conflict (name) do update set base_url = excluded.base_url returning id',
             [self::SHOP_TWO, 'https://synthetic-two.test'],
-        )->id;
+        ));
 
-        $canonical = (int) $db->selectOne(
+        $canonical = Typed::int($db->scalar(
             'select book_id from shop_books where book_id is not null order by id limit 1',
-        )->book_id;
+        ));
 
         $url = 'https://synthetic-two.test/same-book-different-metadata';
-        $bookId = (int) $db->selectOne(
+        $bookId = Typed::int($db->scalar(
             'insert into shop_books (shop_id, url, title, author, publisher, year, format, '
             . 'type, price, in_stock, is_active, categories, match_status, book_id, '
             . "first_seen_at, last_seen_at) values (?, ?, ?, ?, ?, 2019, 'hardcover', "
@@ -439,7 +440,7 @@ final class SyntheticShop
                 $shopId, $url, 'Same Book, Different Title', self::AUTHOR,
                 'Another Press', self::pgArray(['Grožinė literatūra']), $canonical,
             ],
-        )->id;
+        ));
         self::insertUrl($db, $shopId, $url, 'product', $bookId);
         $db->statement(
             'insert into prices (shop_book_id, price, in_stock, scraped_at) '
@@ -529,7 +530,7 @@ final class SyntheticShop
                 'refusing to build: %s already exist(s) in book_isbns. The fixture '
                 . 'ISBNs must belong to nothing else, or the matcher links these '
                 . 'books to a canonical the fixture does not control.',
-                implode(', ', array_map(static fn ($r) => $r->isbn, $clash)),
+                implode(', ', array_map(static fn (stdClass $r): string => Typed::string($r->isbn), Typed::rows($clash))),
             ));
         }
     }
@@ -552,7 +553,7 @@ final class SyntheticShop
         $row['title'] ??= ucwords(str_replace('-', ' ', $slug));
         $url = self::BASE . '/' . $slug;
 
-        $bookId = (int) $db->selectOne(
+        $bookId = Typed::int($db->scalar(
             'insert into shop_books (shop_id, url, title, author, isbn, sku, publisher, '
             . 'year, format, type, price, in_stock, is_active, categories, match_status, '
             . 'first_seen_at, last_seen_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '
@@ -560,13 +561,13 @@ final class SyntheticShop
             [
                 $shopId, $url, $row['title'], $row['author'], $row['isbn'], $row['sku'],
                 $row['publisher'], $row['year'], $row['format'], $row['type'], $row['price'],
-                $row['in_stock'], $row['is_active'], self::pgArray($row['categories']),
+                $row['in_stock'], $row['is_active'], self::pgArray(Typed::strings($row['categories'])),
                 $overrides['_last_seen_at'] ?? null,
             ],
-        )->id;
+        ));
 
         if (isset($overrides['_canonical_isbn'])) {
-            $canonical = self::insertCanonical($db, $row['title'], $slug);
+            $canonical = self::insertCanonical($db, Typed::string($row['title']), $slug);
             $db->statement(
                 "insert into book_isbns (book_id, isbn, isbn_type) values (?, ?, 'isbn13')",
                 [$canonical, $overrides['_canonical_isbn']],
@@ -578,17 +579,17 @@ final class SyntheticShop
         }
 
         if ((bool) ($overrides['_canonical_match'] ?? false)) {
-            $canonical = self::insertCanonical($db, $row['title'], $slug);
+            $canonical = self::insertCanonical($db, Typed::string($row['title']), $slug);
             $db->statement(
                 "insert into book_isbns (book_id, isbn, isbn_type) values (?, ?, 'isbn13')",
                 [$canonical, $row['isbn']],
             );
 
-            $shopAuthor = (int) $db->selectOne(
+            $shopAuthor = Typed::int($db->scalar(
                 'insert into shop_authors (name, normalized_name, created_at) '
                 . 'values (?, ?, now()) returning id',
                 [self::AUTHOR, mb_strtolower(self::AUTHOR)],
-            )->id;
+            ));
             $db->statement(
                 'insert into shop_book_authors (shop_book_id, author_id, position) '
                 . 'values (?, ?, 0)',
@@ -600,8 +601,10 @@ final class SyntheticShop
             return;
         }
 
-        self::insertUrl($db, $shopId, $url, $overrides['_url_type'] ?? 'product', $bookId);
-        foreach ($overrides['_extra_urls'] ?? [] as [$urlType, $altSlug]) {
+        self::insertUrl($db, $shopId, $url, Typed::string($overrides['_url_type'] ?? 'product'), $bookId);
+        /** @var list<array{string, string}> $extraUrls */
+        $extraUrls = $overrides['_extra_urls'] ?? [];
+        foreach ($extraUrls as [$urlType, $altSlug]) {
             self::insertUrl($db, $shopId, self::BASE . '/' . $altSlug, $urlType, $bookId);
         }
 
@@ -643,8 +646,8 @@ final class SyntheticShop
 
     private static function guard(Connection $db): void
     {
-        $port = (int) ($db->getConfig('port') ?? 0);
-        $name = (string) ($db->getConfig('database') ?? '');
+        $port = Typed::int($db->getConfig('port') ?? 0);
+        $name = Typed::string($db->getConfig('database') ?? '');
 
         if ($port !== self::TEST_PORT) {
             throw new RuntimeException(sprintf(

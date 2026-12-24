@@ -8,6 +8,7 @@ use App\Support\ParserRegistry;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Tests\Support\Typed;
 
 final class ParserRegistryTest extends TestCase
 {
@@ -46,7 +47,7 @@ final class ParserRegistryTest extends TestCase
 
         $configured = array_map(
             static fn (string $path): string => basename($path, '.toml'),
-            (array) glob(__DIR__ . '/../../config/shops/*.toml'),
+            Typed::glob(__DIR__ . '/../../config/shops/*.toml'),
         );
         sort($configured);
 

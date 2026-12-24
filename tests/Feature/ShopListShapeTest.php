@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\FixtureDatabase;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 use Tests\TestCase;
 use Tests\UsesTestDatabase;
 
@@ -44,8 +45,8 @@ final class ShopListShapeTest extends TestCase
                 'base_url' => 'https://aaa.example',
             ]);
 
-            self::assertTrue(array_is_list((new ShopReadRepository())->index()['shops']), '/api/shops shops must serialise as a JSON array');
-            self::assertTrue(array_is_list((new OverviewReadRepository())()['shops']), '/api/overview shops must serialise as a JSON array');
+            self::assertTrue(array_is_list(Typed::array((new ShopReadRepository())->index()['shops'])), '/api/shops shops must serialise as a JSON array');
+            self::assertTrue(array_is_list(Typed::array((new OverviewReadRepository())()['shops'])), '/api/overview shops must serialise as a JSON array');
         } finally {
             DB::rollBack();
         }

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class ProgressReporterTest extends TestCase
 {
@@ -145,10 +146,10 @@ final class ProgressReporterTest extends TestCase
                 'failed' => 1,
             ]);
 
-            $row = DB::table('scrape_runs')->where('id', $runId)->first();
-            self::assertSame(7, (int) $row->items_added);
-            self::assertSame(2, (int) $row->items_updated);
-            self::assertSame(1, (int) $row->error_count);
+            $row = DB::table('scrape_runs')->where('id', $runId)->sole();
+            self::assertSame(7, Typed::int($row->items_added));
+            self::assertSame(2, Typed::int($row->items_updated));
+            self::assertSame(1, Typed::int($row->error_count));
             self::assertNotNull($row->last_heartbeat);
         } finally {
             DB::rollBack();
@@ -183,7 +184,7 @@ final class ProgressReporterTest extends TestCase
      */
     private function makeRun(): array
     {
-        $shopId = (int) (DB::table('shops')->where('name', self::MARK)->value('id')
+        $shopId = Typed::int(DB::table('shops')->where('name', self::MARK)->value('id')
             ?? DB::table('shops')->insertGetId(
                 [
                     'name' => self::MARK,
@@ -192,20 +193,20 @@ final class ProgressReporterTest extends TestCase
                 'id',
             ));
 
-        $runId = (int) DB::selectOne(
+        $runId = Typed::int(DB::scalar(
             "insert into scrape_runs (shop_id, phase, status, started_at, urls_total,
                  urls_processed, items_added, items_updated, errors_4xx, errors_5xx,
                  error_count)
              values (?, 'scan', 'running', now(), 100, 0, 0, 0, 0, 0, 0)
              returning id",
             [$shopId],
-        )->id;
+        ));
 
         return [$shopId, $runId];
     }
 
     private function processed(int $runId): int
     {
-        return (int) DB::table('scrape_runs')->where('id', $runId)->value('urls_processed');
+        return Typed::int(DB::table('scrape_runs')->where('id', $runId)->value('urls_processed'));
     }
 }

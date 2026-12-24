@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use RoachPHP\Http\Request;
 use RoachPHP\Http\Response;
 use RoachPHP\ItemPipeline\ItemInterface;
+use Tests\Support\Typed;
 
 final class ScanEmitTest extends TestCase
 {
@@ -44,7 +45,7 @@ final class ScanEmitTest extends TestCase
 
         self::assertCount(1, $items);
         self::assertSame('book', $items[0]['kind']);
-        self::assertNotEmpty($items[0]['parsed']['title']);
+        self::assertNotEmpty(Typed::array($items[0]['parsed'])['title']);
     }
 
     /**
@@ -66,7 +67,7 @@ final class ScanEmitTest extends TestCase
         foreach ($spider->parse($response) as $result) {
             $value = $result->value();
             if ($value instanceof ItemInterface) {
-                $items[] = $value->all();
+                $items[] = Typed::map($value->all());
             }
         }
 

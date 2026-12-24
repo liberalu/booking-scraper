@@ -173,20 +173,18 @@ final class MatchingRepository
      */
     private function stickyPublisherId(array $candidates): ?int
     {
-        $withPublisher = array_values(array_filter(
+        $withPublisher = array_filter(
             $candidates,
             static fn (DatabaseRow $candidate): bool => $candidate->nullableString('publisher') !== null,
-        ));
+        );
         if ($withPublisher === []) {
             return null;
         }
 
-        usort($withPublisher, static function (DatabaseRow $a, DatabaseRow $b): int {
-            $left = $a->nullableString('first_seen_at') ?? '9999-01-01';
-            $right = $b->nullableString('first_seen_at') ?? '9999-01-01';
-
-            return strcmp($left, $right);
-        });
+        usort(
+            $withPublisher,
+            static fn (DatabaseRow $a, DatabaseRow $b): int => strcmp($a->string('first_seen_at'), $b->string('first_seen_at')),
+        );
 
         $name = $withPublisher[0]->string('publisher');
         $existing = $this->connection()->table('publishers')->where('name', $name)->value('id');
@@ -220,10 +218,12 @@ final class MatchingRepository
      */
     private function rows(string $sql, array $bindings = []): array
     {
-        return array_values(array_map(
-            DatabaseRow::from(...),
-            $this->connection()->select($sql, $bindings),
-        ));
+        $rows = [];
+        foreach ($this->connection()->select($sql, $bindings) as $row) {
+            $rows[] = DatabaseRow::from($row);
+        }
+
+        return $rows;
     }
 
     private function connection(): ConnectionInterface

@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\SyntheticShop;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class ValidateServiceCharacterisationTest extends TestCase
 {
@@ -34,10 +35,10 @@ final class ValidateServiceCharacterisationTest extends TestCase
 
             DB::table('validation_issues')->where('shop_id', $shopId)->delete();
 
-            $runId = (int) DB::table('scrape_runs')
+            $runId = Typed::int(DB::table('scrape_runs')
                 ->where('shop_id', $shopId)
                 ->orderByDesc('id')
-                ->value('id');
+                ->value('id'));
 
             $database = Database::manager();
             (new ValidateService(new ValidationRepository(
@@ -57,7 +58,7 @@ final class ValidateServiceCharacterisationTest extends TestCase
      */
     private function findings(int $shopId): array
     {
-        $rows = DB::select(
+        $rows = Typed::rows(DB::select(
             'select vi.issue, vi.field, vi.url, vi.raw_value, sb.url as shop_book_url, '
             . 'vi.lifecycle_state, vi.run_count, '
             . 'vi.acknowledged_at is not null as acked '
@@ -66,23 +67,23 @@ final class ValidateServiceCharacterisationTest extends TestCase
             . 'where vi.shop_id = ? '
             . 'order by vi.issue, vi.field, sb.url, vi.url',
             [$shopId],
-        );
+        ));
 
         $issues = [];
         $counts = [];
         foreach ($rows as $row) {
-
+            $issue = Typed::string($row->issue);
             $issues[] = [
                 'acked' => (bool) $row->acked,
                 'field' => $row->field,
-                'issue' => $row->issue,
+                'issue' => $issue,
                 'lifecycle_state' => $row->lifecycle_state,
                 'raw_value' => $row->raw_value,
-                'run_count' => (int) $row->run_count,
+                'run_count' => Typed::int($row->run_count),
                 'shop_book_url' => $row->shop_book_url,
                 'url' => $row->url,
             ];
-            $counts[$row->issue] = ($counts[$row->issue] ?? 0) + 1;
+            $counts[$issue] = ($counts[$issue] ?? 0) + 1;
         }
         ksort($counts);
 

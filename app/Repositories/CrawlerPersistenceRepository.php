@@ -55,10 +55,6 @@ final class CrawlerPersistenceRepository implements CrawlerPersistenceRepository
 
     public function recordChanges(UpsertResult $result, ?int $runId): void
     {
-        if ($result->changes === []) {
-            return;
-        }
-
         $now = Date::now('UTC');
         $rows = [];
         foreach ($result->changes as $change) {
@@ -73,11 +69,7 @@ final class CrawlerPersistenceRepository implements CrawlerPersistenceRepository
         }
         DB::table('shop_book_changes')->insert($rows);
 
-        $fields = array_values(array_unique(array_filter(
-            array_map(static fn (array $change): string => $change['field'], $result->changes),
-            static fn (string $field): bool => in_array($field, self::TRACKED_FIELDS, true),
-        )));
-
+        $fields = array_intersect(array_column($result->changes, 'field'), self::TRACKED_FIELDS);
         foreach ($fields as $field) {
             DB::table('shop_book_field_updates')->updateOrInsert(
                 [

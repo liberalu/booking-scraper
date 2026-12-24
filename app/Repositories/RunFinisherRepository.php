@@ -63,15 +63,14 @@ final readonly class RunFinisherRepository
                 $this->recordFailureIssue($runId, $row->int('shop_id'), $reason ?? 'finished_failed');
             }
             if (in_array($status, ['completed', 'failed'], true)) {
-                $fresh = DB::table('scrape_runs')->where('id', $runId)->first();
-                $freshRow = DatabaseRow::nullable($fresh);
+                $fresh = DatabaseRow::from(DB::table('scrape_runs')->where('id', $runId)->first());
                 $this->failsafe->recordEvent(
                     $runId,
                     $status === 'completed' ? RunEvent::COMPLETED : RunEvent::FAILED,
                     [
-                        'close_reason' => $freshRow?->nullableString('close_reason'),
-                        'urls_processed' => $freshRow?->nullableInt('urls_processed') ?? 0,
-                        'error_count' => $freshRow?->nullableInt('error_count') ?? 0,
+                        'close_reason' => $fresh->nullableString('close_reason'),
+                        'urls_processed' => $fresh->int('urls_processed'),
+                        'error_count' => $fresh->int('error_count'),
                     ],
                 );
             }
@@ -87,10 +86,6 @@ final readonly class RunFinisherRepository
             ->where('status', 'processing')
             ->whereNull('done_at')
             ->get(['id', 'run_id', 'shop_id', 'url', 'discovered_url_id']);
-        if ($items->isEmpty()) {
-            return 0;
-        }
-
         $now = Date::now('UTC');
         DB::table('scrape_url_items')
             ->whereIn('id', $items->pluck('id')->all())

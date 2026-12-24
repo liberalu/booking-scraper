@@ -9,9 +9,13 @@ use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\FixtureDatabase;
 use Tests\Support\SyntheticShop;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 use Tests\TestCase;
 use Tests\UsesTestDatabase;
 
+/**
+ * @phpstan-type MutationCase array{label: string, method: string, path: string, body: array<mixed>|null, expected: array<mixed>}
+ */
 final class MutationCharacterisationTest extends TestCase
 {
     use UsesTestDatabase;
@@ -102,7 +106,7 @@ final class MutationCharacterisationTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $case
+     * @param MutationCase $case
      * @return array<mixed>
      */
     private function expectedFor(array $case): array
@@ -122,7 +126,7 @@ final class MutationCharacterisationTest extends TestCase
     private function plantFixtures(): void
     {
 
-        $shopId = (int) DB::table('shops')->where('name', SyntheticShop::SHOP)->value('id');
+        $shopId = Typed::int(DB::table('shops')->where('name', SyntheticShop::SHOP)->value('id'));
         self::assertNotSame(0, $shopId, 'the test database has no shops — seed it first');
 
         foreach ([
@@ -133,7 +137,7 @@ final class MutationCharacterisationTest extends TestCase
             'failed_empty' => ['scan', 'failed'],
             'discover' => ['discover_sitemap', 'completed'],
         ] as $key => [$phase, $status]) {
-            $this->ids["run_{$key}"] = (int) DB::selectOne(
+            $this->ids["run_{$key}"] = Typed::int(DB::scalar(
                 "insert into scrape_runs (shop_id, phase, status, started_at,
                      urls_total, urls_processed, items_added, items_updated,
                      errors_4xx, errors_5xx, error_count, last_heartbeat,
@@ -143,7 +147,7 @@ final class MutationCharacterisationTest extends TestCase
                      case when ? <> 'running' then now() end)
                  returning id",
                 [$shopId, $phase, $status, self::MARK, $status],
-            )->id;
+            ));
         }
 
         DB::insert(
@@ -154,13 +158,13 @@ final class MutationCharacterisationTest extends TestCase
                 'https://example.test/' . self::MARK . '/pending'],
         );
 
-        $itemId = (int) DB::selectOne(
+        $itemId = Typed::int(DB::scalar(
             "insert into scrape_url_items (run_id, shop_id, url, url_type, status,
                  created_at, attempts)
              values (?, ?, ?, 'product', 'failed', now(), 1) returning id",
             [$this->ids['run_running'], $shopId,
                 'https://example.test/' . self::MARK . '/1'],
-        )->id;
+        ));
         foreach ([['http_404', 404], [null, null]] as [$reason, $status]) {
             DB::insert(
                 "insert into scrape_failures (scrape_url_item_id, run_id, shop_id, url,
@@ -174,13 +178,13 @@ final class MutationCharacterisationTest extends TestCase
         $linkedBooks = [];
         for ($n = 0; $n < 3; $n++) {
             $url = 'https://example.test/' . self::MARK . '/book/' . $n;
-            $linkedBooks[] = (int) DB::selectOne(
+            $linkedBooks[] = Typed::int(DB::scalar(
                 "insert into shop_books (shop_id, url, title, type, is_active,
                      in_stock, match_status, first_seen_at, last_seen_at)
                  values (?, ?, ?, 'book', true, true, 'unmatched', now(), now())
                  returning id",
                 [$shopId, $url, "Fixture Book {$n}"],
-            )->id;
+            ));
             DB::insert(
                 "insert into discovered_urls (shop_id, url, normalized_url, source,
                      url_type, fail_count, first_seen_at, last_seen_at, shop_book_id)
@@ -196,7 +200,7 @@ final class MutationCharacterisationTest extends TestCase
             'acked' => ['missing_isbn', 'acknowledged'],
             'other' => ['price_zero', 'new'],
         ] as $key => [$issue, $state]) {
-            $this->ids["issue_{$key}"] = (int) DB::selectOne(
+            $this->ids["issue_{$key}"] = Typed::int(DB::scalar(
                 "insert into validation_issues (shop_id, last_seen_run_id, url, field,
                      issue, run_count, lifecycle_state, acknowledged_at, shop_book_id)
                  values (?, ?, ?, 'isbn', ?, 1, ?,
@@ -205,7 +209,7 @@ final class MutationCharacterisationTest extends TestCase
                 [$shopId, $this->ids['run_completed'],
                     'https://example.test/' . self::MARK . '/' . $key,
                     $issue, $state, $state, $linkedBooks[$index] ?? null],
-            )->id;
+            ));
             $index++;
         }
 
@@ -216,12 +220,12 @@ final class MutationCharacterisationTest extends TestCase
             'dependent' => ['scan', null],
             'doomed' => ['scan', null],
         ] as $key => [$phase, $strategy]) {
-            $this->ids["cron_{$key}"] = (int) DB::selectOne(
+            $this->ids["cron_{$key}"] = Typed::int(DB::scalar(
                 "insert into cron_jobs (shop_id, phase, strategy, args,
                      cron_expression, enabled, created_at)
                  values (?, ?, ?, ?, '0 2 * * *', true, now()) returning id",
                 [$shopId, $phase, $strategy, self::MARK],
-            )->id;
+            ));
         }
         DB::update(
             'update cron_jobs set chain_to_job_id = ? where id = ?',
@@ -230,7 +234,7 @@ final class MutationCharacterisationTest extends TestCase
 
         $linked = DB::table('shop_books')->whereNotNull('book_id')->orderBy('id')->value('id');
         self::assertNotNull($linked, 'no linked shop_book to unlink — seed the database');
-        $this->ids['shop_book_linked'] = (int) $linked;
+        $this->ids['shop_book_linked'] = Typed::int($linked);
     }
 
     private function resolveLabels(string $path): string
@@ -268,7 +272,7 @@ final class MutationCharacterisationTest extends TestCase
     }
 
     /**
-     * @param array<mixed> $labels
+     * @param array<string, array<int, string>> $labels
      */
     private static function normalise(
         mixed $value,
@@ -309,7 +313,7 @@ final class MutationCharacterisationTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $labels
+     * @param array<string, array<int, string>> $labels
      */
     private static function labelFor(
         int $value,
@@ -336,8 +340,8 @@ final class MutationCharacterisationTest extends TestCase
     }
 
     /**
-     * @param array<mixed> $ids
-     * @return array<mixed>
+     * @param array<string, int> $ids
+     * @return array<string, array<int, string>>
      */
     private function groupLabels(array $ids): array
     {
@@ -359,7 +363,7 @@ final class MutationCharacterisationTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * @return list<MutationCase>
      */
     private function golden(): array
     {
@@ -368,6 +372,9 @@ final class MutationCharacterisationTest extends TestCase
             'run `make mutation-diff FREEZE=1` while Python still exists',
         );
 
-        return json_decode((string) file_get_contents(self::GOLDEN), true, 512, JSON_THROW_ON_ERROR);
+        /** @var list<MutationCase> $cases */
+        $cases = json_decode(Typed::file(self::GOLDEN), true, 512, JSON_THROW_ON_ERROR);
+
+        return $cases;
     }
 }

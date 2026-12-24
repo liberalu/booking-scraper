@@ -15,9 +15,11 @@ use App\Repositories\CrawlerPersistenceRepository;
 use App\Support\Database;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class PersisterTest extends TestCase
 {
@@ -147,6 +149,53 @@ final class PersisterTest extends TestCase
         self::assertSame('product_partial', $row->url_type);
     }
 
+    /**
+     * @param array<string, mixed> $parsed
+     */
+    #[DataProvider('verdicts')]
+    public function testOnlyABookPageOrAnIsbnUndoesANonProductVerdict(array $parsed, string $expected): void
+    {
+        $canonical = 'https://persister.test/knyga';
+        $alias = 'https://persister.test/kategorija/knyga';
+        foreach ([$canonical, $alias] as $url) {
+            DiscoveredUrl::create([
+                'shop_id' => $this->shopId,
+                'url' => $url,
+                'normalized_url' => $url,
+                'source' => 'sitemap',
+                'url_type' => 'non_product',
+            ]);
+        }
+
+        $this->persister->persist($this->shopId, $alias, [
+            'title' => 'Knyga',
+            'price' => '5.00',
+            ...$parsed,
+        ], canonicalUrl: $canonical);
+
+        self::assertSame(
+            [$expected, $expected],
+            DB::table('discovered_urls')->where('shop_id', $this->shopId)->pluck('url_type')->all(),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function verdicts(): iterable
+    {
+        yield 'listing' => [[], 'non_product'];
+        yield 'page judged not a book' => [[
+            'is_book_product' => false,
+        ], 'non_product'];
+        yield 'book page without an isbn' => [[
+            'is_book_product' => true,
+        ], 'product_partial'];
+        yield 'listing with an isbn' => [[
+            'isbn' => '9786090901595',
+        ], 'product'];
+    }
+
     public function testACompleteRescrapePromotesPartialToProduct(): void
     {
         $url = 'https://persister.test/promote';
@@ -273,12 +322,12 @@ final class PersisterTest extends TestCase
     }
 
     /**
-     * @return array<mixed>
+     * @return array<string, mixed>
      */
     private function fixture(): array
     {
-        return Parser::parseProductPage(
-            (string) file_get_contents(__DIR__ . '/../fixtures/vaga_product_page.html'),
-        );
+        return Typed::map(Parser::parseProductPage(
+            Typed::file(__DIR__ . '/../fixtures/vaga_product_page.html'),
+        ));
     }
 }

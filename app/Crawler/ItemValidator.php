@@ -123,11 +123,10 @@ final class ItemValidator
      */
     private static function checkPriceAnomalies(array $parsed, string $url, IssueBuffer $issues): void
     {
-        $price = $parsed['price'] ?? null;
+        $decimalPrice = self::decimal($parsed['price'] ?? null);
         $inStock = $parsed['in_stock'] ?? null;
 
-        if ($price === null) {
-
+        if ($decimalPrice === null) {
             if ($inStock !== false) {
                 $issues->add('missing_price', 'price', $url);
             }
@@ -135,20 +134,13 @@ final class ItemValidator
             return;
         }
 
-        $decimalPrice = self::decimal($price);
-        if ($decimalPrice === null) {
-            return;
-        }
         $numericPrice = (float) $decimalPrice;
         if ($numericPrice === 0.0 && $inStock !== false) {
             $issues->add('zero_price', 'price', $url, $decimalPrice);
         }
 
-        $original = $parsed['price_original'] ?? null;
-        $decimalOriginal = self::decimal($original);
-        if ($decimalOriginal !== null
-            && (float) $decimalOriginal > 0.0
-            && $numericPrice > (float) $decimalOriginal) {
+        $decimalOriginal = self::decimal($parsed['price_original'] ?? null);
+        if ($decimalOriginal > 0.0 && $numericPrice > $decimalOriginal) {
             $issues->add(
                 'price_higher_than_original',
                 'price',
@@ -219,7 +211,7 @@ final class ItemValidator
             $pagesValue = $parsed['pages'];
         }
 
-        if ($pagesValue !== null && is_numeric($pagesValue)) {
+        if (is_numeric($pagesValue)) {
             $pages = (int) $pagesValue;
             if ($pages >= self::MIN_YEAR && $pages <= self::MAX_YEAR) {
                 $parsed['year'] = $pages;
@@ -381,12 +373,6 @@ final class ItemValidator
         $scalar = self::scalarString($value);
         if ($scalar !== null) {
             return $scalar;
-        }
-        if (is_bool($value)) {
-            return $value ? 'true' : 'false';
-        }
-        if ($value === null) {
-            return 'null';
         }
 
         $encoded = json_encode($value);

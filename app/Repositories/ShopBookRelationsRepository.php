@@ -41,7 +41,6 @@ final class ShopBookRelationsRepository
     public function syncAuthors(int $shopBookId, ?string $authorRaw): void
     {
         $desired = [];
-        $seen = [];
         $position = 0;
         foreach (self::splitAuthors($authorRaw) as $name) {
             $normalized = self::normalizeAuthor($name);
@@ -54,10 +53,9 @@ final class ShopBookRelationsRepository
                 'normalized_name' => $normalized,
                 'created_at' => Date::now('UTC'),
             ]);
-            if (isset($seen[$author->id])) {
+            if (isset($desired[$author->id])) {
                 continue;
             }
-            $seen[$author->id] = true;
             $desired[$author->id] = $position++;
         }
 
@@ -108,14 +106,11 @@ final class ShopBookRelationsRepository
 
     public static function normalizeAuthor(string $name): string
     {
-        return trim(preg_replace('/\s+/u', ' ', mb_strtolower(trim($name), 'UTF-8')) ?? '');
+        return trim(preg_replace('/\s+/u', ' ', mb_strtolower($name, 'UTF-8')) ?? '');
     }
 
     private function pythonString(mixed $value): ?string
     {
-        if ($value === null) {
-            return null;
-        }
         if (is_bool($value)) {
             return $value ? 'True' : 'False';
         }

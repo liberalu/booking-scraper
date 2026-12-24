@@ -23,6 +23,7 @@ final class ShopBookRepositoryTest extends TestCase
     private static ?Capsule $capsule = null;
     private ShopBookRepository $repo;
     private int $shopId;
+    private static int $isbnCounter = 0;
 
     protected function setUp(): void
     {
@@ -392,9 +393,7 @@ final class ShopBookRepositoryTest extends TestCase
 
     private function uniqueIsbn(): string
     {
-        static $counter = 0;
-
-        $body = '978' . substr(str_pad((string) (getmypid() * 1000 + $counter++), 9, '0', STR_PAD_LEFT), -9);
+        $body = '978' . substr(str_pad((string) ((int) getmypid() * 1000 + self::$isbnCounter++), 9, '0', STR_PAD_LEFT), -9);
         $total = 0;
         foreach (str_split($body) as $i => $digit) {
             $total += (int) $digit * ($i % 2 === 0 ? 1 : 3);

@@ -59,15 +59,10 @@ final class BookClassifier
         $author = $data['author'] ?? null;
         $hasAuthor = is_string($author) && trim($author) !== '';
 
-        $hasBookMetadata = false;
-        foreach (['pages', 'cover_type', 'year', 'translator', 'narrator', 'duration', 'format'] as $field) {
-            $value = $data[$field] ?? null;
-            if ($value !== null && $value !== '') {
-                $hasBookMetadata = true;
-
-                break;
-            }
-        }
+        $hasBookMetadata = array_any(
+            ['pages', 'cover_type', 'year', 'translator', 'narrator', 'duration', 'format'],
+            static fn (string $field): bool => ($data[$field] ?? '') !== '',
+        );
 
         $titleIsNonBook = self::titleLooksLikeGameOrToy($title);
         $signals = [
@@ -90,30 +85,15 @@ final class BookClassifier
             ];
         }
 
-        if ($hasNonBookCategory && !($hasBookCategory || $validIsbn || $hasAuthor)) {
+        $blockedBy = match (true) {
+            $hasNonBookCategory && !($hasBookCategory || $validIsbn || $hasAuthor) => 'blocked_non_book_category',
+            $titleIsNonBook && !($hasBookCategory || $validIsbn || $hasBookMetadata) => 'blocked_game_toy_title',
+            default => null,
+        };
+        if ($blockedBy !== null) {
             $reasons[] = [
-                'key' => 'blocked_non_book_category',
+                'key' => $blockedBy,
                 'points' => 0,
-            ];
-
-            return [
-                'score' => $score,
-                'is_book_product' => false,
-                'reasons' => $reasons,
-                'has_primary_book_signal' => false,
-            ];
-        }
-        if ($titleIsNonBook && !($hasBookCategory || $validIsbn || $hasBookMetadata)) {
-            $reasons[] = [
-                'key' => 'blocked_game_toy_title',
-                'points' => 0,
-            ];
-
-            return [
-                'score' => $score,
-                'is_book_product' => false,
-                'reasons' => $reasons,
-                'has_primary_book_signal' => false,
             ];
         }
 
@@ -167,7 +147,7 @@ final class BookClassifier
         }
 
         $categories = $data['categories'] ?? null;
-        if (self::categoriesContainKeywords($categories, ['audioknyg', 'audiokny'])) {
+        if (self::categoriesContainKeywords($categories, ['audiokny'])) {
             return 'audio';
         }
         if (self::categoriesContainKeywords($categories, ['e-knyg', 'eknyg', 'elektronin'])) {
@@ -179,7 +159,7 @@ final class BookClassifier
 
     public static function titleLooksLikeGameOrToy(?string $title): bool
     {
-        if ($title === null || $title === '') {
+        if ($title === null) {
             return false;
         }
         $normalized = self::normalizeText($title);
@@ -218,14 +198,12 @@ final class BookClassifier
         if (!is_array($categories)) {
             return false;
         }
-        $normalized = [];
-        foreach ($categories as $category) {
-            if (is_string($category)) {
-                $normalized[self::normalizeText($category)] = true;
-            }
-        }
 
-        return array_any($labels, fn ($label): bool => isset($normalized[$label]));
+        return array_any(
+            $categories,
+            static fn (mixed $category): bool => is_string($category)
+                && in_array(self::normalizeText($category), $labels, true),
+        );
     }
 
     private static function normalizeText(string $value): string

@@ -13,17 +13,20 @@ use RuntimeException;
 
 final class Database
 {
-    private static ?Capsule $capsule = null;
-    private static ?Application $container = null;
+    /**
+     * @var array{capsule: Capsule, container: Application}|null
+     */
+    private static ?array $booted = null;
+
     private static ?string $bootedDsn = null;
 
     public static function boot(?string $dsn = null): Capsule
     {
-        $booted = self::$capsule;
-        if ($booted instanceof Capsule) {
-            self::ensureGlobalBindings();
+        $booted = self::$booted;
+        if ($booted !== null) {
+            self::ensureGlobalBindings($booted['capsule'], $booted['container']);
 
-            return $booted;
+            return $booted['capsule'];
         }
 
         $resolved = $dsn ?? self::dsnFromEnv();
@@ -37,9 +40,11 @@ final class Database
 
         $container->instance('db', $capsule->getDatabaseManager());
 
-        self::$capsule = $capsule;
-        self::$container = $container;
-        self::ensureGlobalBindings();
+        self::$booted = [
+            'capsule' => $capsule,
+            'container' => $container,
+        ];
+        self::ensureGlobalBindings($capsule, $container);
 
         return $capsule;
     }
@@ -54,7 +59,7 @@ final class Database
 
     public static function manager(): DatabaseManager
     {
-        return (self::$capsule ?? self::boot())->getDatabaseManager();
+        return (self::$booted['capsule'] ?? self::boot())->getDatabaseManager();
     }
 
     public static function bootedDsn(): ?string
@@ -64,28 +69,23 @@ final class Database
 
     public static function reset(): void
     {
-        self::$capsule = null;
-        self::$container = null;
+        self::$booted = null;
         self::$bootedDsn = null;
     }
 
-    private static function ensureGlobalBindings(): void
+    private static function ensureGlobalBindings(Capsule $capsule, Application $container): void
     {
-        if (!self::$capsule instanceof Capsule || !self::$container instanceof Application) {
-            return;
-        }
-
         $root = Facade::getFacadeApplication();
         if ($root !== null && $root->bound('db')) {
             return;
         }
 
-        Facade::setFacadeApplication(self::$container);
+        Facade::setFacadeApplication($container);
 
         Facade::clearResolvedInstances();
-        self::$capsule->setAsGlobal();
+        $capsule->setAsGlobal();
 
-        self::$capsule->bootEloquent();
+        $capsule->bootEloquent();
     }
 
     private static function dsnFromEnv(): string

@@ -91,7 +91,7 @@ final class ScanQueueTest extends TestCase
 
         self::assertSame(1, $this->queue->claim($this->runId, ['https://queue.test/a']));
 
-        $row = DB::table('scrape_url_items')->where('url', 'https://queue.test/a')->first();
+        $row = DB::table('scrape_url_items')->where('url', 'https://queue.test/a')->sole();
         self::assertSame('processing', $row->status);
         self::assertSame(1, $row->attempts);
         self::assertNotNull($row->claimed_at);
@@ -106,7 +106,7 @@ final class ScanQueueTest extends TestCase
         self::assertTrue($this->queue->markDone($this->runId, 'https://queue.test/a', 200, 4096));
         self::assertFalse($this->queue->markDone($this->runId, 'https://queue.test/a', 200, 4096));
 
-        $row = DB::table('scrape_url_items')->where('url', 'https://queue.test/a')->first();
+        $row = DB::table('scrape_url_items')->where('url', 'https://queue.test/a')->sole();
         self::assertSame('done', $row->status);
         self::assertSame(200, $row->http_status);
         self::assertSame(4096, $row->response_bytes);
@@ -120,12 +120,11 @@ final class ScanQueueTest extends TestCase
 
         self::assertTrue($this->queue->markFailed($this->runId, 'https://queue.test/known', 'http_404', 404, 'HTTP 404'));
 
-        $row = DB::table('scrape_url_items')->where('url', 'https://queue.test/known')->first();
+        $row = DB::table('scrape_url_items')->where('url', 'https://queue.test/known')->sole();
         self::assertSame('failed', $row->status);
         self::assertSame(404, $row->http_status);
 
-        $failure = DB::table('scrape_failures')->where('run_id', $this->runId)->first();
-        self::assertNotNull($failure);
+        $failure = DB::table('scrape_failures')->where('run_id', $this->runId)->sole();
         self::assertSame($row->id, $failure->scrape_url_item_id);
         self::assertSame($row->discovered_url_id, $failure->discovered_url_id);
         self::assertSame('http_404', $failure->error_reason);

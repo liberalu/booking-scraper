@@ -47,7 +47,7 @@ final class PruneQueueHistoryTest extends TestCase
     {
         $old = $this->plantRun('completed', daysAgo: 100);
 
-        $this->artisan('runs:prune-queue')
+        $this->pendingCommand('runs:prune-queue')
             ->expectsOutputToContain('2 queue row(s) and 1 failure record(s)')
             ->assertExitCode(0);
 
@@ -65,7 +65,7 @@ final class PruneQueueHistoryTest extends TestCase
             $this->plantRun('paused', daysAgo: 100),
         ];
 
-        $this->artisan('runs:prune-queue --delete')->assertExitCode(0);
+        $this->pendingCommand('runs:prune-queue --delete')->assertExitCode(0);
 
         foreach ([$completed, $failed] as $runId) {
             self::assertSame(0, $this->queued($runId));
@@ -81,7 +81,7 @@ final class PruneQueueHistoryTest extends TestCase
     {
         $run = $this->plantRun('completed', daysAgo: 80);
 
-        $this->artisan('runs:prune-queue --days=60 --delete')->assertExitCode(0);
+        $this->pendingCommand('runs:prune-queue --days=60 --delete')->assertExitCode(0);
 
         self::assertSame(0, $this->queued($run));
     }
@@ -91,7 +91,7 @@ final class PruneQueueHistoryTest extends TestCase
     {
         $run = $this->plantRun('completed', daysAgo: 100);
 
-        $this->artisan("runs:prune-queue --days={$days} --delete")->assertExitCode(2);
+        $this->pendingCommand("runs:prune-queue --days={$days} --delete")->assertExitCode(2);
 
         self::assertSame(2, $this->queued($run));
     }

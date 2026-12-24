@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Repositories\SchedulerRepository;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use PDO;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\FixtureDatabase;
 use Tests\Support\SyntheticShop;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 use Tests\TestCase;
 use Tests\UsesTestDatabase;
 
@@ -36,7 +38,7 @@ final class ScheduleRunsTest extends TestCase
 
             $id = $this->plantJob(SyntheticShop::SHOP_TWO);
 
-            $this->artisan('runs:schedule --dry-run')
+            $this->pendingCommand('runs:schedule --dry-run')
                 ->expectsOutputToContain("cron job #{$id} due")
                 ->assertExitCode(0);
         } finally {
@@ -61,7 +63,7 @@ final class ScheduleRunsTest extends TestCase
                 [$id],
             );
 
-            $this->artisan('runs:schedule --dry-run')
+            $this->pendingCommand('runs:schedule --dry-run')
                 ->expectsOutputToContain("skipping cron job #{$id}")
                 ->assertExitCode(0);
         } finally {
@@ -85,7 +87,7 @@ final class ScheduleRunsTest extends TestCase
                 [$id],
             );
 
-            $this->artisan('runs:schedule --dry-run')
+            $this->pendingCommand('runs:schedule --dry-run')
                 ->expectsOutputToContain("cron job #{$id} due")
                 ->assertExitCode(0);
         } finally {
@@ -100,7 +102,7 @@ final class ScheduleRunsTest extends TestCase
         DB::beginTransaction();
 
         try {
-            $shopId = (int) DB::table('shops')->where('name', SyntheticShop::SHOP_TWO)->value('id');
+            $shopId = Typed::int(DB::table('shops')->where('name', SyntheticShop::SHOP_TWO)->value('id'));
             DB::insert(
                 "insert into scrape_runs (shop_id, phase, status, started_at, urls_processed,
                      items_added, items_updated, errors_4xx, errors_5xx, error_count)
@@ -109,7 +111,7 @@ final class ScheduleRunsTest extends TestCase
             );
             $id = $this->plantJob(SyntheticShop::SHOP_TWO);
 
-            $this->artisan('runs:schedule --dry-run')
+            $this->pendingCommand('runs:schedule --dry-run')
                 ->expectsOutputToContain("skipping cron job #{$id}")
                 ->assertExitCode(0);
         } finally {
@@ -128,7 +130,7 @@ final class ScheduleRunsTest extends TestCase
                 'enabled' => false,
             ]);
 
-            $this->artisan('runs:schedule --dry-run')
+            $this->pendingCommand('runs:schedule --dry-run')
                 ->doesntExpectOutputToContain("cron job #{$id}")
                 ->assertExitCode(0);
         } finally {
@@ -144,15 +146,15 @@ final class ScheduleRunsTest extends TestCase
         try {
             $first = $this->plantJob(SyntheticShop::SHOP_TWO);
 
-            $second = (int) DB::selectOne(
+            $second = Typed::int(DB::scalar(
                 "insert into cron_jobs (shop_id, phase, strategy, args, cron_expression,
                      enabled, created_at)
                  select shop_id, 'discover', 'sitemap', '', '* * * * *', true, now()
                    from cron_jobs where id = ? returning id",
                 [$first],
-            )->id;
+            ));
 
-            $this->artisan('runs:schedule --dry-run --max-per-tick=1')
+            $this->pendingCommand('runs:schedule --dry-run --max-per-tick=1')
                 ->expectsOutputToContain("cron job #{$first} due")
                 ->expectsOutputToContain("deferring cron job #{$second}")
                 ->assertExitCode(0);
@@ -169,7 +171,7 @@ final class ScheduleRunsTest extends TestCase
 
         try {
             $id = $this->plantJob(SyntheticShop::SHOP_TWO);
-            $shopId = (int) DB::table('cron_jobs')->where('id', $id)->value('shop_id');
+            $shopId = Typed::int(DB::table('cron_jobs')->where('id', $id)->value('shop_id'));
             $connection = $this->separateConnection();
             $statement = $connection->prepare(
                 'select pg_advisory_lock(7351, cast(? as integer))',
@@ -188,30 +190,30 @@ final class ScheduleRunsTest extends TestCase
     private function plantJob(string $shopName): int
     {
         DB::table('cron_jobs')->delete();
-        $shopId = (int) DB::table('shops')->where('name', $shopName)->value('id');
+        $shopId = Typed::int(DB::table('shops')->where('name', $shopName)->value('id'));
 
-        return (int) DB::selectOne(
+        return Typed::int(DB::scalar(
             "insert into cron_jobs (shop_id, phase, strategy, args, cron_expression,
                  enabled, created_at)
              values (?, 'discover', 'sitemap', '', '* * * * *', true, now())
              returning id",
             [$shopId],
-        )->id;
+        ));
     }
 
     private function separateConnection(): PDO
     {
         $dsn = sprintf(
             'pgsql:host=%s;port=%d;dbname=%s',
-            config('database.connections.pgsql.host'),
-            config('database.connections.pgsql.port'),
-            config('database.connections.pgsql.database'),
+            Config::string('database.connections.pgsql.host'),
+            Typed::int(config('database.connections.pgsql.port')),
+            Config::string('database.connections.pgsql.database'),
         );
 
         return new PDO(
             $dsn,
-            config('database.connections.pgsql.username'),
-            config('database.connections.pgsql.password'),
+            Config::string('database.connections.pgsql.username'),
+            Config::string('database.connections.pgsql.password'),
             [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             ],

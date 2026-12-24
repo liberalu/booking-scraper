@@ -64,11 +64,8 @@ final class ValidationRules
 
     public static function shouldFlagSlugTitle(?string $slug, ?string $title): bool
     {
-        if ($slug === null || $slug === '' || $title === null || $title === '') {
-            return false;
-        }
         // A query-string route (OpenCart's index.php?route=…) carries no slug.
-        if (str_contains($slug, '?') || str_contains($slug, '=')) {
+        if ($slug === null || str_contains($slug, '?') || str_contains($slug, '=')) {
             return false;
         }
 
@@ -89,7 +86,7 @@ final class ValidationRules
 
     public static function looksDiacriticLossy(?string $slug, ?string $title): bool
     {
-        if ($slug === null || $slug === '' || $title === null || $title === '') {
+        if ($slug === null || $title === null) {
             return false;
         }
 
@@ -100,13 +97,10 @@ final class ValidationRules
         $nfc = normalizer_normalize($title, Normalizer::FORM_C);
         preg_match_all('/[^\W\d_]+/u', $nfc === false ? $title : $nfc, $matches);
 
-        $diacriticWords = array_values(array_filter(
+        $diacriticWords = array_filter(
             self::strings($matches[0]),
             self::hasLithuanianDiacritic(...),
-        ));
-        if ($diacriticWords === []) {
-            return false;
-        }
+        );
 
         $cleaned = preg_replace(
             self::SLUG_SKU_SUFFIX,
@@ -116,31 +110,20 @@ final class ValidationRules
 
         $pieces = array_values(array_filter(
             explode('-', $cleaned),
-            static fn (string $piece): bool => $piece !== ''
-                && preg_match('/^\p{L}+$/u', $piece) === 1,
+            static fn (string $piece): bool => preg_match('/^\p{L}+$/u', $piece) === 1,
         ));
-        $count = count($pieces);
-        if ($count < 2) {
-            return false;
-        }
-
-        $whole = $pieces;
 
         foreach ($diacriticWords as $word) {
             $target = self::foldAscii($word);
 
-            if (strlen($target) < 4 || in_array($target, $whole, true)) {
+            if (strlen($target) < 4 || in_array($target, $pieces, true)) {
                 continue;
             }
-            for ($i = 0; $i < $count; $i++) {
+            foreach (array_keys($pieces) as $start) {
                 $accumulated = '';
-                for ($j = $i; $j < $count; $j++) {
-                    $accumulated .= $pieces[$j];
-                    if (strlen($accumulated) > strlen($target)) {
-                        break;
-                    }
-
-                    if ($accumulated === $target && $j > $i) {
+                foreach (array_slice($pieces, $start) as $piece) {
+                    $accumulated .= $piece;
+                    if ($accumulated === $target) {
                         return true;
                     }
                 }
@@ -166,8 +149,7 @@ final class ValidationRules
 
     public static function titleIndicatesNonBook(?string $title): bool
     {
-        return $title !== null && $title !== ''
-            && preg_match(self::NON_BOOK_TITLE, $title) === 1;
+        return $title !== null && preg_match(self::NON_BOOK_TITLE, $title) === 1;
     }
 
     public static function isGenuineUrlAlias(?string $canonUrl, ?string $aliasUrl): bool
@@ -180,17 +162,8 @@ final class ValidationRules
             return false;
         }
 
-        $canon = rtrim(urldecode(explode('?', $canonUrl, 2)[0]), '/');
-        $alias = rtrim(urldecode(explode('?', $aliasUrl, 2)[0]), '/');
-        if ($canon === $alias) {
-            return false;
-        }
-
-        $canonSlug = preg_replace('/\.html?$/', '', self::slugFromUrl($canon)) ?? '';
-        $aliasSlug = preg_replace('/\.html?$/', '', self::slugFromUrl($alias)) ?? '';
-        if ($canonSlug === $aliasSlug) {
-            return false;
-        }
+        $canonSlug = self::productSlug($canonUrl);
+        $aliasSlug = self::productSlug($aliasUrl);
 
         // Platform rewrites of one product: Magento keeps the numeric product id
         // when a URL key is renamed; PrestaShop appends a numeric disambiguator.
@@ -201,6 +174,13 @@ final class ValidationRules
         }
 
         return preg_replace(self::TRAILING_ID, '', $canonSlug) !== preg_replace(self::TRAILING_ID, '', $aliasSlug);
+    }
+
+    private static function productSlug(string $url): string
+    {
+        $path = urldecode(explode('?', $url)[0]);
+
+        return preg_replace('/\.html?$/', '', self::slugFromUrl($path)) ?? '';
     }
 
     private static function hasLithuanianDiacritic(string $word): bool

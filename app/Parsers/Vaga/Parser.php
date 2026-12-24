@@ -10,6 +10,7 @@ use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Support\CoverType;
 use DOMDocument;
+use DOMNode;
 use DOMXPath;
 use Symfony\Component\DomCrawler\Crawler;
 
@@ -30,18 +31,15 @@ final class Parser implements DiscoveryParser, ProductParser
     public static function parseSitemapUrls(string $xml, ?callable $fetchChild = null): array
     {
 
-        if (trim($xml) === '') {
+        if ($xml === '') {
             return [];
         }
 
         $doc = new DOMDocument();
 
         $prev = libxml_use_internal_errors(true);
-        $ok = $doc->loadXML($xml);
+        $doc->loadXML($xml);
         libxml_use_internal_errors($prev);
-        if ($ok === false) {
-            return [];
-        }
 
         $xpath = new DOMXPath($doc);
         $xpath->registerNamespace('s', 'http://www.sitemaps.org/schemas/sitemap/0.9');
@@ -67,29 +65,31 @@ final class Parser implements DiscoveryParser, ProductParser
      */
     public static function parseCategoryPage(string $html): array
     {
+        // One invalid byte would make every /u pattern below match nothing.
+        $html = mb_scrub($html, 'UTF-8');
         $products = [];
         $segments = preg_split('/class="product-item-container product-\d+"/u', $html);
         if ($segments === false) {
             $segments = [];
         }
         foreach (array_slice($segments, 1) as $seg) {
-            if (preg_match('/<p class="name"><a href="([^"]+)">([^<]+)/u', $seg, $name) !== 1) {
+            if (preg_match('/<p class="name"><a href="([^"]+)">([^<]+)/', $seg, $name) !== 1) {
                 continue;
             }
 
             $products[] = [
                 'url' => trim(explode('?', $name[1])[0]),
                 'title' => self::unescape(trim($name[2])),
-                'author' => self::firstGroup('/<p class="Autorius">\s*([^<]+?)\s*<\/p>/u', $seg),
+                'author' => self::unescapeMixed(self::firstGroup('/<p class="Autorius">\s*([^<]+?)\s*<\/p>/u', $seg)),
 
                 'price' => self::firstPrice(self::CARD_PRICE, $seg),
                 'price_original' => self::firstPrice(self::CARD_PRICE_OLD, $seg),
-                'image_url' => self::firstGroup('/data-src="([^"]+)"/u', $seg, unescape: false),
+                'image_url' => self::unescapeMixed(self::firstGroup('/data-src="([^"]+)"/u', $seg)),
             ];
         }
 
         $total = null;
-        if (preg_match('/Rodoma nuo \d+ iki \d+ iš (\d+)/u', $html, $m) === 1) {
+        if (preg_match('/Rodoma nuo \d+ iki \d+ iš (\d+)/', $html, $m) === 1) {
             $total = (int) $m[1];
         }
 
@@ -104,6 +104,7 @@ final class Parser implements DiscoveryParser, ProductParser
      */
     public static function parseProductPage(string $html): array
     {
+        $html = mb_scrub($html, 'UTF-8');
         $data = [
             'title' => null,
             'description' => null,
@@ -124,19 +125,19 @@ final class Parser implements DiscoveryParser, ProductParser
             'narrator' => null,
             'translator' => null,
             'schema_types' => [],
-            'is_book_product' => false,
-            'book_score' => 0,
-            'book_score_reasons' => [],
-            'type' => 'book',
+            'is_book_product' => null,
+            'book_score' => null,
+            'book_score_reasons' => null,
+            'type' => null,
             'planned_availability_date' => null,
             'rating' => null,
             'review_count' => null,
         ];
 
-        $data['author'] = self::firstGroup(
+        $data['author'] = self::unescapeMixed(self::firstGroup(
             '/class="brand">\s*<span>Autorius\s*<\/span>\s*<a[^>]*>([^<]+)<\/a>/u',
             $html,
-        );
+        ));
 
         $schemaTypes = [];
         preg_match_all(
@@ -145,7 +146,7 @@ final class Parser implements DiscoveryParser, ProductParser
             $blocks,
         );
         foreach ($blocks[1] as $block) {
-            $cleaned = preg_replace('/[\x00-\x1f]+/', ' ', trim($block)) ?? '';
+            $cleaned = preg_replace('/[\x00-\x1f]+/', ' ', $block) ?? '';
             $ld = json_decode($cleaned, true);
             if (!is_array($ld)) {
                 continue;
@@ -164,13 +165,7 @@ final class Parser implements DiscoveryParser, ProductParser
                 $data['in_stock'] = is_string($availability) && str_contains($availability, 'InStock');
                 $data['isbn'] = self::map($ld['isRelatedTo'] ?? null)['isbn'] ?? null;
                 $data['publisher'] = self::unescapeMixed(self::map($ld['brand'] ?? null)['name'] ?? null);
-                $images = $ld['image'] ?? [];
-                if (is_string($images) && $images !== '') {
-                    $data['image_url'] = $images;
-                } elseif (is_array($images)) {
-                    $firstImage = array_values($images)[0] ?? null;
-                    $data['image_url'] = is_string($firstImage) ? $firstImage : null;
-                }
+                $data['image_url'] = self::imageUrl($ld['image'] ?? null);
             }
 
             if (($ld['@type'] ?? null) === 'BreadcrumbList') {
@@ -203,10 +198,9 @@ final class Parser implements DiscoveryParser, ProductParser
             $data['price'] = $special;
         }
 
-        $data['price_original'] = self::firstPrice('/class="price-knygyne">([0-9,]+)€/u', $html)
-            ?? $data['price_original'];
+        $data['price_original'] = self::firstPrice('/class="price-knygyne">([0-9,]+)€/u', $html);
 
-        if (preg_match('/<div[^>]*id=["\']collapse-description["\'][^>]*>(.*?)<\/div>/uis', $html, $desc) === 1) {
+        if (preg_match('/<div[^>]*id=["\']collapse-description["\'][^>]*>(.*?)<\/div>/is', $html, $desc) === 1) {
             $rich = self::sanitizeDescriptionHtml($desc[1]);
             if ($rich !== '') {
                 $data['description'] = self::unescape($rich);
@@ -233,8 +227,7 @@ final class Parser implements DiscoveryParser, ProductParser
         $data['narrator'] = $propMap['Įgarsino'] ?? null;
         $data['translator'] = $propMap['Vertėjas'] ?? null;
 
-        $trukme = trim($propMap['Trukmė'] ?? '');
-        if ($trukme !== '' && preg_match('/[1-9]/', $trukme) === 1) {
+        if (preg_match('/[1-9]/', $propMap['Trukmė'] ?? '') === 1) {
             $data['format'] = 'audiobook';
         } elseif (isset($propMap['Viršelis'])) {
             $data['format'] = CoverType::toFormat($propMap['Viršelis']);
@@ -247,7 +240,7 @@ final class Parser implements DiscoveryParser, ProductParser
         $data['rating'] = self::rating($crawler);
         $data['review_count'] = self::reviewCount($crawler);
 
-        $schemaTypes = array_values(array_unique($schemaTypes));
+        $schemaTypes = array_unique($schemaTypes);
         sort($schemaTypes);
         $data['schema_types'] = $schemaTypes;
 
@@ -284,7 +277,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
             foreach ($crawler->filter('span') as $span) {
                 if (str_contains($span->textContent, 'Planuojame turėti')) {
-                    $text = trim($span->textContent);
+                    $text = $span->textContent;
 
                     break;
                 }
@@ -294,25 +287,19 @@ final class Parser implements DiscoveryParser, ProductParser
             return null;
         }
 
-        return preg_match('/(\d{4}-\d{2}-\d{2})/', $text, $m) === 1 ? $m[1] : null;
+        return preg_match('/\d{4}-\d{2}-\d{2}/', $text, $m) === 1 ? $m[0] : null;
     }
 
     private static function rating(Crawler $crawler): ?float
     {
-
-        $box = $crawler->filter('.rating-box')->first();
-        if ($box->count() === 0) {
-            return null;
+        $filled = 0.0;
+        foreach ($crawler->filter('.rating-box')->first()->filter('.fa.fa-stack') as $stack) {
+            if (new Crawler($stack)->filter('i.fa-star:not(.fa-star-o)')->count() > 0) {
+                $filled++;
+            }
         }
-        $stacks = $box->filter('.fa.fa-stack');
-        if ($stacks->count() === 0) {
-            return null;
-        }
-        $filled = $stacks->reduce(
-            static fn (Crawler $s): bool => $s->filter('i.fa-star:not(.fa-star-o)')->count() > 0,
-        )->count();
 
-        return $filled > 0 ? (float) $filled : null;
+        return $filled > 0.0 ? $filled : null;
     }
 
     private static function reviewCount(Crawler $crawler): ?int
@@ -322,14 +309,26 @@ final class Parser implements DiscoveryParser, ProductParser
             return null;
         }
 
-        return preg_match('/^(\d+)/', $text, $m) === 1 ? (int) $m[1] : null;
+        return preg_match('/^\d+/', $text, $m) === 1 ? (int) $m[0] : null;
     }
 
     private static function firstNodeText(Crawler $crawler, string $selector): ?string
     {
-        $node = $crawler->filter($selector);
+        $node = $crawler->filter($selector)->getNode(0);
 
-        return $node->count() > 0 ? trim($node->first()->text()) : null;
+        return $node instanceof DOMNode ? trim($node->textContent, " \n\r\t\v\f\0") : null;
+    }
+
+    /**
+     * JSON-LD allows a URL, an ImageObject, or a list of either.
+     */
+    private static function imageUrl(mixed $image): ?string
+    {
+        if (is_array($image)) {
+            return self::imageUrl($image[array_is_list($image) ? 0 : 'url'] ?? null);
+        }
+
+        return is_string($image) && $image !== '' ? $image : null;
     }
 
     private static function unescape(string $value): string
@@ -342,14 +341,9 @@ final class Parser implements DiscoveryParser, ProductParser
         return is_string($value) ? self::unescape($value) : $value;
     }
 
-    private static function firstGroup(string $pattern, string $subject, bool $unescape = true): ?string
+    private static function firstGroup(string $pattern, string $subject): ?string
     {
-        if (preg_match($pattern, $subject, $m) !== 1) {
-            return null;
-        }
-        $value = trim($m[1]);
-
-        return $unescape ? self::unescape($value) : $value;
+        return preg_match($pattern, $subject, $m) === 1 ? trim($m[1]) : null;
     }
 
     private static function firstPrice(string $pattern, string $subject): ?string
@@ -359,11 +353,9 @@ final class Parser implements DiscoveryParser, ProductParser
 
     private static function toIntOrNull(?string $value): ?int
     {
-        if ($value === null || preg_match('/^-?\d+$/', trim($value)) !== 1) {
-            return null;
-        }
+        $trimmed = trim($value ?? '');
 
-        return (int) trim($value);
+        return preg_match('/^-?\d+$/', $trimmed) === 1 ? (int) $trimmed : null;
     }
 
     /**
@@ -397,6 +389,13 @@ final class Parser implements DiscoveryParser, ProductParser
             return [];
         }
 
-        return array_values(array_filter($value, is_string(...)));
+        $strings = [];
+        foreach ($value as $item) {
+            if (is_string($item)) {
+                $strings[] = $item;
+            }
+        }
+
+        return $strings;
     }
 }

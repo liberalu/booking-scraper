@@ -8,7 +8,15 @@ use App\Discovery\GraphQlUrls;
 use App\Discovery\IbibliotekaApiUrls;
 use App\Discovery\LupaSearchUrls;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Typed;
 
+/**
+ * @phpstan-type WireRequest array{method: string, body: string, headers: array<string, string>}
+ * @phpstan-type GraphQlCase array{label: string, base_url: string, category_ids: list<string>, page_size: int, page: int, subdivision_depth: int, url: string, parsed: array<string, int>}
+ * @phpstan-type LupaCase array{label: string, endpoint: string, category_ids: list<string>, page_size: int, extra_filters: array<string, list<string>>, seed_url: string, offsets: list<int>, advanced_url: string, advanced_offsets: list<int>, seed_request: WireRequest, advanced_request: WireRequest}
+ * @phpstan-type IbibliotekaCase array{label: string, page_size: int, seed_urls: non-empty-list<string>, params: list<mixed>, advanced_url: string, advanced_params: list<mixed>, seed_request: WireRequest, legacy_url: string, legacy_params: list<mixed>, legacy_advanced: string, legacy_request: WireRequest}
+ * @phpstan-type Golden array{graphql: list<GraphQlCase>, lupasearch: list<LupaCase>, ibiblioteka_api: list<IbibliotekaCase>}
+ */
 final class DiscoveryUrlsTest extends TestCase
 {
     public function testGraphQlUrlsMatchPython(): void
@@ -88,8 +96,8 @@ final class DiscoveryUrlsTest extends TestCase
                 'publisher' => ['Alma littera'],
             ],
         );
-        $body = json_decode(LupaSearchUrls::postRequest($seed)['body'], true);
-        self::assertSame(['Alma littera'], $body['filters']['publisher']);
+        $body = Typed::json(LupaSearchUrls::postRequest($seed)['body']);
+        self::assertSame(['Alma littera'], Typed::array($body['filters'])['publisher']);
     }
 
     public function testIbibliotekaUrlsMatchPython(): void
@@ -170,7 +178,7 @@ final class DiscoveryUrlsTest extends TestCase
         $more = IbibliotekaApiUrls::followUps(IbibliotekaApiUrls::buildSeedUrls(2012, 2013, 500)[0], 30630);
 
         self::assertCount(24, $more);
-        $groups = array_map(fn (string $url): array => array_column($this->body($url)['languages'], 'code'), array_slice($more, 20));
+        $groups = array_map(fn (string $url): array => Typed::strings(array_column(Typed::array($this->body($url)['languages']), 'code')), array_slice($more, 20));
         self::assertSame([['lit'], ['rus'], ['eng']], array_slice($groups, 0, 3));
         self::assertContains('deu', $groups[3]);
         self::assertSame([], array_intersect($groups[3], ['lit', 'rus', 'eng']));
@@ -184,14 +192,17 @@ final class DiscoveryUrlsTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * @return Golden
      */
     private function golden(): array
     {
         $path = __DIR__ . '/../golden/discovery_urls.json';
         self::assertFileExists($path, 'run `make discovery-golden` first');
 
-        return json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        /** @var Golden $golden */
+        $golden = Typed::json(Typed::file($path));
+
+        return $golden;
     }
 
     /**
@@ -199,7 +210,7 @@ final class DiscoveryUrlsTest extends TestCase
      */
     private function body(string $url): array
     {
-        return json_decode(IbibliotekaApiUrls::postRequest($url)['body'], true, 512, JSON_THROW_ON_ERROR);
+        return Typed::json(IbibliotekaApiUrls::postRequest($url)['body']);
     }
 
     /**
@@ -209,7 +220,7 @@ final class DiscoveryUrlsTest extends TestCase
     private function passes(array $urls): array
     {
         return array_map(
-            fn (string $url): array => [IbibliotekaApiUrls::parseParams($url)[0], $this->body($url)['sortBy']],
+            fn (string $url): array => [IbibliotekaApiUrls::parseParams($url)[0], Typed::string($this->body($url)['sortBy'])],
             $urls,
         );
     }

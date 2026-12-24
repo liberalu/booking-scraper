@@ -10,9 +10,13 @@ use stdClass;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\Support\FixtureDatabase;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 use Tests\TestCase;
 use Tests\UsesTestDatabase;
 
+/**
+ * @phpstan-type EndpointCase array{endpoint: string, status: int, shape: mixed}
+ */
 final class ApiShapeCharacterisationTest extends TestCase
 {
     use UsesTestDatabase;
@@ -64,16 +68,16 @@ final class ApiShapeCharacterisationTest extends TestCase
     #[Group('db')]
     public function testReadEndpointsKeepTheirFrozenShape(): void
     {
-        $cases = json_decode((string) file_get_contents(self::GOLDEN), true);
-        self::assertIsArray($cases);
+        /** @var list<EndpointCase> $cases */
+        $cases = json_decode(Typed::file(self::GOLDEN), true, flags: JSON_THROW_ON_ERROR);
         self::assertNotEmpty($cases, 'golden is empty — run `make api-diff-freeze`');
 
         $this->compareAll($cases, $this->resolvePlaceholders());
     }
 
     /**
-     * @param array<mixed> $cases
-     * @param array<mixed> $ids
+     * @param list<EndpointCase> $cases
+     * @param array<string, string> $ids
      */
     private function compareAll(array $cases, array $ids): void
     {
@@ -100,7 +104,7 @@ final class ApiShapeCharacterisationTest extends TestCase
     }
 
     /**
-     * @return array<mixed>
+     * @return array<string, string>
      */
     private function resolvePlaceholders(): array
     {
@@ -112,7 +116,7 @@ final class ApiShapeCharacterisationTest extends TestCase
                 "cannot resolve {$token}: no row for `{$query}`. Seed the test database first.",
             );
 
-            $ids[$token] = rawurlencode((string) array_values((array) $value)[0]);
+            $ids[$token] = rawurlencode(Typed::strings((array) $value)[0]);
         }
 
         return $ids;

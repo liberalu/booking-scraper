@@ -131,10 +131,6 @@ final readonly class ReaperRepository
                 'scrape_url_items.discovered_url_id',
             ]);
 
-        if ($items->isEmpty()) {
-            return 0;
-        }
-
         $now = Date::now('UTC');
         DB::table('scrape_url_items')
             ->whereIn('id', $items->pluck('id')->all())

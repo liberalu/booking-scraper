@@ -79,12 +79,11 @@ final readonly class StructuralValidationRepository
         $results = [];
         foreach ($this->titledBooks($shopId) as $row) {
             $slug = ValidationRules::slugFromUrl($row->string('url'));
-            if (!ValidationRules::looksDiacriticLossy($slug, $row->nullableString('title'))) {
-                continue;
+            if (ValidationRules::looksDiacriticLossy($slug, $row->nullableString('title'))) {
+                $issue = $this->issue($runId, $row->string('url'), 'slug', 'slug_diacritic_loss', $slug, $row->int('id'));
+                $issue['initial_state'] = 'acknowledged';
+                $results[] = $issue;
             }
-            $issue = $this->issue($runId, $row->string('url'), 'slug', 'slug_diacritic_loss', $slug, $row->int('id'));
-            $issue['initial_state'] = 'acknowledged';
-            $results[] = $issue;
         }
 
         return $results;
@@ -95,7 +94,7 @@ final readonly class StructuralValidationRepository
      */
     private function titledBooks(int $shopId): array
     {
-        return $this->rows('select id, url, title from shop_books where ' . $this->liveBooks() . ' and title is not null', [$shopId]);
+        return $this->rows('select id, url, title from shop_books where ' . $this->liveBooks(), [$shopId]);
     }
 
     private function liveBooks(string $alias = ''): string
@@ -126,7 +125,12 @@ final readonly class StructuralValidationRepository
      */
     private function rows(string $sql, array $bindings): array
     {
-        return array_values(array_map(DatabaseRow::from(...), $this->connection()->select($sql, $bindings)));
+        $rows = [];
+        foreach ($this->connection()->select($sql, $bindings) as $row) {
+            $rows[] = DatabaseRow::from($row);
+        }
+
+        return $rows;
     }
 
     private function connection(): ConnectionInterface

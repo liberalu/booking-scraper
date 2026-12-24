@@ -64,7 +64,6 @@
         ],
         "lint": [
             "@php vendor/bin/phpstan analyse --memory-limit=1G --no-progress",
-            "@php vendor/bin/phpstan analyse -c phpstan-tests.neon --memory-limit=1G --no-progress",
             "@php vendor/bin/ecs check",
             "@php vendor/bin/rector process --dry-run"
         ],

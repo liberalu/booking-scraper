@@ -36,9 +36,12 @@ final class CanonicalBookRepository
                     ->value('books.id');
                 $bookId = $this->id($found);
             }
-            if ($bookId === null && $libisCode !== null) {
-                $found = DB::table('books')->where('libis_code', $libisCode)->value('id');
-                $bookId = $this->id($found);
+            if ($libisCode !== null) {
+                $byCode = $this->id(DB::table('books')->where('libis_code', $libisCode)->value('id'));
+                if ($bookId !== null && $byCode !== null && $bookId !== $byCode) {
+                    $bookId = $this->absorbBookWithoutCode($bookId, $byCode);
+                }
+                $bookId ??= $byCode;
             }
 
             $publisherId = $this->findOrCreate('publishers', 'name', $this->text($item['publisher'] ?? null));
@@ -63,23 +66,21 @@ final class CanonicalBookRepository
                     'data_source' => $item['data_source'] ?? 'ibiblioteka',
                     'libis_code' => $libisCode,
                     'publisher_id' => $publisherId,
-                    'upcoming_release' => $fields['upcoming_release'] ?? false,
+                    'upcoming_release' => false,
                     'created_at' => Date::now('UTC'),
                     'updated_at' => Date::now('UTC'),
                 ], 'id');
             } else {
-                $current = DB::table('books')->where('id', $bookId)->first();
-
-                $currentRow = DatabaseRow::nullable($current);
-                if ($currentRow?->nullableString('data_source') === 'shop_inferred'
+                $currentRow = DatabaseRow::from(DB::table('books')->where('id', $bookId)->first() ?? []);
+                if ($currentRow->nullableString('data_source') === 'shop_inferred'
                     && ($item['data_source'] ?? null) === 'ibiblioteka') {
                     $fields['data_source'] = 'ibiblioteka';
                     $fields['libis_code'] = $libisCode;
                 }
-                if ($currentRow?->nullableInt('publisher_id') === null && $publisherId !== null) {
+                if ($currentRow->nullableInt('publisher_id') === null && $publisherId !== null) {
                     $fields['publisher_id'] = $publisherId;
                 }
-                if ($libisCode !== null && $currentRow?->nullableString('libis_code') === null) {
+                if ($libisCode !== null && $currentRow->nullableString('libis_code') === null) {
                     $fields['libis_code'] = $libisCode;
                 }
 
@@ -101,7 +102,28 @@ final class CanonicalBookRepository
     }
 
     /**
-     * @return list<array{isbn: string, type: string}>
+     * The library's record exists, but a canonical synthesised from shop data
+     * owns the ISBN. libis_code is unique, so the two become the library's one.
+     */
+    private function absorbBookWithoutCode(int $ownerId, int $libraryId): int
+    {
+        $owner = DatabaseRow::from(DB::table('books')->where('id', $ownerId)->first() ?? []);
+        if ($owner->nullableString('libis_code') !== null) {
+            return $ownerId;
+        }
+
+        foreach (['shop_books', 'book_isbns'] as $table) {
+            DB::table($table)->where('book_id', $ownerId)->update([
+                'book_id' => $libraryId,
+            ]);
+        }
+        DB::table('books')->where('id', $ownerId)->where('data_source', 'shop_inferred')->delete();
+
+        return $libraryId;
+    }
+
+    /**
+     * @return array<array{isbn: string, type: string}>
      */
     private function normalisedIsbns(mixed $entries): array
     {
@@ -109,30 +131,27 @@ final class CanonicalBookRepository
             return [];
         }
         $out = [];
-        $seen = [];
         foreach ($entries as $entry) {
             $raw = is_array($entry) ? ($entry['isbn'] ?? null) : $entry;
 
             $normalised = is_string($raw) ? Isbn::normalize($raw) : '';
-            if ($normalised === '' || isset($seen[$normalised])) {
+            if ($normalised === '' || isset($out[$normalised])) {
                 continue;
             }
             $type = is_array($entry) ? $entry['type'] ?? null : null;
-            $out[] = [
+            $out[$normalised] = [
                 'isbn' => $normalised,
                 'type' => is_string($type) && $type !== '' ? $type : 'unknown',
             ];
-            $seen[$normalised] = true;
 
             $opposite = strlen($normalised) === 13
                 ? Isbn::toIsbn10($normalised)
                 : Isbn::toIsbn13($normalised);
-            if ($opposite !== null && $opposite !== $normalised && !isset($seen[$opposite])) {
-                $out[] = [
+            if ($opposite !== null && !isset($out[$opposite])) {
+                $out[$opposite] = [
                     'isbn' => $opposite,
                     'type' => strlen($opposite) === 10 ? 'isbn10' : 'isbn13',
                 ];
-                $seen[$opposite] = true;
             }
         }
 

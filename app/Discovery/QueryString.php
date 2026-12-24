@@ -7,7 +7,7 @@ namespace App\Discovery;
 final class QueryString
 {
     /**
-     * @return array<string, string>
+     * @return array<array-key, string> PHP turns a numeric key into an int
      */
     public static function parse(string $url): array
     {
@@ -21,8 +21,8 @@ final class QueryString
             if ($pair === '') {
                 continue;
             }
-            [$key, $value] = array_pad(explode('=', $pair, 2), 2, '');
-            $out[urldecode($key)] = urldecode($value);
+            $parts = explode('=', $pair, 2);
+            $out[urldecode($parts[0])] = urldecode($parts[1] ?? '');
         }
 
         return $out;

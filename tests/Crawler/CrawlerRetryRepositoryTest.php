@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class CrawlerRetryRepositoryTest extends TestCase
 {
@@ -66,8 +67,7 @@ final class CrawlerRetryRepositoryTest extends TestCase
         $event = DB::table('scrape_run_events')
             ->where('run_id', $runId)
             ->where('event_type', RunEvent::REQUEST_RETRIED)
-            ->first();
-        self::assertNotNull($event);
-        self::assertSame(503, json_decode((string) $event->payload, true)['http_status']);
+            ->sole();
+        self::assertSame(503, Typed::json(Typed::string($event->payload))['http_status']);
     }
 }

@@ -7,6 +7,7 @@ namespace Tests\Library;
 use App\Support\UrlUtils;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Typed;
 
 final class UrlUtilsDifferentialTest extends TestCase
 {
@@ -15,14 +16,10 @@ final class UrlUtilsDifferentialTest extends TestCase
      */
     public static function urls(): iterable
     {
-        $golden = json_decode(
-            (string) file_get_contents(__DIR__ . '/../golden/urls.json'),
-            true,
-            flags: JSON_THROW_ON_ERROR,
-        );
+        $golden = Typed::json(Typed::file(__DIR__ . '/../golden/urls.json'));
 
         foreach ($golden as $input => $expected) {
-            yield $input => [(string) $input, (string) $expected];
+            yield $input => [$input, Typed::string($expected)];
         }
     }
 

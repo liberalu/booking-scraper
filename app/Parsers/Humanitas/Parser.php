@@ -21,8 +21,8 @@ final class Parser implements DiscoveryParser, ProductParser
     private const string CARD_OPENING = '/<a\b(?=[^>]*\bclass="[^"]*\bbook-item\b[^"]*")[^>]*\bhref="([^"]+)"[^>]*>/si';
     private const string LANG_LITHUANIAN = 'Lietuvių';
     private const string TITLE_SUFFIX = '/\s*-\s*Humanitas\s*$/i';
-    private const string BOOK_INFO_BLOCK = '/<div\s+class="book-info">(.*?)<\/div>/si';
-    private const string BOOK_INFO_ROW = '/<b>\s*([^<]+?)\s*:?\s*<\/b>\s*([^<]+?)\s*(?:<br|<b>|<\/div>)/si';
+    private const string BOOK_INFO_BLOCK = '/<div\s+class="book-info">\K.*?(?=<\/div>)/si';
+    private const string BOOK_INFO_ROW = '/<b>\s*([^<]+?)\s*:?\s*<\/b>\s*([^<]+?)\s*(?=<br|<b>|\z)/si';
     private const string PRICE = '/([\d ]+[.,]\d+)\s*€/u';
     private const string SCRIPT_BLOCK = '/<script\b.*?<\/script>/si';
     private const string OOS_PRICE_HIDDEN = '/<div\s+class="cart-price\s+price-hidden\b/i';
@@ -61,30 +61,18 @@ final class Parser implements DiscoveryParser, ProductParser
      */
     public static function parseCategoryPage(string $html): array
     {
-        preg_match_all(self::CARD_OPENING, $html, $openings, PREG_OFFSET_CAPTURE | PREG_SET_ORDER);
+        $parts = preg_split(self::CARD_OPENING, $html, flags: PREG_SPLIT_DELIM_CAPTURE);
 
         $products = [];
-        $seen = [];
-        $count = count($openings);
-
-        for ($i = 0; $i < $count; $i++) {
-            $opening = $openings[$i];
-            $bodyStart = $opening[0][1] + strlen($opening[0][0]);
-            $bodyEnd = $i + 1 < $count ? $openings[$i + 1][0][1] : strlen($html);
-
-            $product = self::parseCard(
-                $opening[1][0],
-                substr($html, $bodyStart, $bodyEnd - $bodyStart),
-            );
-            if ($product === null || isset($seen[$product['url']])) {
-                continue;
+        foreach (array_chunk(array_slice($parts === false ? [] : $parts, 1), 2) as [$href, $body]) {
+            $product = self::parseCard($href, $body);
+            if ($product !== null) {
+                $products[$product['url']] ??= $product;
             }
-            $seen[$product['url']] = true;
-            $products[] = $product;
         }
 
         return [
-            'products' => $products,
+            'products' => array_values($products),
             'total' => null,
         ];
     }
@@ -94,8 +82,13 @@ final class Parser implements DiscoveryParser, ProductParser
      */
     public static function parseProductPage(string $html): array
     {
+        $rawTitle = preg_match('/<title>([^<]*)<\/title>/i', $html, $t) === 1
+            ? self::unescape($t[1])
+            : null;
+
         $data = [
-            'title' => null,
+            'title' => self::metaContent($html, 'og:title')
+                ?? ($rawTitle !== null ? preg_replace(self::TITLE_SUFFIX, '', $rawTitle) : null),
             'description' => null,
             'price' => null,
             'price_original' => null,
@@ -114,21 +107,14 @@ final class Parser implements DiscoveryParser, ProductParser
             'narrator' => null,
             'translator' => null,
             'schema_types' => [],
-            'is_book_product' => false,
-            'book_score' => 0,
-            'book_score_reasons' => [],
-            'type' => 'book',
+            'is_book_product' => null,
+            'book_score' => null,
+            'book_score_reasons' => null,
+            'type' => null,
             'planned_availability_date' => null,
             'rating' => null,
             'review_count' => null,
         ];
-
-        $ogTitle = self::metaContent($html, 'og:title');
-        $rawTitle = preg_match('/<title>([^<]*)<\/title>/si', $html, $t) === 1
-            ? self::unescape($t[1])
-            : null;
-        $data['title'] = $ogTitle
-            ?? ($rawTitle !== null ? preg_replace(self::TITLE_SUFFIX, '', $rawTitle) : null);
 
         $description = self::metaContent($html, 'og:description');
         if ($description !== null) {
@@ -168,7 +154,7 @@ final class Parser implements DiscoveryParser, ProductParser
             $cover = $info['Formatas'] ?? null;
             if ($cover !== null) {
                 $looksLikeDimensions = preg_match('/^\s*\d+(?:[.,]\d+)?\s*[xX×]\s*\d+/u', $cover) === 1;
-                $isPlaceholder = mb_strtolower(trim($cover), 'UTF-8') === 'pasirinkite';
+                $isPlaceholder = mb_strtolower($cover, 'UTF-8') === 'pasirinkite';
 
                 if (!$looksLikeDimensions && !$isPlaceholder) {
                     $data['cover_type'] = $cover;
@@ -197,13 +183,12 @@ final class Parser implements DiscoveryParser, ProductParser
         $data['type'] = BookClassifier::inferType($data);
 
         $language = $properties['language'] ?? null;
-        if (is_string($language) && trim($language) !== ''
-            && trim($language) !== self::LANG_LITHUANIAN) {
+        if ($language !== null && $language !== self::LANG_LITHUANIAN) {
             $data['is_book_product'] = false;
             $data['book_score_reasons'][] = [
                 'key' => 'blocked_non_lt_language',
                 'points' => 0,
-                'language' => trim($language),
+                'language' => $language,
             ];
         }
 
@@ -353,13 +338,13 @@ final class Parser implements DiscoveryParser, ProductParser
         if (preg_match(self::BOOK_INFO_BLOCK, $html, $block) !== 1) {
             return [];
         }
-        preg_match_all(self::BOOK_INFO_ROW, $block[1], $rows, PREG_SET_ORDER);
+        preg_match_all(self::BOOK_INFO_ROW, $block[0], $rows, PREG_SET_ORDER);
 
         $out = [];
         foreach ($rows as $row) {
-            $label = trim(rtrim(trim(self::unescape($row[1]) ?? ''), ':'));
+            $label = trim(rtrim(self::unescape($row[1]) ?? '', ':'));
             $value = self::unescape($row[2]);
-            if ($label !== '' && $value !== null) {
+            if ($value !== null) {
                 $out[$label] = $value;
             }
         }
@@ -369,7 +354,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
     private static function canonicalProductUrl(string $href): ?string
     {
-        $clean = rtrim(trim(explode('#', explode('?', $href, 2)[0], 2)[0]), '/');
+        $clean = rtrim(trim(substr($href, 0, strcspn($href, '?#'))), '/');
         if ($clean === '') {
             return null;
         }
@@ -386,7 +371,7 @@ final class Parser implements DiscoveryParser, ProductParser
     {
         $pattern = sprintf(
             '/<meta[^>]+property=["\']%s["\'][^>]+content=["\']([^"\']*)["\']/i',
-            preg_quote($property, '/'),
+            $property,
         );
 
         return preg_match($pattern, $html, $m) === 1 ? self::unescape($m[1]) : null;
@@ -418,8 +403,7 @@ final class Parser implements DiscoveryParser, ProductParser
         if ($value === null) {
             return null;
         }
-        $trimmed = trim($value);
 
-        return preg_match('/^-?\d+$/', $trimmed) === 1 ? (int) $trimmed : null;
+        return preg_match('/^-?\d+$/', $value) === 1 ? (int) $value : null;
     }
 }

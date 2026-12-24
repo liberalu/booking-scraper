@@ -52,36 +52,32 @@ final readonly class Persister
         }
 
         $title = $parsed['title'] ?? null;
-        if (!is_string($title) || trim($title) === '') {
+        if (!is_string($title)) {
             throw new InvalidArgumentException("Parsed page for {$url} has no title");
         }
-        $title = trim($title);
 
         ['data' => $data, 'properties' => $properties] = ItemBuilder::fromParsed($parsed);
+
+        $isConfirmedBook = ($parsed['is_book_product'] ?? null) === true;
 
         // The page said it really lives at $canonicalUrl: the book is keyed by
         // that, the fetched URL is just one more discovered_url pointing at it,
         // and any book row keyed by the alias itself is delisted.
         $bookUrl = $canonicalUrl ?? $url;
 
-        return $this->persistence->transaction(function () use ($shopId, $url, $bookUrl, $title, $data, $properties, $runId): array {
+        return $this->persistence->transaction(function () use ($shopId, $url, $bookUrl, $title, $data, $properties, $runId, $isConfirmedBook): array {
             $result = $this->shopBooks->upsert($shopId, $bookUrl, $title, $data, $properties, $runId);
 
             $this->persistence->recordChanges($result, $runId);
             $this->recordClearedFields($result, $bookUrl);
             $priceWritten = $this->persistence->appendPrice($result, $data, $runId);
 
-            foreach (array_unique([$bookUrl, $url]) as $linkUrl) {
-                $this->urls->linkToShopBook(
-                    $shopId,
-                    $linkUrl,
-                    $result->shopBook->id,
-                    $runId,
-                    isPartial: $result->shopBook->isbn === null,
-                );
-            }
+            $bookId = $result->shopBook->id;
+            $isPartial = $result->shopBook->isbn === null;
+            $this->urls->linkToShopBook($shopId, $bookUrl, $bookId, $runId, $isPartial, $isConfirmedBook);
             if ($bookUrl !== $url) {
-                $this->shopBooks->delistAliases($shopId, $url, $result->shopBook->id);
+                $this->urls->linkToShopBook($shopId, $url, $bookId, $runId, $isPartial, $isConfirmedBook);
+                $this->shopBooks->delistAliases($shopId, $url, $bookId);
             }
 
             return [
@@ -93,10 +89,6 @@ final readonly class Persister
 
     private function recordClearedFields(UpsertResult $result, string $url): void
     {
-        if ($result->changes === []) {
-            return;
-        }
-
         foreach ($result->changes as $change) {
             if ($change['old'] !== null && $change['new'] === null) {
                 $this->issues->add(

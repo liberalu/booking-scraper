@@ -33,7 +33,7 @@ final class LupaSearchUrls
     ): string {
         $params = [
             'offset' => '0',
-            'limit' => (string) $pageSize,
+            'limit' => $pageSize,
             'category_ids' => implode(',', $categoryIds),
         ];
 
@@ -59,7 +59,7 @@ final class LupaSearchUrls
     public static function advance(string $url, int $newOffset): string
     {
         $params = QueryString::parse($url);
-        $params['offset'] = (string) $newOffset;
+        $params['offset'] = $newOffset;
 
         $ordered = [];
         foreach (['offset', 'limit', 'category_ids'] as $key) {
@@ -92,7 +92,7 @@ final class LupaSearchUrls
             )),
         ];
         foreach ($params as $key => $value) {
-            if (!str_starts_with($key, 'f.')) {
+            if (!is_string($key) || !str_starts_with($key, 'f.')) {
                 continue;
             }
             $flat = array_values(array_filter(

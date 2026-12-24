@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class ValidateServiceGatesTest extends TestCase
 {
@@ -138,10 +139,10 @@ final class ValidateServiceGatesTest extends TestCase
         self::assertArrayHasKey('slug_title_mismatch', $counters);
         self::assertArrayHasKey('active_no_price', $counters);
 
-        self::assertSame($id, (int) DB::table('validation_issues')
+        self::assertSame($id, Typed::int(DB::table('validation_issues')
             ->where('shop_id', $this->shopId)
             ->where('issue', 'year_out_of_range')
-            ->value('shop_book_id'));
+            ->value('shop_book_id')));
     }
 
     private function service(): ValidateService

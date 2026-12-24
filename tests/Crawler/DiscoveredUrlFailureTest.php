@@ -45,13 +45,13 @@ final class DiscoveredUrlFailureTest extends TestCase
         $this->urls->recordFetchFailure($this->shopId, $url, 404);
         $this->urls->recordFetchFailure($this->shopId, $url, 404);
 
-        $row = DB::table('discovered_urls')->where('url', $url)->first();
+        $row = DB::table('discovered_urls')->where('url', $url)->sole();
         self::assertSame(2, $row->fail_count);
         self::assertSame('product', $row->url_type, 'two failures are not yet a verdict');
         self::assertSame(404, $row->last_http_status);
 
         $this->urls->recordFetchFailure($this->shopId, $url, 404);
-        $row = DB::table('discovered_urls')->where('url', $url)->first();
+        $row = DB::table('discovered_urls')->where('url', $url)->sole();
         self::assertSame(3, $row->fail_count);
         self::assertSame('unreachable', $row->url_type);
         self::assertFalse((bool) DB::table('shop_books')->where('id', $bookId)->value('is_active'));
@@ -82,7 +82,7 @@ final class DiscoveredUrlFailureTest extends TestCase
 
         $this->urls->linkToShopBook($this->shopId, $url, $bookId);
 
-        $row = DB::table('discovered_urls')->where('url', $url)->first();
+        $row = DB::table('discovered_urls')->where('url', $url)->sole();
         self::assertSame(0, $row->fail_count);
         self::assertSame('product', $row->url_type);
         self::assertSame(200, $row->last_http_status);

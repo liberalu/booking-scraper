@@ -45,7 +45,7 @@ final class IbibliotekaApiUrls
         for ($year = $yearFrom; $year < $yearTo; $year++) {
             $urls[] = self::ENDPOINT . '?' . http_build_query([
                 'psi' => '0',
-                'ps' => (string) $pageSize,
+                'ps' => $pageSize,
                 'df' => "{$year}-01-01",
                 'dt' => "{$year}-12-31",
                 'sb' => self::FORWARDS,
@@ -105,8 +105,8 @@ final class IbibliotekaApiUrls
         if (isset($params['df'], $params['dt'])) {
             return [$psi, $ps, $params['df'], $params['dt']];
         }
-        $yearFrom = (int) ($params['yf'] ?? 2020);
-        $yearTo = (int) ($params['yt'] ?? 2021);
+        $yearFrom = $params['yf'] ?? 2020;
+        $yearTo = $params['yt'] ?? 2021;
 
         return [$psi, $ps, sprintf('%04d-01-01', $yearFrom), sprintf('%04d-01-01', $yearTo)];
     }
@@ -114,7 +114,7 @@ final class IbibliotekaApiUrls
     public static function advance(string $url, int $newPsi): string
     {
         return self::withParams($url, [
-            'psi' => (string) $newPsi,
+            'psi' => $newPsi,
         ]);
     }
 
@@ -157,7 +157,7 @@ final class IbibliotekaApiUrls
     }
 
     /**
-     * @param array<string, string> $changes
+     * @param array<string, int|string> $changes
      */
     private static function withParams(string $url, array $changes): string
     {
@@ -170,7 +170,7 @@ final class IbibliotekaApiUrls
             }
         }
 
-        return explode('?', $url, 2)[0] . '?' . http_build_query($ordered);
+        return explode('?', $url)[0] . '?' . http_build_query($ordered);
     }
 
     /**

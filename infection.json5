@@ -6,8 +6,9 @@
     testFramework: 'phpunit',
     // Feature and Crawler rebuild databases and fork processes: too slow to repeat per mutant.
     testFrameworkExtraArgs: '--testsuite=Library,Unit',
-    // Measured on adoption; only ever raise it. ordaze-backend holds 100.
-    minCoveredMsi: 74,
+    // Kill a new mutant with a test, or simplify the code until it cannot exist. Do not lower these.
+    minMsi: 100,
+    minCoveredMsi: 100,
     threads: 'max',
     timeout: 30,
     logs: {
@@ -16,5 +17,16 @@
     mutators: {
         '@default': true,
         PublicVisibility: false,
+        // parse_url() reads postgresql+asyncpg:// just as well, so dropping the rewrite changes nothing.
+        Coalesce: {
+            ignoreSourceCodeByRegex: ['.*preg_replace\\(.*\\) \\?\\? \\$dsn;'],
+        },
+        // The size of an insert batch: any other size stores the same rows.
+        IncrementInteger: {
+            ignoreSourceCodeByRegex: ['.*array_chunk\\(\\$batch, 500\\).*'],
+        },
+        DecrementInteger: {
+            ignoreSourceCodeByRegex: ['.*array_chunk\\(\\$batch, 500\\).*'],
+        },
     },
 }

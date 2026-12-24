@@ -20,7 +20,6 @@ final class Markdown
     private const string BLANKS = '[ \t\n\r\0\x0B\x{00A0}]';
 
     private const string BREAK = "  \n";
-    private const array TRANSPARENT = ['div', 'span', 'u', 'body', 'html', 'font', 'small', 'sub', 'sup'];
     private const array BLOCKS = [
         'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'blockquote',
         'hr', 'pre', 'table', 'div',
@@ -28,7 +27,7 @@ final class Markdown
 
     public static function fromHtml(?string $html): ?string
     {
-        if ($html === null || trim($html) === '') {
+        if ($html === null) {
             return null;
         }
         if (!str_contains($html, '<')) {
@@ -44,7 +43,7 @@ final class Markdown
         $previous = libxml_use_internal_errors(true);
         $document->loadHTML(
             '<?xml encoding="UTF-8"?><div id="__root">' . $html . '</div>',
-            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD,
+            LIBXML_HTML_NOIMPLIED,
         );
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
@@ -64,9 +63,12 @@ final class Markdown
     private static function children(DOMNode $node): string
     {
         $out = '';
+        $gap = false;
         foreach ($node->childNodes as $child) {
 
             if ($child instanceof DOMText && self::isBlank((string) $child->nodeValue)) {
+                $gap = true;
+
                 continue;
             }
             $rendered = self::render($child);
@@ -75,17 +77,28 @@ final class Markdown
             }
             if ($out !== '' && (self::isBlock($child) || self::endsBlock($out))) {
                 $out = rtrim($out, "\n") . "\n\n";
+            } elseif ($gap) {
+                $out = self::spaced($out);
             }
             $out .= $rendered;
+            $gap = false;
         }
 
-        return $out;
+        return $gap && !self::isBlock($node) ? self::spaced($out) : $out;
+    }
+
+    /**
+     * Blank text between two inline elements still separates their words.
+     */
+    private static function spaced(string $text): string
+    {
+        return self::rtrimBlanks($text) === $text ? $text . ' ' : $text;
     }
 
     private static function isBlock(DOMNode $node): bool
     {
         return $node instanceof DOMElement
-            && in_array(strtolower($node->nodeName), self::BLOCKS, true);
+            && in_array($node->nodeName, self::BLOCKS, true);
     }
 
     private static function endsBlock(string $text): bool
@@ -102,7 +115,7 @@ final class Markdown
             return '';
         }
 
-        $tag = strtolower($node->nodeName);
+        $tag = $node->nodeName;
 
         return match (true) {
             $tag === 'br' => self::BREAK,
@@ -114,12 +127,10 @@ final class Markdown
             $tag === 'a' => self::link($node),
             $tag === 'img' => self::image($node),
             $tag === 'ul' || $tag === 'ol' => self::list($node, $tag === 'ol'),
-            $tag === 'li' => self::children($node),
             $tag === 'blockquote' => self::blockquote(self::children($node)),
             $tag === 'pre' => self::pre($node),
             $tag === 'table' => self::table($node),
             $tag === 'script' || $tag === 'style' => '',
-            in_array($tag, self::TRANSPARENT, true) => self::children($node),
             default => self::children($node),
         };
     }
@@ -127,9 +138,6 @@ final class Markdown
     private static function text(string $value): string
     {
         $collapsed = preg_replace('/[ \t\r\n\f\x0B]+/u', ' ', $value) ?? $value;
-        if (trim($collapsed) === '' && !str_contains($collapsed, "\u{00A0}")) {
-            return $collapsed === '' ? '' : ' ';
-        }
 
         return str_replace(['*', '_'], ['\\*', '\\_'], $collapsed);
     }
@@ -212,7 +220,12 @@ final class Markdown
         $lines = [];
         $index = 1;
         foreach ($node->childNodes as $child) {
-            if (!$child instanceof DOMElement || strtolower($child->nodeName) !== 'li') {
+            if ($child instanceof DOMElement && in_array($child->nodeName, ['ul', 'ol'], true)) {
+                $lines[] = rtrim(self::render($child), "\n");
+
+                continue;
+            }
+            if (!$child instanceof DOMElement || $child->nodeName !== 'li') {
                 continue;
             }
             $content = self::pyTrim(self::children($child));
@@ -243,9 +256,21 @@ final class Markdown
     private static function pre(DOMElement $node): string
     {
 
-        $text = rtrim($node->textContent, "\n");
+        $text = rtrim(self::rawText($node), "\n");
 
         return "```\n{$text}\n```\n\n";
+    }
+
+    private static function rawText(DOMNode $node): string
+    {
+        if ($node instanceof DOMText) {
+            return $node->data;
+        }
+        if (in_array($node->nodeName, ['script', 'style'], true)) {
+            return '';
+        }
+
+        return implode('', array_map(self::rawText(...), iterator_to_array($node->childNodes)));
     }
 
     private static function table(DOMElement $node): string
@@ -255,7 +280,7 @@ final class Markdown
             $cells = [];
             foreach ($tr->childNodes as $cell) {
                 if ($cell instanceof DOMElement
-                    && in_array(strtolower($cell->nodeName), ['th', 'td'], true)) {
+                    && in_array($cell->nodeName, ['th', 'td'], true)) {
                     $cells[] = self::pyTrim(self::children($cell));
                 }
             }
@@ -268,7 +293,7 @@ final class Markdown
         }
 
         $lines = ['| ' . implode(' | ', $rows[0]) . ' |'];
-        $lines[] = '| ' . implode(' | ', array_fill(0, count($rows[0]), '---')) . ' |';
+        $lines[] = '|' . str_repeat(' --- |', count($rows[0]));
         foreach (array_slice($rows, 1) as $row) {
             $lines[] = '| ' . implode(' | ', $row) . ' |';
         }

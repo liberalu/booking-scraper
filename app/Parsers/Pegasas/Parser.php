@@ -87,9 +87,6 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
 
         $products = [];
         foreach ($items as $item) {
-            if (!is_string($item['url_key'] ?? null) || $item['url_key'] === '') {
-                continue;
-            }
             $product = self::graphqlItemToProduct($item);
             if ($product !== null) {
                 $products[] = $product;
@@ -257,17 +254,10 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
         if (!is_string($value)) {
             return null;
         }
-        $digits = trim(str_replace(['-', ' '], '', $value));
+        $digits = Isbn::normalize($value);
 
-        if (Isbn::isValid($digits)) {
-            return Isbn::toIsbn13($digits);
-        }
-
-        if (strlen($digits) === 10 && ctype_digit(substr($digits, 0, 9))) {
-            return Isbn::toIsbn13($digits);
-        }
-
-        return null;
+        // A wrong ISBN-10 check digit is recoverable: ISBN-13 recomputes its own.
+        return Isbn::isValid($digits) || strlen($digits) === 10 ? Isbn::toIsbn13($digits) : null;
     }
 
     /**
@@ -311,14 +301,14 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
         }
         $authorStr = $authorLabels === [] ? null : implode(', ', $authorLabels);
 
-        $narrators = array_values(array_filter(
+        $narrators = array_filter(
             is_array($item['narrator'] ?? null) ? $item['narrator'] : [],
             static fn (mixed $n): bool => is_string($n) && $n !== '',
-        ));
+        );
         $narratorStr = $narrators === [] ? null : implode(', ', $narrators);
 
         $categoryNames = [];
-        $categoryIds = [];
+        $isEbook = false;
         foreach (is_array($item['categories'] ?? null) ? $item['categories'] : [] as $category) {
             if (!is_array($category)) {
                 continue;
@@ -327,13 +317,11 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
             if (is_string($name) && $name !== '' && !in_array($name, $categoryNames, true)) {
                 $categoryNames[] = $name;
             }
-            $id = $category['id'] ?? null;
-            if (is_int($id) && !in_array($id, $categoryIds, true)) {
-                $categoryIds[] = $id;
+            if (in_array($category['id'] ?? null, self::EBOOK_CATEGORY_IDS, true)) {
+                $isEbook = true;
             }
         }
 
-        $isEbook = array_intersect($categoryIds, self::EBOOK_CATEGORY_IDS) !== [];
         $bookType = self::deriveBookType(
             $item['is_book'] ?? null,
             $item['is_audio_book'] ?? null,
@@ -381,23 +369,20 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
             $color = self::clean($labels[self::LABEL_COLOR] ?? null);
         }
 
-        if (($isbn === null || $publisher === null || $pages === null || $year === null)
-            && is_string($item['structured_data'] ?? null)) {
-            $structured = json_decode($item['structured_data'], true);
-            $main = is_array($structured) ? ($structured['mainEntity'] ?? []) : [];
-            if (is_array($main)) {
-                $isbn ??= self::coerceIsbn($main['isbn'] ?? null);
-                if ($publisher === null) {
-                    $pub = $main['publisher'] ?? null;
-                    if (is_array($pub)) {
-                        $publisher = self::clean($pub['name'] ?? null);
-                    } elseif (is_string($pub)) {
-                        $publisher = $pub === '' ? null : $pub;
-                    }
+        if (is_string($item['structured_data'] ?? null)) {
+            $structured = self::map(json_decode($item['structured_data'], true));
+            $main = self::map($structured['mainEntity'] ?? null);
+            $isbn ??= self::coerceIsbn($main['isbn'] ?? null);
+            if ($publisher === null) {
+                $pub = $main['publisher'] ?? null;
+                if (is_array($pub)) {
+                    $publisher = self::clean($pub['name'] ?? null);
+                } elseif (is_string($pub)) {
+                    $publisher = self::clean($pub);
                 }
-                $pages ??= self::parseInt($main['numberOfPages'] ?? null);
-                $year ??= self::parseYear($main['datePublished'] ?? null);
             }
+            $pages ??= self::parseInt($main['numberOfPages'] ?? null);
+            $year ??= self::parseYear($main['datePublished'] ?? null);
         }
 
         $properties = [];
@@ -449,8 +434,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
 
         $rawIds = is_array($item['category_ids'] ?? null) ? $item['category_ids'] : [];
         foreach ($rawIds as $id) {
-            $categoryId = self::integer($id);
-            if ($categoryId !== null && in_array($categoryId, self::ENGLISH_CATEGORY_IDS, true)) {
+            if (in_array(self::integer($id), self::ENGLISH_CATEGORY_IDS, true)) {
                 return null;
             }
         }
@@ -463,10 +447,10 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
             $priceOriginal = self::numberToString($item['regular_price']);
         }
 
-        $authors = array_values(array_filter(
+        $authors = array_filter(
             is_array($item['autorius'] ?? null) ? $item['autorius'] : [],
             static fn (mixed $a): bool => is_string($a) && $a !== '',
-        ));
+        );
         $authorStr = $authors === [] ? null : implode(', ', $authors);
 
         $publisher = self::clean($item['leidykla'] ?? null);
@@ -492,7 +476,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
         }
 
         $properties = [];
-        if ($coverType !== null && $coverType !== '') {
+        if ($coverType !== null) {
             $properties['cover_type'] = $coverType;
         }
         if (($item['is_new'] ?? null) !== null) {
@@ -532,10 +516,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
     private static function resolveIsbnAndEan(?string $rawIsbn, ?string $rawEan): array
     {
         $strict = static function (?string $value): ?string {
-            if ($value === null) {
-                return null;
-            }
-            $digits = trim(str_replace(['-', ' '], '', $value));
+            $digits = Isbn::normalize($value);
 
             return Isbn::isValid($digits) ? Isbn::toIsbn13($digits) : null;
         };
@@ -552,10 +533,10 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
         } elseif ($isbnRecovered !== null) {
             $isbn = $isbnRecovered;
         } else {
-            $isbn = $eanStrict ?? self::coerceIsbn($rawEan);
+            $isbn = self::coerceIsbn($rawEan);
         }
 
-        $ean = ($rawEan !== null && $rawEan !== $isbn) ? $rawEan : null;
+        $ean = $rawEan === $isbn ? null : $rawEan;
 
         return [$isbn, $ean];
     }
@@ -583,7 +564,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
                     $label = $attr['label'] ?? null;
                     $value = $attr['value'] ?? null;
                     $stringValue = self::scalarString($value);
-                    if (is_string($label) && $label !== '' && $stringValue !== null) {
+                    if (is_string($label) && $stringValue !== null) {
                         $labels[$label] = $stringValue;
                     }
                 }
@@ -625,7 +606,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
         $cleaned = trim(preg_replace('/\s+/u', ' ', $cleaned) ?? $cleaned);
         $cleaned = html_entity_decode($cleaned, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
-        return $cleaned === '' ? null : $cleaned;
+        return preg_match('/\S/u', $cleaned) === 1 ? $cleaned : null;
     }
 
     private static function clean(mixed $value): ?string
@@ -642,23 +623,17 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
 
     private static function parseYear(mixed $value): ?int
     {
-        if (in_array($value, [null, '', false], true)) {
-            return null;
-        }
         $string = self::scalarString($value);
-        if ($string === null || preg_match('/^(\d{4})/', $string, $m) !== 1) {
+        if ($string === null || preg_match('/^\d{4}/', $string, $m) !== 1) {
             return null;
         }
-        $year = (int) $m[1];
+        $year = (int) $m[0];
 
         return ($year >= 1500 && $year <= 2100) ? $year : null;
     }
 
     private static function parseInt(mixed $value): ?int
     {
-        if ($value === null || $value === '') {
-            return null;
-        }
         $string = self::scalarString($value);
         if ($string === null) {
             return null;
@@ -680,19 +655,14 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
 
     private static function numberToString(mixed $value): ?string
     {
-        if ($value === null) {
-            return null;
-        }
         if (is_float($value)) {
 
-            return $value === floor($value) && is_finite($value)
+            return fmod($value, 1.0) === 0.0
                 ? sprintf('%.1f', $value)
                 : (string) $value;
         }
 
-        return is_int($value) || is_string($value) && is_numeric($value)
-            ? (string) $value
-            : null;
+        return is_numeric($value) ? (string) $value : null;
     }
 
     private static function foldAscii(string $value): string
@@ -802,13 +772,6 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
 
     private static function number(mixed $value): ?float
     {
-        if (is_int($value) || is_float($value)) {
-            return (float) $value;
-        }
-        if (is_string($value) && is_numeric($value)) {
-            return (float) $value;
-        }
-
-        return null;
+        return is_numeric($value) ? (float) $value : null;
     }
 }

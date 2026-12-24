@@ -31,10 +31,6 @@ final class ResumePolicyRepository
             ->pluck('payload')
             ->all();
 
-        if (count($events) < 2) {
-            return 0;
-        }
-
         $snapshots = array_map(
             static function (mixed $payload): ?int {
                 $decoded = is_string($payload) ? json_decode($payload, true) : $payload;
@@ -50,7 +46,7 @@ final class ResumePolicyRepository
         $streak = 0;
         for ($i = 0; $i < count($snapshots) - 1; $i++) {
             [$newer, $older] = [$snapshots[$i], $snapshots[$i + 1]];
-            if ($newer === null || $older === null || $newer !== $older) {
+            if ($newer === null || $newer !== $older) {
                 break;
             }
             $streak++;
@@ -94,8 +90,7 @@ final class ResumePolicyRepository
                     });
             })
             ->whereExists(function (Builder $query): void {
-                $query->select(DB::raw(1))
-                    ->from('scrape_url_items')
+                $query->from('scrape_url_items')
                     ->whereColumn('scrape_url_items.run_id', 'scrape_runs.id')
                     ->where('scrape_url_items.status', 'pending');
             });

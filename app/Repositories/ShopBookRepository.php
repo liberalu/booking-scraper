@@ -104,35 +104,37 @@ final readonly class ShopBookRepository
 
     private function locate(int $shopId, string $url, ?string $sku): ?ShopBook
     {
-        $shopBook = null;
-
-        if ($sku !== null && $sku !== '') {
-            $shopBook = ShopBook::where('shop_id', $shopId)->where('sku', $sku)->first();
+        $bySku = $sku !== null && $sku !== ''
+            ? ShopBook::where('shop_id', $shopId)->where('sku', $sku)->first()
+            : null;
+        if ($bySku !== null && $bySku->url === $url) {
+            return $bySku;
         }
 
-        if ($shopBook !== null && $shopBook->url !== $url) {
-            $urlOwner = ShopBook::where('shop_id', $shopId)->where('url', $url)->first();
-            if ($urlOwner !== null && $urlOwner->id !== $shopBook->id) {
-                $this->logger->warning(
-                    'upsert_shop_book: stale SKU {sku} detached from shop_book {stale} '
-                    . '(url={staleUrl}) — URL {url} already owned by shop_book {owner}. '
-                    . 'Likely cause: shop reassigned slug after wrong slug was scraped.',
-                    [
-                        'sku' => $sku,
-                        'stale' => $shopBook->id,
-                        'staleUrl' => $shopBook->url,
-                        'url' => $url,
-                        'owner' => $urlOwner->id,
-                    ],
-                );
-                $shopBook->sku = null;
-                $shopBook->save();
-                $shopBook = $urlOwner;
-            }
+        $byUrl = ShopBook::where('shop_id', $shopId)->where('url', $url)->first();
+        if ($bySku === null) {
+            return $byUrl;
+        }
+        if ($byUrl === null) {
+            return $bySku;
         }
 
-        return $shopBook
-            ?? ShopBook::where('shop_id', $shopId)->where('url', $url)->first();
+        $this->logger->warning(
+            'upsert_shop_book: stale SKU {sku} detached from shop_book {stale} '
+            . '(url={staleUrl}) — URL {url} already owned by shop_book {owner}. '
+            . 'Likely cause: shop reassigned slug after wrong slug was scraped.',
+            [
+                'sku' => $sku,
+                'stale' => $bySku->id,
+                'staleUrl' => $bySku->url,
+                'url' => $url,
+                'owner' => $byUrl->id,
+            ],
+        );
+        $bySku->sku = null;
+        $bySku->save();
+
+        return $byUrl;
     }
 
     /**
@@ -443,9 +445,6 @@ final readonly class ShopBookRepository
      */
     private function numericString(mixed $value): ?string
     {
-        if ($value === null) {
-            return null;
-        }
         if (is_string($value) && is_numeric($value)) {
             return $value;
         }
@@ -468,6 +467,13 @@ final readonly class ShopBookRepository
             return [];
         }
 
-        return array_values(array_filter($value, is_string(...)));
+        $strings = [];
+        foreach ($value as $item) {
+            if (is_string($item)) {
+                $strings[] = $item;
+            }
+        }
+
+        return $strings;
     }
 }

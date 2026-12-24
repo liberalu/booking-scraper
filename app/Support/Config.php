@@ -217,16 +217,20 @@ final class Config
         return is_array($this->map($this->shop['discover'] ?? null)[$name] ?? null);
     }
 
+    /**
+     * @param key-of<self::FALLBACKS> $key
+     */
     private function setting(string $key): mixed
     {
-
         return $this->overrides[$key]
             ?? $this->map($this->shop['scraping'] ?? null)[$key]
             ?? $this->map($this->default['scrapy'] ?? null)[$key]
-            ?? self::FALLBACKS[$key]
-            ?? throw new RuntimeException("No value or fallback for setting '{$key}'");
+            ?? self::FALLBACKS[$key];
     }
 
+    /**
+     * @param key-of<self::FALLBACKS> $key
+     */
     private function floatSetting(string $key): float
     {
         $value = $this->setting($key);
@@ -237,6 +241,9 @@ final class Config
         return (float) $value;
     }
 
+    /**
+     * @param key-of<self::FALLBACKS> $key
+     */
     private function intSetting(string $key): int
     {
         $value = $this->setting($key);

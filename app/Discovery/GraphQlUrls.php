@@ -7,6 +7,7 @@ namespace App\Discovery;
 final class GraphQlUrls
 {
     private const string SUB_PARAM = '_sub';
+    private const int NOT_SUBDIVIDED = 0;
     private const string PRODUCT_FIELDS = 'name sku url_key '
         . 'image{url} '
         . 'price_range{minimum_price{final_price{value currency}regular_price{value currency}}} '
@@ -25,7 +26,7 @@ final class GraphQlUrls
         array $categoryIds,
         int $pageSize,
         int $page,
-        int $subdivisionDepth = 0,
+        int $subdivisionDepth = self::NOT_SUBDIVIDED,
     ): string {
         $query = sprintf(
             '{products(filter:{%s},pageSize:%d,currentPage:%d){total_count items{%s}}}',
@@ -37,8 +38,8 @@ final class GraphQlUrls
         $params = [
             'query' => $query,
         ];
-        if ($subdivisionDepth > 0) {
-            $params[self::SUB_PARAM] = (string) $subdivisionDepth;
+        if ($subdivisionDepth > self::NOT_SUBDIVIDED) {
+            $params[self::SUB_PARAM] = $subdivisionDepth;
         }
 
         return rtrim($baseUrl, '/') . '/graphql?' . http_build_query($params);
@@ -74,18 +75,6 @@ final class GraphQlUrls
 
     private static function intAfter(string $text, string $marker): int
     {
-        $index = strpos($text, $marker);
-        if ($index === false) {
-            return 0;
-        }
-        $digits = '';
-        for ($i = $index + strlen($marker); $i < strlen($text); $i++) {
-            if (!ctype_digit($text[$i])) {
-                break;
-            }
-            $digits .= $text[$i];
-        }
-
-        return $digits === '' ? 0 : (int) $digits;
+        return preg_match("/{$marker}(\\d*)/", $text, $m) === 1 ? (int) $m[1] : 0;
     }
 }

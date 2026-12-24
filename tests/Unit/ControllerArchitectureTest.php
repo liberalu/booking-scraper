@@ -9,12 +9,14 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use SplFileInfo;
+use Tests\Support\Typed;
 
 final class ControllerArchitectureTest extends TestCase
 {
     public function testApiControllersRemainThinAdapters(): void
     {
-        $files = (array) glob(__DIR__ . '/../../app/Http/Controllers/Api/*Controller.php');
+        $files = Typed::glob(__DIR__ . '/../../app/Http/Controllers/Api/*Controller.php');
 
         self::assertNotEmpty($files);
 
@@ -35,15 +37,9 @@ final class ControllerArchitectureTest extends TestCase
 
     public function testServicesAreFrameworkNeutralBusinessComponents(): void
     {
-        $files = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator(__DIR__ . '/../../app/Services'),
-        );
+        $files = $this->phpFiles(__DIR__ . '/../../app/Services');
 
         foreach ($files as $file) {
-            if (!$file->isFile() || $file->getExtension() !== 'php') {
-                continue;
-            }
-
             $source = (string) file_get_contents($file->getPathname());
             $name = $file->getFilename();
 
@@ -61,7 +57,7 @@ final class ControllerArchitectureTest extends TestCase
 
     public function testApiQueriesDelegateDatabaseAccessToRepositories(): void
     {
-        $files = (array) glob(__DIR__ . '/../../app/Queries/Api/*.php');
+        $files = Typed::glob(__DIR__ . '/../../app/Queries/Api/*.php');
 
         self::assertNotEmpty($files);
 
@@ -81,7 +77,7 @@ final class ControllerArchitectureTest extends TestCase
 
     public function testFormRequestsAreTheOnlyRequestToDtoBoundary(): void
     {
-        $requests = (array) glob(__DIR__ . '/../../app/Http/Requests/*Request.php');
+        $requests = Typed::glob(__DIR__ . '/../../app/Http/Requests/*Request.php');
 
         self::assertNotEmpty($requests);
 
@@ -97,15 +93,9 @@ final class ControllerArchitectureTest extends TestCase
             self::assertStringNotContainsString('queryInput()', $source, $name);
         }
 
-        $sourceFiles = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator(__DIR__ . '/../../app'),
-        );
+        $sourceFiles = $this->phpFiles(__DIR__ . '/../../app');
 
         foreach ($sourceFiles as $file) {
-            if (!$file->isFile() || $file->getExtension() !== 'php') {
-                continue;
-            }
-
             $source = (string) file_get_contents($file->getPathname());
             self::assertStringNotContainsString(
                 'App\\DTO\\Request\\QueryInput',
@@ -117,15 +107,9 @@ final class ControllerArchitectureTest extends TestCase
 
     public function testRuntimeDatabaseAccessIsIsolatedInRepositories(): void
     {
-        $files = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator(__DIR__ . '/../../app'),
-        );
+        $files = $this->phpFiles(__DIR__ . '/../../app');
 
         foreach ($files as $file) {
-            if (!$file->isFile() || $file->getExtension() !== 'php') {
-                continue;
-            }
-
             $path = $file->getPathname();
             if ($this->isDatabaseInfrastructure($path)) {
                 continue;
@@ -148,7 +132,7 @@ final class ControllerArchitectureTest extends TestCase
             );
         }
 
-        foreach ((array) glob(__DIR__ . '/../../bin/*') as $path) {
+        foreach (Typed::glob(__DIR__ . '/../../bin/*') as $path) {
             if (!is_file($path)) {
                 continue;
             }
@@ -163,7 +147,7 @@ final class ControllerArchitectureTest extends TestCase
 
     public function testModelsDoNotOwnPersistenceOperations(): void
     {
-        foreach ((array) glob(__DIR__ . '/../../app/Models/*.php') as $path) {
+        foreach (Typed::glob(__DIR__ . '/../../app/Models/*.php') as $path) {
             $source = (string) file_get_contents($path);
             $name = basename($path);
 
@@ -172,6 +156,18 @@ final class ControllerArchitectureTest extends TestCase
                 $source,
                 $name,
             );
+        }
+    }
+
+    /**
+     * @return iterable<SplFileInfo>
+     */
+    private function phpFiles(string $directory): iterable
+    {
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory)) as $file) {
+            if ($file instanceof SplFileInfo && $file->isFile() && $file->getExtension() === 'php') {
+                yield $file;
+            }
         }
     }
 

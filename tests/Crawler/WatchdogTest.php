@@ -13,6 +13,7 @@ use Illuminate\Support\Sleep;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RecordingLauncher;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class WatchdogTest extends TestCase
 {
@@ -29,7 +30,7 @@ final class WatchdogTest extends TestCase
             self::$booted = true;
         }
 
-        $this->shopId = (int) (DB::table('shops')->where('name', 'watchdog-test')->value('id')
+        $this->shopId = Typed::int(DB::table('shops')->where('name', 'watchdog-test')->value('id')
             ?? DB::table('shops')->insertGetId(
                 [
                     'name' => 'watchdog-test',
@@ -95,7 +96,7 @@ final class WatchdogTest extends TestCase
 
         self::assertTrue($signalled, 'the watchdog must signal the parent to stop crawling');
 
-        $row = DB::table('scrape_runs')->where('id', $runId)->first();
+        $row = DB::table('scrape_runs')->where('id', $runId)->sole();
         self::assertSame('failed', $row->status);
         self::assertSame('stall_timeout', $row->close_reason);
         self::assertTrue(
@@ -155,8 +156,8 @@ final class WatchdogTest extends TestCase
     public function testTheChildLeavesTheParentConnectionAndLockIntact(): void
     {
         $runId = $this->makeRun();
-        $backendBefore = DB::selectOne('select pg_backend_pid() as pid')->pid;
-        self::assertTrue((bool) DB::selectOne('select pg_try_advisory_lock(424242, 1) as locked')->locked);
+        $backendBefore = DB::scalar('select pg_backend_pid() as pid');
+        self::assertTrue((bool) DB::scalar('select pg_try_advisory_lock(424242, 1) as locked'));
 
         $watchdog = new Watchdog(
             runId: $runId,
@@ -171,11 +172,11 @@ final class WatchdogTest extends TestCase
 
         self::assertSame(
             $backendBefore,
-            DB::selectOne('select pg_backend_pid() as pid')->pid,
+            DB::scalar('select pg_backend_pid() as pid'),
             'the child closed the connection it shared with the parent',
         );
         self::assertTrue(
-            (bool) DB::selectOne('select pg_advisory_unlock(424242, 1) as released')->released,
+            (bool) DB::scalar('select pg_advisory_unlock(424242, 1) as released'),
             'the session lock was lost with the connection',
         );
     }
@@ -204,7 +205,7 @@ final class WatchdogTest extends TestCase
         $watchdog->stop();
         pcntl_signal(SIGTERM, SIG_DFL);
 
-        $spawned = json_decode((string) file_get_contents($record), true);
+        $spawned = Typed::json(Typed::file($record));
         @unlink($record);
         self::assertSame([
             'phase' => 'scan',
@@ -250,7 +251,7 @@ final class WatchdogTest extends TestCase
         $watchdog->stop();
         pcntl_signal(SIGTERM, SIG_DFL);
 
-        $spawned = json_decode((string) file_get_contents($record), true);
+        $spawned = Typed::json(Typed::file($record));
         @unlink($record);
         self::assertSame('discover', $spawned['phase'] ?? null);
         self::assertSame('categories', $spawned['strategy'] ?? null);
@@ -350,6 +351,8 @@ final class WatchdogTest extends TestCase
 
     private function heartbeat(int $runId): ?string
     {
-        return DB::table('scrape_runs')->where('id', $runId)->value('last_heartbeat');
+        $heartbeat = DB::table('scrape_runs')->where('id', $runId)->value('last_heartbeat');
+
+        return $heartbeat === null ? null : Typed::string($heartbeat);
     }
 }

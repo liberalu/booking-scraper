@@ -70,7 +70,7 @@ final class Parser implements DiscoveryParser, ProductParser
                 'author' => self::vendorToAuthor($item['vendor'] ?? null),
                 'price' => self::stringOrNull($variant['price'] ?? null),
                 'price_original' => self::stringOrNull($variant['compare_at_price'] ?? null),
-                'in_stock' => (bool) ($variant['available'] ?? false),
+                'in_stock' => in_array(true, array_map(boolval(...), array_column($variants, 'available')), true),
                 'sku' => self::trimmedOrNull($variant['sku'] ?? null),
                 'image_url' => self::firstImageSrc($item['images'] ?? null),
                 'type' => self::bookTypeFromShopify($item['product_type'] ?? null, $item['tags'] ?? null),
@@ -90,6 +90,8 @@ final class Parser implements DiscoveryParser, ProductParser
      */
     public static function parseProductPage(string $html): array
     {
+        // One invalid byte would make every /u pattern below match nothing.
+        $html = mb_scrub($html, 'UTF-8');
         $data = [
             'title' => null,
             'description' => null,
@@ -110,8 +112,8 @@ final class Parser implements DiscoveryParser, ProductParser
             'narrator' => null,
             'translator' => null,
             'schema_types' => [],
-            'is_book_product' => false,
-            'book_score' => 0,
+            'is_book_product' => null,
+            'book_score' => null,
             'book_score_reasons' => [],
             'type' => 'book',
             'planned_availability_date' => null,
@@ -126,10 +128,17 @@ final class Parser implements DiscoveryParser, ProductParser
             $blocks,
         );
 
+        $entries = [];
         foreach ($blocks[1] as $block) {
-            $cleaned = preg_replace('/[\x00-\x1f]+/', ' ', trim($block)) ?? '';
-            $ld = json_decode($cleaned, true);
-            if (!is_array($ld) || array_is_list($ld)) {
+            $cleaned = preg_replace('/[\x00-\x1f]+/', ' ', $block) ?? '';
+            $decoded = json_decode($cleaned, true);
+            if (is_array($decoded)) {
+                $entries = [...$entries, ...(array_is_list($decoded) ? $decoded : [$decoded])];
+            }
+        }
+
+        foreach ($entries as $ld) {
+            if (!is_array($ld)) {
                 continue;
             }
 
@@ -158,20 +167,21 @@ final class Parser implements DiscoveryParser, ProductParser
             }
 
             $offersRaw = $ld['offers'] ?? null;
-            $offer = [];
+            $offers = [];
             if (is_array($offersRaw)) {
-                $offer = array_is_list($offersRaw)
-                    ? (is_array($offersRaw[0] ?? null) ? $offersRaw[0] : [])
-                    : $offersRaw;
+                $offers = array_filter(array_is_list($offersRaw) ? $offersRaw : [$offersRaw], is_array(...));
             }
+            $offer = array_first($offers) ?? [];
             if ($offer !== []) {
                 $data['price'] ??= self::stringOrNull($offer['price'] ?? null);
-                if ($data['in_stock'] === null && is_string($offer['availability'] ?? null)) {
-                    $data['in_stock'] = str_contains($offer['availability'], 'InStock');
+                $availability = array_filter(array_column($offers, 'availability'), is_string(...));
+                if ($availability !== []) {
+                    $data['in_stock'] ??= array_any(
+                        $availability,
+                        static fn (string $a): bool => str_contains($a, 'InStock'),
+                    );
                 }
-                if ($data['sku'] === null && is_string($offer['sku'] ?? null) && $offer['sku'] !== '') {
-                    $data['sku'] = $offer['sku'];
-                }
+                $data['sku'] ??= self::trimmedOrNull($offer['sku'] ?? null);
             }
 
             if ($data['isbn'] === null) {
@@ -212,7 +222,7 @@ final class Parser implements DiscoveryParser, ProductParser
             $data['format'] = 'book';
         }
 
-        $schemaTypes = array_values(array_unique($schemaTypes));
+        $schemaTypes = array_unique($schemaTypes);
         sort($schemaTypes);
         $data['schema_types'] = $schemaTypes;
 
@@ -276,7 +286,7 @@ final class Parser implements DiscoveryParser, ProductParser
     private static function parseSpecs(string $html): array
     {
         if (preg_match(
-            '/<div[^>]*class="[^"]*product-full-width__description-specs[^"]*"[^>]*>(.*?)<\/div>/us',
+            '/<div[^>]*class="[^"]*product-full-width__description-specs[^"]*"[^>]*>\K.*?(?=<\/div>)/s',
             $html,
             $block,
         ) !== 1) {
@@ -285,8 +295,8 @@ final class Parser implements DiscoveryParser, ProductParser
 
         preg_match_all(
             '/<span class="product-full-width__description-specs-name">\s*'
-            . '([^<]+?)\s*<\/span>\s*([^<]*?)<\/p>/us',
-            $block[1],
+            . '([^<]+?)\s*<\/span>\s*([^<]*?)<\/p>/u',
+            $block[0],
             $pairs,
             PREG_SET_ORDER,
         );
@@ -335,15 +345,12 @@ final class Parser implements DiscoveryParser, ProductParser
 
     private static function yearFromLabel(string $value): ?int
     {
-        return preg_match('/^\s*(\d{4})/', $value, $m) === 1 ? (int) $m[1] : null;
+        return preg_match('/^\s*\d{4}/', $value, $m) === 1 ? (int) $m[0] : null;
     }
 
     private static function firstImageSrc(mixed $images): ?string
     {
-        if (!is_array($images) || $images === []) {
-            return null;
-        }
-        $first = $images[0] ?? null;
+        $first = is_array($images) ? ($images[0] ?? null) : null;
 
         return is_array($first) && is_string($first['src'] ?? null) ? $first['src'] : null;
     }
@@ -366,14 +373,12 @@ final class Parser implements DiscoveryParser, ProductParser
 
     private static function trimmedOrNull(mixed $value): ?string
     {
-        $string = self::stringOrNull($value);
-
-        return $string === null ? null : trim($string);
+        return self::stringOrNull(trim(self::stringOrNull($value) ?? ''));
     }
 
     private static function intOrNull(string $value): ?int
     {
-        return preg_match('/^-?\d+$/', trim($value)) === 1 ? (int) trim($value) : null;
+        return preg_match('/^-?\d+$/', $value) === 1 ? (int) $value : null;
     }
 
     /**
@@ -388,6 +393,13 @@ final class Parser implements DiscoveryParser, ProductParser
             return [];
         }
 
-        return array_values(array_filter($value, is_string(...)));
+        $strings = [];
+        foreach ($value as $item) {
+            if (is_string($item)) {
+                $strings[] = $item;
+            }
+        }
+
+        return $strings;
     }
 }

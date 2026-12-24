@@ -10,6 +10,7 @@ use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class PostgresTextArrayTest extends TestCase
 {
@@ -27,27 +28,27 @@ final class PostgresTextArrayTest extends TestCase
     }
 
     /**
-     * @param array<mixed> $items
+     * @param list<string> $items
      */
     #[DataProvider('arrays')]
     public function testRoundTripsThroughPostgres(array $items): void
     {
         $connection = Database::boot($this->dsn())->getConnection();
 
-        $literal = $connection->selectOne(
+        $literal = Typed::string($connection->scalar(
             'select (?::text[])::text as arr',
             [PostgresTextArray::encode($items)],
-        )->arr;
+        ));
 
-        self::assertSame($items, PostgresTextArray::parse((string) $literal));
+        self::assertSame($items, PostgresTextArray::parse($literal));
     }
 
     public function testServerEmittedLiteralParses(): void
     {
         $connection = Database::boot($this->dsn())->getConnection();
-        $literal = (string) $connection->selectOne(
+        $literal = Typed::string($connection->scalar(
             "select array['Grožinė literatūra','Knygos, žurnalai','say \"hi\"']::text as arr",
-        )->arr;
+        ));
 
         self::assertSame(
             ['Grožinė literatūra', 'Knygos, žurnalai', 'say "hi"'],

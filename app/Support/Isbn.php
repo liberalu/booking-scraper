@@ -6,13 +6,13 @@ namespace App\Support;
 
 final class Isbn
 {
-    private const string ISBN_13 = '/^97[89]\d{10}$/';
-    private const string ISBN_10 = '/^\d{9}[\dXx]$/';
-    private const array DOUBLE_PREFIXED = ['9789789', '9799789', '9789979', '9799979'];
+    private const string ISBN_13 = '/^97[89]\d{10}$/D';
+    private const string ISBN_10 = '/^\d{9}[\dX]$/D';
+    private const array DOUBLE_PREFIXED = ['9789789', '9799789', '9799979'];
 
     public static function normalize(?string $raw): string
     {
-        return $raw === null ? '' : str_replace(['-', ' '], '', $raw);
+        return strtoupper(preg_replace('/[\s-]+/u', '', $raw ?? '') ?? '');
     }
 
     public static function isValid(?string $raw): bool
@@ -32,12 +32,8 @@ final class Isbn
             if (in_array(substr($cleaned, 0, 3), ['978', '979'], true)) {
                 return false;
             }
-            $total = 0;
-            foreach (str_split($cleaned) as $i => $c) {
-                $total += (($c === 'X' || $c === 'x') ? 10 : (int) $c) * (10 - $i);
-            }
 
-            return $total % 11 === 0;
+            return self::checksum10($cleaned) % 11 === 0;
         }
 
         return false;
@@ -46,9 +42,6 @@ final class Isbn
     public static function toIsbn13(?string $raw): ?string
     {
         $cleaned = self::normalize($raw);
-        if ($cleaned === '') {
-            return null;
-        }
         if (preg_match(self::ISBN_13, $cleaned) === 1) {
             return $cleaned;
         }
@@ -67,24 +60,17 @@ final class Isbn
     public static function toIsbn10(?string $raw): ?string
     {
         $cleaned = self::normalize($raw);
-        if ($cleaned === '') {
-            return null;
-        }
         if (preg_match(self::ISBN_10, $cleaned) === 1) {
-            return strtoupper($cleaned);
+            return $cleaned;
         }
         if (preg_match(self::ISBN_13, $cleaned) === 1) {
             if (!str_starts_with($cleaned, '978')) {
                 return null;
             }
             $body = substr($cleaned, 3, 9);
-            $total = 0;
-            foreach (str_split($body) as $i => $d) {
-                $total += (int) $d * (10 - $i);
-            }
-            $check = (11 - $total % 11) % 11;
+            $check = (11 - self::checksum10($body) % 11) % 11;
 
-            return $body . ($check === 10 ? 'X' : (string) $check);
+            return $body . ($check === 10 ? 'X' : $check);
         }
 
         return null;
@@ -94,9 +80,24 @@ final class Isbn
     {
         $total = 0;
         foreach (str_split($digits) as $i => $d) {
-            $total += (int) $d * ($i % 2 === 0 ? 1 : 3);
+            $total += self::digitValue($d) * ($i % 2 === 0 ? 1 : 3);
         }
 
         return $total;
+    }
+
+    private static function checksum10(string $digits): int
+    {
+        $total = 0;
+        foreach (str_split($digits) as $i => $d) {
+            $total += self::digitValue($d) * (10 - $i);
+        }
+
+        return $total;
+    }
+
+    private static function digitValue(string $digit): int
+    {
+        return $digit === 'X' ? 10 : (int) $digit;
     }
 }

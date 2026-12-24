@@ -11,8 +11,13 @@ use App\Support\Database;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
+/**
+ * @phpstan-type Golden array{records: list<array{record: string, url: string, fixture: string}>, expected: array{books: list<array<string, mixed>>, isbns: list<list<mixed>>, authors: list<list<mixed>>}}
+ */
 final class CanonicalBookCharacterisationTest extends TestCase
 {
     private const string GOLDEN = __DIR__ . '/../golden/canonical_expected.json';
@@ -90,7 +95,7 @@ final class CanonicalBookCharacterisationTest extends TestCase
     /**
      * @return array<mixed>
      */
-    private function decodeArrays(object $row): array
+    private function decodeArrays(stdClass $row): array
     {
         $out = (array) $row;
         foreach (['translated_from', 'udc_codes', 'subjects'] as $column) {
@@ -103,7 +108,7 @@ final class CanonicalBookCharacterisationTest extends TestCase
     }
 
     /**
-     * @param array<mixed> $urls
+     * @param list<string> $urls
      * @return array<string, mixed[][]>
      */
     private function snapshot(array $urls): array
@@ -112,7 +117,7 @@ final class CanonicalBookCharacterisationTest extends TestCase
 
         return [
 
-            'books' => array_map($this->decodeArrays(...), DB::select(
+            'books' => array_map($this->decodeArrays(...), Typed::rows(DB::select(
                 'select b.source_url, b.libis_code, b.data_source, b.title,
                         b.title_full, b.year, b.release_place, b.type, b.format,
                         b.pages, b.duration, b.dimensions, b.language,
@@ -125,14 +130,14 @@ final class CanonicalBookCharacterisationTest extends TestCase
                    left join series s on s.id = b.series_id
                   where b.source_url = any(?) order by b.source_url',
                 [$array],
-            )),
-            'isbns' => array_map(fn (object $r): array => array_values((array) $r), DB::select(
+            ))),
+            'isbns' => array_map(static fn (stdClass $r): array => array_values((array) $r), Typed::rows(DB::select(
                 'select b.source_url, i.isbn, i.isbn_type from book_isbns i
                    join books b on b.id = i.book_id
                   where b.source_url = any(?) order by b.source_url, i.isbn',
                 [$array],
-            )),
-            'authors' => array_map(fn (object $r): array => array_values((array) $r), DB::select(
+            ))),
+            'authors' => array_map(static fn (stdClass $r): array => array_values((array) $r), Typed::rows(DB::select(
                 'select b.source_url, a.name, a.normalized_name,
                         a.libis_code as author_libis, ba.role, ba.position
                    from book_authors ba
@@ -141,18 +146,19 @@ final class CanonicalBookCharacterisationTest extends TestCase
                   where b.source_url = any(?)
                   order by b.source_url, ba.position, a.name, ba.role',
                 [$array],
-            )),
+            ))),
         ];
     }
 
     /**
-     * @return array<mixed>
+     * @return Golden
      */
     private function golden(): array
     {
         self::assertFileExists(self::GOLDEN, 'run `make canonical-diff FREEZE=1` first');
 
-        $golden = json_decode((string) file_get_contents(self::GOLDEN), true, 512, JSON_THROW_ON_ERROR);
+        /** @var Golden $golden */
+        $golden = Typed::json(Typed::file(self::GOLDEN));
 
         // Python read a language code the API does not send, so the frozen rows have null.
         $languages = [
@@ -160,9 +166,9 @@ final class CanonicalBookCharacterisationTest extends TestCase
             '2113082' => 'vokiečių',
             '2126803' => 'lenkų',
         ];
-        foreach ($golden['expected']['books'] as &$book) {
+        foreach ($golden['expected']['books'] as $i => $book) {
             self::assertNull($book['language']);
-            $book['language'] = $languages[basename($book['source_url'])];
+            $golden['expected']['books'][$i]['language'] = $languages[basename(Typed::string($book['source_url']))];
         }
 
         return $golden;

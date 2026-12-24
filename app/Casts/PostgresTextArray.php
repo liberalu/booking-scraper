@@ -48,10 +48,6 @@ final class PostgresTextArray implements CastsAttributes
     public static function parse(string $literal): array
     {
         $literal = trim($literal);
-        if ($literal === '{}' || $literal === '') {
-            return [];
-        }
-
         if (str_starts_with($literal, '{') && str_ends_with($literal, '}')) {
             $literal = substr($literal, 1, -1);
         }
@@ -117,9 +113,6 @@ final class PostgresTextArray implements CastsAttributes
      */
     public static function encode(array $items): string
     {
-        if ($items === []) {
-            return '{}';
-        }
         $quoted = array_map(
             static fn (string $item): string => '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $item) . '"',
             $items,

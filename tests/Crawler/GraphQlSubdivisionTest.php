@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 use RoachPHP\Http\Request;
 use RoachPHP\Http\Response;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class GraphQlSubdivisionTest extends TestCase
 {
@@ -92,7 +93,7 @@ final class GraphQlSubdivisionTest extends TestCase
 
         $upfront = $this->requestsFor($spider, page: 1, pageSize: 50, depth: 0, status: 200, body: $fixture);
         self::assertSame(2, $upfront[0]['page'], 'page 1 enqueues the remaining pages');
-        self::assertSame(273, end($upfront)['page'], 'ceil(13602 / 50)');
+        self::assertSame(273, $upfront[count($upfront) - 1]['page'], 'ceil(13602 / 50)');
 
         $afterFailure = $this->requestsFor($spider, page: 3, pageSize: 50, depth: 0);
         self::assertCount(5, $afterFailure, 'only the five sub-pages; page 4 is already queued');
@@ -113,7 +114,7 @@ final class GraphQlSubdivisionTest extends TestCase
         $fromSubPage = $this->requestsFor($spider, page: 1, pageSize: 10, depth: 1, status: 200, body: $fixture);
         self::assertSame(2, $fromSubPage[0]['page']);
         self::assertSame(50, $fromSubPage[0]['page_size']);
-        self::assertSame(273, end($fromSubPage)['page']);
+        self::assertSame(273, $fromSubPage[count($fromSubPage) - 1]['page']);
 
         self::assertSame([], $this->requestsFor($spider, page: 2, pageSize: 10, depth: 1, status: 200, body: $fixture), 'the total is learned once');
     }
@@ -134,7 +135,7 @@ final class GraphQlSubdivisionTest extends TestCase
         DB::beginTransaction();
 
         try {
-            $shopId = (int) (DB::table('shops')->where('name', 'subdivide-test')->value('id')
+            $shopId = Typed::int(DB::table('shops')->where('name', 'subdivide-test')->value('id')
                 ?? DB::table('shops')->insertGetId(
                     [
                         'name' => 'subdivide-test',
@@ -167,9 +168,8 @@ final class GraphQlSubdivisionTest extends TestCase
             $event = DB::table('scrape_run_events')
                 ->where('run_id', $runId)
                 ->where('event_type', 'subdivided')
-                ->first();
-            self::assertNotNull($event);
-            $payload = json_decode((string) $event->payload, true);
+                ->sole();
+            $payload = Typed::json(Typed::string($event->payload));
 
             self::assertEquals([
                 'outcome' => 'subdivided',
@@ -189,14 +189,14 @@ final class GraphQlSubdivisionTest extends TestCase
                 pageSize: 10,
                 depth: 1,
             );
-            $failed = DB::table('scrape_run_events')
+            $failed = Typed::row(DB::table('scrape_run_events')
                 ->where('run_id', $runId)
                 ->where('event_type', 'subdivided')
                 ->orderByDesc('id')
-                ->first();
+                ->first());
             self::assertSame(
                 'micro_range_failed',
-                json_decode((string) $failed->payload, true)['outcome'],
+                Typed::json(Typed::string($failed->payload))['outcome'],
             );
         } finally {
             DB::rollBack();
@@ -223,7 +223,7 @@ final class GraphQlSubdivisionTest extends TestCase
     }
 
     /**
-     * @return array<mixed>
+     * @return list<array{page: int, page_size: int, subdivision_depth: int}>
      */
     private function requestsFor(
         DiscoverSpider $spider,

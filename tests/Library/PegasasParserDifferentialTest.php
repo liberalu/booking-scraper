@@ -40,6 +40,7 @@ final class PegasasParserDifferentialTest extends TestCase
 
     public function testScanUrlRewriteMatchesPython(): void
     {
+        /** @var list<array{url: string, result: mixed}> $golden */
         $golden = self::golden('pegasas_rewrite');
         foreach ($golden as $case) {
             self::assertSame(

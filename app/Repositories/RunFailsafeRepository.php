@@ -109,9 +109,6 @@ final class RunFailsafeRepository
             ),
             $config['username'],
             $config['password'],
-            [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            ],
         );
     }
 }

@@ -6,6 +6,7 @@ namespace Tests\Library;
 
 use App\Parsers\Patogupirkti\Parser;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Typed;
 
 final class PatogupirktiParserDifferentialTest extends TestCase
 {
@@ -89,9 +90,9 @@ final class PatogupirktiParserDifferentialTest extends TestCase
         foreach ($discounted as $product) {
 
             self::assertLessThan(
-                (float) $product['price_original'],
-                (float) $product['price'],
-                "discount inverted for {$product['url']}",
+                (float) Typed::string($product['price_original']),
+                (float) Typed::string($product['price']),
+                'discount inverted for ' . Typed::string($product['url']),
             );
         }
     }
@@ -100,8 +101,9 @@ final class PatogupirktiParserDifferentialTest extends TestCase
     {
 
         foreach (Parser::parseCategoryPage(self::fixture('category_page.html'))['products'] as $product) {
-            self::assertArrayHasKey('magento_id', $product['properties']);
-            self::assertMatchesRegularExpression('/^\d+$/', $product['properties']['magento_id']);
+            $properties = Typed::array($product['properties']);
+            self::assertArrayHasKey('magento_id', $properties);
+            self::assertMatchesRegularExpression('/^\d+$/', Typed::string($properties['magento_id']));
         }
     }
 
@@ -113,7 +115,7 @@ final class PatogupirktiParserDifferentialTest extends TestCase
     public function testTheBreadcrumbRootAndProductLeafAreDropped(): void
     {
 
-        $categories = Parser::parseProductPage(self::fixture('product_page.html'))['categories'];
+        $categories = Typed::strings(Parser::parseProductPage(self::fixture('product_page.html'))['categories']);
 
         foreach ($categories as $category) {
             self::assertNotSame('pirmas', mb_strtolower($category, 'UTF-8'));

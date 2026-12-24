@@ -11,7 +11,6 @@ final class CoverType
     private const array CANONICAL = [
         'hardcover', 'paperback', 'ebook', 'audiobook', 'cd', 'dvd', 'book',
     ];
-    private const string DIMENSION = '/^\s*\d+\s*[xX×]\s*\d+(\s*(mm|cm))?\s*$/iu';
 
     public static function toFormat(?string $coverType): ?string
     {
@@ -37,19 +36,14 @@ final class CoverType
 
     private static function mapSegment(string $segment): ?string
     {
-        $s = trim($segment);
-        if ($s === '' || preg_match(self::DIMENSION, $s) === 1) {
-            return null;
-        }
-
-        $lower = mb_strtolower($s, 'UTF-8');
+        $lower = mb_strtolower(trim($segment), 'UTF-8');
         if (in_array($lower, self::CANONICAL, true)) {
             return $lower;
         }
 
         $stripped = self::stripDiacritics($lower);
 
-        if (str_contains($stripped, 'puskiet') || str_contains($stripped, 'puskie')) {
+        if (str_contains($stripped, 'puskie')) {
             return 'hardcover';
         }
         if (str_contains($stripped, 'kiet') || preg_match('/\bketi\b/u', $stripped) === 1) {

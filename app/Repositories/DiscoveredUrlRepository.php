@@ -69,6 +69,7 @@ final class DiscoveredUrlRepository
         int $shopBookId,
         ?int $runId = null,
         bool $isPartial = false,
+        bool $isConfirmedBook = false,
     ): DiscoveredUrl {
         $targetType = $isPartial ? 'product_partial' : 'product';
         $normalized = UrlUtils::normalize($url);
@@ -82,7 +83,10 @@ final class DiscoveredUrlRepository
             if ($existing->shop_book_id !== $shopBookId) {
                 $existing->shop_book_id = $shopBookId;
             }
-            if ($existing->url_type === 'unknown' || $existing->url_type === 'unreachable') {
+            // A listing alone does not undo the page's own "not a product" verdict:
+            // toys share the book categories and would be revived on every discover.
+            $isOverruled = $existing->url_type === 'non_product' && ($isConfirmedBook || !$isPartial);
+            if ($isOverruled || in_array($existing->url_type, ['unknown', 'unreachable'], true)) {
                 $existing->url_type = $targetType;
             } elseif ($existing->url_type === 'product_partial' && !$isPartial) {
                 $existing->url_type = 'product';
@@ -152,7 +156,7 @@ final class DiscoveredUrlRepository
     {
         return DB::table('scrape_failures')
             ->where('shop_id', $shopId)
-            ->whereIn('url', array_unique([$url, UrlUtils::normalize($url)]))
+            ->whereIn('url', [$url, UrlUtils::normalize($url)])
             ->where('lifecycle_state', 'new')
             ->update([
                 'lifecycle_state' => 'resolved',

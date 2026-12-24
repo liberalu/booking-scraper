@@ -15,7 +15,7 @@ final class ShopSettings
     private const int CONCURRENCY_MAX = 16;
 
     /**
-     * @var array<string, array<string, array{value: string, type: string}>>
+     * @var array<string, array<string, string>>
      */
     private static array $cache = [];
 
@@ -40,27 +40,27 @@ final class ShopSettings
 
     private static function float(string $shop, string $key, float $default): float
     {
-        $row = self::rows($shop)[$key] ?? null;
-        if ($row === null) {
+        $value = self::rows($shop)[$key] ?? null;
+        if ($value === null) {
             return $default;
         }
-        if (!is_numeric($row['value'])) {
+        if (!is_numeric($value)) {
             fwrite(STDERR, sprintf(
                 "  shop_settings.%s for %s is not numeric (%s) — using %s\n",
                 $key,
                 $shop,
-                $row['value'],
+                $value,
                 (string) $default,
             ));
 
             return $default;
         }
 
-        return (float) $row['value'];
+        return (float) $value;
     }
 
     /**
-     * @return array<string, array{value: string, type: string}>
+     * @return array<string, string>
      */
     private static function rows(string $shop): array
     {

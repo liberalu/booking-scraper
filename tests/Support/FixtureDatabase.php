@@ -38,9 +38,9 @@ final class FixtureDatabase
             $admin->exec('drop database if exists ' . self::name());
         }
 
-        $exists = (bool) $admin->query(
+        $exists = (bool) Typed::statement($admin->query(
             'select 1 from pg_database where datname = ' . $admin->quote(self::name()),
-        )->fetchColumn();
+        ))->fetchColumn();
 
         if (!$exists) {
             $admin->exec('create database ' . self::name());

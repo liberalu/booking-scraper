@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Tests\Support\Typed;
 
 final class IssueMetadataTest extends TestCase
 {
@@ -61,7 +62,7 @@ final class IssueMetadataTest extends TestCase
     private function sourceFiles(): array
     {
         $root = dirname(__DIR__, 2);
-        $files = (array) glob($root . '/bin/*');
+        $files = Typed::glob($root . '/bin/*');
         $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/app'));
         foreach ($iterator as $file) {
             if ($file instanceof SplFileInfo && $file->getExtension() === 'php') {

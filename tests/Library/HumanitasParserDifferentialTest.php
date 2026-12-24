@@ -6,6 +6,7 @@ namespace Tests\Library;
 
 use App\Parsers\Humanitas\Parser;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Typed;
 
 final class HumanitasParserDifferentialTest extends TestCase
 {
@@ -130,7 +131,7 @@ final class HumanitasParserDifferentialTest extends TestCase
 
             self::assertNull($result['format'], "dimensions leaked as format: {$dimension}");
             self::assertNull($result['cover_type']);
-            self::assertSame($dimension, $result['properties']['dimensions'] ?? null);
+            self::assertSame($dimension, Typed::array($result['properties'])['dimensions'] ?? null);
         }
     }
 
@@ -168,7 +169,7 @@ final class HumanitasParserDifferentialTest extends TestCase
         self::assertGreaterThan(0, $result['book_score'], 'score should still reflect the signals');
         self::assertContains(
             'blocked_non_lt_language',
-            array_column($result['book_score_reasons'], 'key'),
+            array_column(Typed::array($result['book_score_reasons']), 'key'),
         );
     }
 
@@ -190,7 +191,7 @@ final class HumanitasParserDifferentialTest extends TestCase
         $result = Parser::parseProductPage(self::fixture('product_with_book_info.html'));
 
         self::assertTrue($result['is_book_product']);
-        self::assertSame('Lietuvių', $result['properties']['language']);
+        self::assertSame('Lietuvių', Typed::array($result['properties'])['language']);
     }
 
     private function assertMatchesGolden(string $name, mixed $actual): void

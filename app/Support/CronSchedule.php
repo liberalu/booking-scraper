@@ -75,7 +75,7 @@ final class CronSchedule
 
         $utc = $now->setTimezone(new DateTimeZone('UTC'));
         $previous = (new CronExpression($expression))
-            ->getPreviousRunDate($utc, 0, allowCurrentDate: true);
+            ->getPreviousRunDate($utc, allowCurrentDate: true);
 
         return DateTimeImmutable::createFromInterface($previous)
             ->setTimezone(new DateTimeZone('UTC'));
@@ -89,7 +89,7 @@ final class CronSchedule
         $out = [
             'unknown' => [],
         ];
-        $tokens = preg_split('/\s+/', trim($args), -1, PREG_SPLIT_NO_EMPTY);
+        $tokens = preg_split('/\s+/', $args, -1, PREG_SPLIT_NO_EMPTY);
         foreach ($tokens !== false ? $tokens : [] as $token) {
 
             if ($token === '-a') {

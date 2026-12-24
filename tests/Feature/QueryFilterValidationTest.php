@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\FixtureDatabase;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 use Tests\TestCase;
 use Tests\UsesTestDatabase;
 
@@ -71,7 +72,7 @@ final class QueryFilterValidationTest extends TestCase
     #[Group('db')]
     public function testUrlItemStatusesStillFilterARunUrlList(): void
     {
-        $runId = DB::table('scrape_runs')->orderBy('id')->value('id');
+        $runId = Typed::int(DB::table('scrape_runs')->orderBy('id')->value('id'));
 
         $this->getJson("/api/runs/{$runId}/urls?status=pending")->assertOk();
         $this->getJson("/api/runs/{$runId}/urls?status=running")->assertUnprocessable();

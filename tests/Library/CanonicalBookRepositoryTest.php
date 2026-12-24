@@ -1,0 +1,366 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Library;
+
+use App\Models\ShopBook;
+use App\Repositories\CanonicalBookRepository;
+use App\Repositories\DatabaseRow;
+use App\Support\Database;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\TestDatabase;
+
+final class CanonicalBookRepositoryTest extends TestCase
+{
+    private const string ISBN = '9791234567896';
+
+    protected function setUp(): void
+    {
+        Database::boot(TestDatabase::dsn());
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        DB::rollBack();
+    }
+
+    /**
+     * @param list<mixed>           $entries
+     * @param array<string, string> $expected
+     */
+    #[DataProvider('isbnLists')]
+    public function testStoresEachIsbnWithItsOtherForm(array $entries, array $expected): void
+    {
+        $bookId = $this->upsert([
+            'isbns' => $entries,
+        ]);
+
+        self::assertEquals(
+            $expected,
+            DB::table('book_isbns')->where('book_id', $bookId)->pluck('isbn_type', 'isbn')->all(),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{list<mixed>, array<array-key, string>}>
+     */
+    public static function isbnLists(): iterable
+    {
+        yield 'thirteen digits' => [[[
+            'isbn' => '978-0-306-40615-7',
+            'type' => 'ebook',
+        ]], [
+            '9780306406157' => 'ebook',
+            '0306406152' => 'isbn10',
+        ]];
+        yield 'ten digits' => [['0306406152'], [
+            '0306406152' => 'unknown',
+            '9780306406157' => 'isbn13',
+        ]];
+        yield 'no ten-digit form' => [[self::ISBN], [
+            self::ISBN => 'unknown',
+        ]];
+        yield 'blank type' => [[[
+            'isbn' => self::ISBN,
+            'type' => '',
+        ]], [
+            self::ISBN => 'unknown',
+        ]];
+        yield 'blank isbn' => [['', self::ISBN], [
+            self::ISBN => 'unknown',
+        ]];
+        yield 'the first mention sets the type' => [[
+            [
+                'isbn' => self::ISBN,
+                'type' => 'ebook',
+            ],
+            [
+                'isbn' => self::ISBN,
+                'type' => 'audio',
+            ],
+        ], [
+            self::ISBN => 'ebook',
+        ]];
+    }
+
+    public function testNewBookKeepsItsSourceSeriesAndTexts(): void
+    {
+        $subjects = ['Romanas "Altorių šešėly"', 'a\b'];
+
+        $row = $this->book($this->upsert([
+            'series' => '  Lietuvių klasika ',
+            'publisher' => '   ',
+            'subjects' => $subjects,
+        ]));
+
+        self::assertSame('shop_inferred', $row->string('data_source'));
+        self::assertFalse($row->bool('upcoming_release'));
+        self::assertNull($row->nullableInt('publisher_id'));
+        self::assertSame(
+            'Lietuvių klasika',
+            DB::table('series')->where('id', $row->int('series_id'))->value('title'),
+        );
+        self::assertSame(
+            $subjects,
+            json_decode(DatabaseRow::from(DB::selectOne(
+                'select array_to_json(subjects) as subjects from books where id = ?',
+                [$row->int('id')],
+            ))->string('subjects')),
+        );
+    }
+
+    public function testAnUpcomingReleaseIsStoredAsOne(): void
+    {
+        self::assertTrue($this->book($this->upsert([
+            'upcoming_release' => true,
+        ]))->bool('upcoming_release'));
+    }
+
+    /**
+     * @param array<string, string> $incoming
+     */
+    #[DataProvider('sources')]
+    public function testOnlyTheNationalLibraryTakesOverAShopInferredBook(
+        string $current,
+        array $incoming,
+        string $expectedSource,
+        ?string $expectedCode,
+    ): void {
+        $bookId = $this->upsert([
+            'data_source' => $current,
+            'isbns' => [self::ISBN],
+        ]);
+
+        self::assertSame($bookId, $this->upsert([
+            'title' => 'Naujas',
+            'isbns' => [self::ISBN],
+            ...$incoming,
+        ]));
+
+        $row = $this->book($bookId);
+        self::assertSame('Naujas', $row->string('title'));
+        self::assertSame($expectedSource, $row->string('data_source'));
+        self::assertSame($expectedCode, $row->nullableString('libis_code'));
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, string>, string, string|null}>
+     */
+    public static function sources(): iterable
+    {
+        $library = [
+            'data_source' => 'ibiblioteka',
+            'libis_code' => 'TEST-LIBIS-1',
+        ];
+        yield 'library over shop' => ['shop_inferred', $library, 'ibiblioteka', 'TEST-LIBIS-1'];
+        yield 'library over manual' => ['manual', $library, 'manual', 'TEST-LIBIS-1'];
+        yield 'shop over shop' => ['shop_inferred', [
+            'data_source' => 'shop_inferred',
+        ], 'shop_inferred', null];
+        yield 'shop over manual' => ['manual', [
+            'data_source' => 'shop_inferred',
+        ], 'manual', null];
+    }
+
+    public function testALibraryRecordTakesOverTheShopBooksCanonicalThatOwnsItsIsbn(): void
+    {
+        $libraryId = $this->upsert([
+            'data_source' => 'ibiblioteka',
+            'libis_code' => 'TEST-LIBIS-1',
+        ]);
+        $inferredId = $this->upsert([
+            'isbns' => [self::ISBN],
+        ]);
+        $shopBookId = $this->linkedShopBook($inferredId);
+
+        self::assertSame($libraryId, $this->upsert([
+            'title' => 'Bibliotekos knyga',
+            'data_source' => 'ibiblioteka',
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+        ]));
+
+        self::assertSame('Bibliotekos knyga', $this->book($libraryId)->string('title'));
+        self::assertSame($libraryId, DB::table('book_isbns')->where('isbn', self::ISBN)->value('book_id'));
+        self::assertSame($libraryId, DB::table('shop_books')->where('id', $shopBookId)->value('book_id'));
+        self::assertFalse(DB::table('books')->where('id', $inferredId)->exists());
+    }
+
+    public function testAManualBookGivesUpItsIsbnButIsNotDeleted(): void
+    {
+        $libraryId = $this->upsert([
+            'data_source' => 'ibiblioteka',
+            'libis_code' => 'TEST-LIBIS-1',
+        ]);
+        $manualId = $this->upsert([
+            'data_source' => 'manual',
+            'isbns' => [self::ISBN],
+        ]);
+
+        self::assertSame($libraryId, $this->upsert([
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+        ]));
+        self::assertTrue(DB::table('books')->where('id', $manualId)->exists());
+    }
+
+    public function testAnIsbnSharedByTwoLibraryRecordsStaysWithItsOwner(): void
+    {
+        $this->upsert([
+            'libis_code' => 'TEST-LIBIS-1',
+        ]);
+        $ownerId = $this->upsert([
+            'libis_code' => 'TEST-LIBIS-2',
+            'isbns' => [self::ISBN],
+        ]);
+
+        self::assertSame($ownerId, $this->upsert([
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+        ]));
+    }
+
+    public function testAnUpdateFillsAMissingPublisherButKeepsAKnownOneAndTheLibraryCode(): void
+    {
+        $bookId = $this->upsert([
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+        ]);
+
+        foreach (['Pirmoji leidykla', 'Antroji leidykla'] as $publisher) {
+            $this->upsert([
+                'publisher' => $publisher,
+                'libis_code' => 'TEST-LIBIS-2',
+                'isbns' => [self::ISBN],
+            ]);
+            $row = $this->book($bookId);
+
+            self::assertSame('TEST-LIBIS-1', $row->string('libis_code'));
+            self::assertSame(
+                'Pirmoji leidykla',
+                DB::table('publishers')->where('id', $row->int('publisher_id'))->value('name'),
+            );
+        }
+    }
+
+    public function testANewAuthorIsStoredNormalised(): void
+    {
+        $bookId = $this->upsert([
+            'authors' => [[
+                'name' => ' ŽEMAITĖ TESTINĖ , ',
+            ]],
+        ]);
+
+        self::assertEquals([[
+            'name' => 'ŽEMAITĖ TESTINĖ ,',
+            'normalized_name' => 'žemaitė testinė',
+            'libis_code' => null,
+            'role' => 'author',
+            'position' => 0,
+        ]], $this->authors($bookId));
+    }
+
+    public function testAnAuthorIsRecognisedByNameAndThenByLibraryCode(): void
+    {
+        $author = [
+            'name' => 'Testinis, Jonas',
+        ];
+        $first = $this->upsert([
+            'authors' => [$author],
+        ]);
+        $second = $this->upsert([
+            'authors' => [[
+                'name' => 'testinis jonas',
+                'libis_code' => 'TEST-AUTHOR-1',
+            ]],
+        ]);
+        $third = $this->upsert([
+            'authors' => [[
+                'name' => 'Visai kita rašyba',
+                'libis_code' => 'TEST-AUTHOR-1',
+            ]],
+        ]);
+
+        foreach ([$first, $second, $third] as $bookId) {
+            self::assertEquals([[
+                'name' => 'Testinis, Jonas',
+                'normalized_name' => 'testinis jonas',
+                'libis_code' => 'TEST-AUTHOR-1',
+                'role' => 'author',
+                'position' => 0,
+            ]], $this->authors($bookId));
+        }
+    }
+
+    public function testAReorderedAuthorMovesOnlyInTheUpdatedBook(): void
+    {
+        $author = static fn (int $position): array => [[
+            'name' => 'Testinis, Jonas',
+            'position' => $position,
+        ]];
+        $other = $this->upsert([
+            'authors' => $author(1),
+        ]);
+        $bookId = $this->upsert([
+            'isbns' => [self::ISBN],
+            'authors' => $author(2),
+        ]);
+
+        $this->upsert([
+            'isbns' => [self::ISBN],
+            'authors' => $author(3),
+        ]);
+
+        self::assertSame([3], array_column($this->authors($bookId), 'position'));
+        self::assertSame([1], array_column($this->authors($other), 'position'));
+    }
+
+    /**
+     * @param array<string, mixed> $item
+     */
+    private function upsert(array $item): int
+    {
+        return (new CanonicalBookRepository())->upsert($item + [
+            'title' => 'Knyga',
+            'data_source' => 'shop_inferred',
+        ]);
+    }
+
+    private function linkedShopBook(int $bookId): int
+    {
+        $shopId = DB::table('shops')->insertGetId([
+            'name' => 'canonical-book-test',
+            'base_url' => 'https://canonical-book.test',
+        ], 'id');
+
+        return ShopBook::forceCreate([
+            'shop_id' => $shopId,
+            'url' => 'https://canonical-book.test/a',
+            'title' => 'Knyga',
+            'book_id' => $bookId,
+        ])->id;
+    }
+
+    private function book(int $id): DatabaseRow
+    {
+        return DatabaseRow::from(DB::table('books')->where('id', $id)->first());
+    }
+
+    /**
+     * @return list<array<mixed>>
+     */
+    private function authors(int $bookId): array
+    {
+        return array_values(DB::table('book_authors')
+            ->join('authors', 'authors.id', '=', 'book_authors.author_id')
+            ->where('book_id', $bookId)
+            ->orderBy('position')
+            ->get(['name', 'normalized_name', 'libis_code', 'role', 'position'])
+            ->map(static fn (object $row): array => get_object_vars($row))
+            ->all());
+    }
+}

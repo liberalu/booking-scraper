@@ -10,6 +10,7 @@ use Illuminate\Support\Sleep;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 /**
  * Interrupts a real `bin/crawl scan` and resumes it, against a fake FlareSolverr.
@@ -33,7 +34,7 @@ final class ScanResumeEndToEndTest extends TestCase
         Database::boot($this->dsn());
         $existing = DB::table('shops')->where('name', 'humanitas')->value('id');
         $this->createdShop = $existing === null;
-        $this->shopId = (int) ($existing ?? DB::table('shops')->insertGetId(
+        $this->shopId = Typed::int($existing ?? DB::table('shops')->insertGetId(
             [
                 'name' => 'humanitas',
                 'base_url' => 'https://www.humanitas.lt',
@@ -46,7 +47,7 @@ final class ScanResumeEndToEndTest extends TestCase
             'value' => '0',
             'type' => 'float',
         ]);
-        $this->lastRunId = (int) DB::table('scrape_runs')->max('id');
+        $this->lastRunId = Typed::int(DB::table('scrape_runs')->max('id') ?? 0);
 
         $this->hits = (string) tempnam(sys_get_temp_dir(), 'flare-hits-');
         $socket = stream_socket_server('tcp://127.0.0.1:0');
@@ -100,7 +101,7 @@ final class ScanResumeEndToEndTest extends TestCase
         self::assertSame('failed', $run->status);
         self::assertGreaterThan(20, $this->countItems('pending'));
 
-        $resume = $this->crawl("--adopt-run-id={$run->id}");
+        $resume = $this->crawl('--adopt-run-id=' . Typed::int($run->id));
         $resume->mustRun();
 
         $run = DB::table('scrape_runs')->where('id', '>', $this->lastRunId)->sole();

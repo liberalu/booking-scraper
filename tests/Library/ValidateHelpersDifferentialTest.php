@@ -7,24 +7,28 @@ namespace Tests\Library;
 use App\Support\ValidationRules;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Typed;
 
+/**
+ * @phpstan-type Golden array{tokenize: list<array{input: string, tokens: list<string>}>, slug_title: list<array{slug: string, title: string, should_flag: bool, diacritic_lossy: bool}>, non_book_title: list<array{title: string, result: bool}>, non_book_categories: list<array{categories: list<string>, result: bool}>, url_alias: list<array{canon: string, alias: string, genuine: bool}>}
+ */
 final class ValidateHelpersDifferentialTest extends TestCase
 {
     /**
-     * @return iterable<mixed>
+     * @return iterable<string, array{string, list<string>}>
      */
     public static function tokenizeCases(): iterable
     {
         foreach (self::golden()['tokenize'] as $i => $case) {
-            yield "case {$i}: " . mb_substr((string) $case['input'], 0, 40) => [
-                (string) $case['input'],
+            yield "case {$i}: " . mb_substr($case['input'], 0, 40) => [
+                $case['input'],
                 $case['tokens'],
             ];
         }
     }
 
     /**
-     * @param array<mixed> $expected
+     * @param list<string> $expected
      */
     #[DataProvider('tokenizeCases')]
     public function testTokenizeMatchesPython(string $input, array $expected): void
@@ -37,16 +41,16 @@ final class ValidateHelpersDifferentialTest extends TestCase
     }
 
     /**
-     * @return iterable<mixed>
+     * @return iterable<string, array{string, string, bool, bool}>
      */
     public static function slugTitleCases(): iterable
     {
         foreach (self::golden()['slug_title'] as $i => $case) {
-            yield "case {$i}: " . mb_substr((string) $case['slug'], 0, 40) => [
-                (string) $case['slug'],
-                (string) $case['title'],
-                (bool) $case['should_flag'],
-                (bool) $case['diacritic_lossy'],
+            yield "case {$i}: " . mb_substr($case['slug'], 0, 40) => [
+                $case['slug'],
+                $case['title'],
+                $case['should_flag'],
+                $case['diacritic_lossy'],
             ];
         }
     }
@@ -71,12 +75,12 @@ final class ValidateHelpersDifferentialTest extends TestCase
     }
 
     /**
-     * @return iterable<mixed>
+     * @return iterable<string, array{string, bool}>
      */
     public static function nonBookTitleCases(): iterable
     {
         foreach (self::golden()['non_book_title'] as $i => $case) {
-            yield "case {$i}" => [(string) $case['title'], (bool) $case['result']];
+            yield "case {$i}" => [$case['title'], $case['result']];
         }
     }
 
@@ -87,17 +91,17 @@ final class ValidateHelpersDifferentialTest extends TestCase
     }
 
     /**
-     * @return iterable<mixed>
+     * @return iterable<string, array{list<string>, bool}>
      */
     public static function nonBookCategoryCases(): iterable
     {
         foreach (self::golden()['non_book_categories'] as $i => $case) {
-            yield "case {$i}" => [$case['categories'], (bool) $case['result']];
+            yield "case {$i}" => [$case['categories'], $case['result']];
         }
     }
 
     /**
-     * @param array<mixed> $categories
+     * @param list<string> $categories
      */
     #[DataProvider('nonBookCategoryCases')]
     public function testNonBookCategoriesMatchPython(array $categories, bool $expected): void
@@ -106,15 +110,15 @@ final class ValidateHelpersDifferentialTest extends TestCase
     }
 
     /**
-     * @return iterable<mixed>
+     * @return iterable<string, array{string, string, bool}>
      */
     public static function urlAliasCases(): iterable
     {
         foreach (self::golden()['url_alias'] as $i => $case) {
             yield "case {$i}" => [
-                (string) $case['canon'],
-                (string) $case['alias'],
-                (bool) $case['genuine'],
+                $case['canon'],
+                $case['alias'],
+                $case['genuine'],
             ];
         }
     }
@@ -146,16 +150,12 @@ final class ValidateHelpersDifferentialTest extends TestCase
     }
 
     /**
-     * @return array<mixed>
+     * @return Golden
      */
     private static function golden(): array
     {
-        static $golden = null;
-        $golden ??= json_decode(
-            (string) file_get_contents(__DIR__ . '/../golden/validate_predicates.json'),
-            true,
-            flags: JSON_THROW_ON_ERROR,
-        );
+        /** @var Golden $golden */
+        $golden = Typed::json(Typed::file(__DIR__ . '/../golden/validate_predicates.json'));
 
         return $golden;
     }

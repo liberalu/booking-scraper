@@ -27,6 +27,7 @@ final class Parser implements DiscoveryParser, ProductParser
     private const string NEW_PRICE = '/<div\s+class="new-price"[^>]*>(.*?)<\/div>/si';
     private const string OLD_PRICE = '/<strong[^>]*\bclass="[^"]*\bold-price\b[^"]*"[^>]*>(.*?)<\/strong>/si';
     private const string STOCK = '/<div\s+class="(instock|outstock)\s+stock-status/i';
+    private const string IN_STOCK = '/(?:^|\/)InStock$/i';
     private const string NOT_FOR_SALE = '/neparduodama/i';
     private const string SPEC_ROW = '/<td\s+class="title"[^>]*>\s*([^<]+?)\s*:?\s*<\/td>\s*'
         . '<td\s+class="value"[^>]*>(.*?)<\/td>/si';
@@ -51,6 +52,10 @@ final class Parser implements DiscoveryParser, ProductParser
         }
 
         if (str_ends_with($root->tagName, 'sitemapindex')) {
+            if ($fetchChild === null) {
+                return [];
+            }
+
             $urls = [];
             $xpath = new DOMXPath($doc);
             $xpath->registerNamespace('s', self::SITEMAP_NS);
@@ -62,9 +67,6 @@ final class Parser implements DiscoveryParser, ProductParser
             foreach ($nodes as $node) {
                 $loc = trim($node->nodeValue ?? '');
                 if ($loc === '' || !str_contains($loc, 'sitemap_product')) {
-                    continue;
-                }
-                if ($fetchChild === null) {
                     continue;
                 }
                 $urls = [...$urls, ...self::parseUrlset($fetchChild($loc))];
@@ -98,30 +100,24 @@ final class Parser implements DiscoveryParser, ProductParser
                 continue;
             }
             $url = $link[1];
-            if (isset($seen[$url])) {
+            if (in_array($url, $seen, true)) {
                 continue;
             }
-            $seen[$url] = true;
+            $seen[] = $url;
 
             $title = self::unescape(self::scalarString($data['name'] ?? null));
             if ($title === null) {
                 continue;
             }
 
-            $priceOriginal = self::normalizePrice(self::scalarString($data['price'] ?? null));
-
             $price = preg_match(self::NEW_PRICE, $card, $new) === 1
                 ? self::normalizePrice($new[1])
                 : null;
-            if (preg_match(self::OLD_PRICE, $card, $old) === 1) {
-                $fromOld = self::normalizePrice($old[1]);
-                if ($fromOld !== null) {
-                    $priceOriginal = $fromOld;
-                }
-            }
+            $priceOriginal = preg_match(self::OLD_PRICE, $card, $old) === 1
+                ? self::normalizePrice($old[1])
+                : null;
             if ($price === null) {
-                $price = $priceOriginal;
-
+                $price = $priceOriginal ?? self::trackingPrice(self::scalarString($data['price'] ?? null));
                 $priceOriginal = null;
             }
 
@@ -169,7 +165,7 @@ final class Parser implements DiscoveryParser, ProductParser
     public static function parseProductPage(string $html): array
     {
         $data = [
-            'title' => null,
+            'title' => self::pageTitle($html),
             'description' => null,
             'price' => null,
             'price_original' => null,
@@ -188,8 +184,8 @@ final class Parser implements DiscoveryParser, ProductParser
             'narrator' => null,
             'translator' => null,
             'schema_types' => [],
-            'is_book_product' => false,
-            'book_score' => 0,
+            'is_book_product' => null,
+            'book_score' => null,
             'book_score_reasons' => [],
             'type' => 'book',
             'planned_availability_date' => null,
@@ -199,17 +195,6 @@ final class Parser implements DiscoveryParser, ProductParser
 
         if (preg_match(self::TRACKING_DATA, $html, $tracking) === 1) {
             $data['sku'] = $tracking[1];
-        }
-
-        if (preg_match('/<h1[^>]*>\s*([^<]+?)\s*<\/h1>/i', $html, $h1) === 1) {
-            $data['title'] = self::unescape($h1[1]);
-        } else {
-            $ogTitle = self::metaContent($html, 'og:title');
-            if ($ogTitle !== null) {
-                $ogTitle = preg_replace('/\s*\|\s*Patogupirkti\.lt\s*$/u', '', $ogTitle) ?? $ogTitle;
-                $ogTitle = preg_replace('/\s+-\s+[^-]+$/u', '', $ogTitle) ?? $ogTitle;
-            }
-            $data['title'] = $ogTitle;
         }
 
         $author = self::itempropText($html, 'author');
@@ -235,17 +220,13 @@ final class Parser implements DiscoveryParser, ProductParser
         $priceRaw = self::itempropText($html, 'price');
         if ($priceRaw !== null) {
 
-            $data['price'] = self::normalizePrice($priceRaw . ' €');
-            if ($data['price'] === null) {
-                $trimmedPrice = trim($priceRaw);
-                $data['price'] = $trimmedPrice === '' ? null : $trimmedPrice;
-            }
+            $data['price'] = self::normalizePrice($priceRaw . ' €') ?? $priceRaw;
         }
 
         $availability = self::itempropText($html, 'availability')
             ?? self::itempropAttribute($html, 'availability');
         if ($availability !== null) {
-            $data['in_stock'] = strtolower(trim($availability)) === 'instock';
+            $data['in_stock'] = preg_match(self::IN_STOCK, $availability) === 1;
         } elseif (preg_match(self::NOT_FOR_SALE, $html) === 1) {
 
             $data['in_stock'] = false;
@@ -312,6 +293,21 @@ final class Parser implements DiscoveryParser, ProductParser
         return $data;
     }
 
+    private static function pageTitle(string $html): ?string
+    {
+        if (preg_match('/<h1[^>]*>\s*([^<]+?)\s*<\/h1>/i', $html, $h1) === 1) {
+            return self::unescape($h1[1]);
+        }
+
+        $ogTitle = self::metaContent($html, 'og:title');
+        if ($ogTitle === null) {
+            return null;
+        }
+        $ogTitle = preg_replace('/\s*\|\s*Patogupirkti\.lt\s*$/u', '', $ogTitle) ?? $ogTitle;
+
+        return preg_replace('/\s+-\s+[^-]+$/u', '', $ogTitle) ?? $ogTitle;
+    }
+
     /**
      * @return list<string>
      */
@@ -350,14 +346,14 @@ final class Parser implements DiscoveryParser, ProductParser
             return [];
         }
 
-        return count($parts) > 1 ? array_slice($parts, 1) : [];
+        return array_slice($parts, 1);
     }
 
     private static function itempropText(string $html, string $prop): ?string
     {
         $pattern = sprintf(
             '/itemprop=["\'][^"\']*\b%s\b[^"\']*["\'][^>]*>\s*([^<]*)/i',
-            preg_quote($prop, '/'),
+            $prop,
         );
 
         return preg_match($pattern, $html, $m) === 1 ? self::unescape($m[1]) : null;
@@ -367,7 +363,7 @@ final class Parser implements DiscoveryParser, ProductParser
     {
         $pattern = sprintf(
             '/itemprop=["\'][^"\']*\b%s\b[^"\']*["\'][^>]*(?:content|href)=["\']([^"\']*)["\']/i',
-            preg_quote($prop, '/'),
+            $prop,
         );
 
         return preg_match($pattern, $html, $m) === 1 ? self::unescape($m[1]) : null;
@@ -382,10 +378,9 @@ final class Parser implements DiscoveryParser, ProductParser
 
         $out = [];
         foreach ($rows as $row) {
-            $label = rtrim(trim(self::unescape($row[1]) ?? ''), ':');
-            $label = trim($label);
-            $value = self::unescape(preg_replace('/<[^>]+>/', ' ', $row[2]) ?? $row[2]);
-            if ($label !== '' && $value !== null && $value !== '') {
+            $label = trim(rtrim(self::unescape($row[1]) ?? '', ':'));
+            $value = self::unescape(preg_replace('/<[^>]+>/', ' ', $row[2]));
+            if ($value !== null) {
                 $out[$label] = $value;
             }
         }
@@ -414,7 +409,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
         return array_values(array_filter(
             $names,
-            static fn (string $n): bool => mb_strtolower($n, 'UTF-8') !== self::BREADCRUMB_ROOT,
+            static fn (string $n): bool => strtolower($n) !== self::BREADCRUMB_ROOT,
         ));
     }
 
@@ -422,10 +417,20 @@ final class Parser implements DiscoveryParser, ProductParser
     {
         $pattern = sprintf(
             '/<meta[^>]+property=["\']%s["\'][^>]+content=["\']([^"\']*)["\']/i',
-            preg_quote($property, '/'),
+            $property,
         );
 
         return preg_match($pattern, $html, $m) === 1 ? self::unescape($m[1]) : null;
+    }
+
+    /**
+     * The tracking data gives a bare number ("15.39"), and 0.00 when the shop has no price.
+     */
+    private static function trackingPrice(?string $raw): ?string
+    {
+        $value = str_replace([' ', '€', ','], ['', '', '.'], $raw ?? '');
+
+        return is_numeric($value) && preg_match('/[1-9]/', $value) === 1 ? $value : null;
     }
 
     private static function normalizePrice(?string $raw): ?string
@@ -457,9 +462,8 @@ final class Parser implements DiscoveryParser, ProductParser
         if ($value === null) {
             return null;
         }
-        $trimmed = trim($value);
 
-        return preg_match('/^-?\d+$/', $trimmed) === 1 ? (int) $trimmed : null;
+        return preg_match('/^-?\d+$/', $value) === 1 ? (int) $value : null;
     }
 
     private static function scalarString(mixed $value): ?string
@@ -474,15 +478,15 @@ final class Parser implements DiscoveryParser, ProductParser
     private static function loadXml(string $xml): ?DOMDocument
     {
 
-        if (trim($xml) === '') {
+        if ($xml === '') {
             return null;
         }
 
         $doc = new DOMDocument();
         $previous = libxml_use_internal_errors(true);
-        $ok = $doc->loadXML($xml);
+        $loaded = $doc->loadXML($xml);
         libxml_use_internal_errors($previous);
 
-        return ($ok && $doc->documentElement instanceof DOMElement) ? $doc : null;
+        return $loaded ? $doc : null;
     }
 }

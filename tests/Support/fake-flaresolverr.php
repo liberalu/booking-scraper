@@ -18,13 +18,14 @@ if (($body['cmd'] ?? null) !== 'request.get') {
     return;
 }
 
-file_put_contents((string) getenv('FAKE_FLARE_LOG'), $body['url'] . "\n", FILE_APPEND | LOCK_EX);
+$url = is_string($body['url'] ?? null) ? $body['url'] : '';
+file_put_contents((string) getenv('FAKE_FLARE_LOG'), $url . "\n", FILE_APPEND | LOCK_EX);
 time_nanosleep(0, 40_000_000);
 echo json_encode([
     'status' => 'ok',
     'solution' => [
         'status' => 200,
-        'url' => $body['url'],
+        'url' => $url,
         'response' => '<html><head><title>Puodelis</title></head><body><h1>Puodelis</h1></body></html>',
         'headers' => [],
     ],

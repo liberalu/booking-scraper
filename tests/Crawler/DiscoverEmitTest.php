@@ -14,6 +14,8 @@ use ReflectionClass;
 use RoachPHP\Http\Request;
 use RoachPHP\Http\Response;
 use RoachPHP\ItemPipeline\ItemInterface;
+use RoachPHP\Spider\ParseResult;
+use Tests\Support\Typed;
 
 final class DiscoverEmitTest extends TestCase
 {
@@ -30,8 +32,8 @@ final class DiscoverEmitTest extends TestCase
         self::assertSame('url', $items[0]['kind']);
         self::assertSame('category', $items[0]['source']);
         self::assertSame('book', $items[1]['kind']);
-        self::assertSame('A Book', $items[1]['parsed']['title']);
-        self::assertSame('12.34', $items[1]['parsed']['price']);
+        self::assertSame('A Book', Typed::array($items[1]['parsed'])['title']);
+        self::assertSame('12.34', Typed::array($items[1]['parsed'])['price']);
     }
 
     public function testRelativeUrlsAreAbsolutisedAgainstBaseUrl(): void
@@ -150,7 +152,7 @@ final class DiscoverEmitTest extends TestCase
             'price' => '1.00',
         ]]);
 
-        self::assertTrue($items[1]['parsed']['in_stock']);
+        self::assertTrue(Typed::array($items[1]['parsed'])['in_stock']);
     }
 
     public function testPageOneEnqueuesEveryRemainingPageUpfront(): void
@@ -244,7 +246,7 @@ final class DiscoverEmitTest extends TestCase
         foreach ($spider->parseSitemap($response) as $result) {
             $value = $result->value();
             if ($value instanceof ItemInterface) {
-                $urls[] = $value->get('url');
+                $urls[] = Typed::string($value->get('url'));
                 self::assertSame('sitemap', $value->get('source'));
             }
         }
@@ -264,7 +266,7 @@ final class DiscoverEmitTest extends TestCase
                     'titleView' => 'T',
                 ]],
             ],
-        ]);
+        ], JSON_THROW_ON_ERROR);
 
         self::assertSame(
             ['https://ibiblioteka.lt/metis-api/bibliographic-records/public/7', 100, 200],
@@ -297,21 +299,35 @@ final class DiscoverEmitTest extends TestCase
 
     /**
      * @param array<mixed> $products
-     * @return array<mixed>
+     * @return list<array<string, mixed>>
      */
     private function emit(DiscoverSpider $spider, array $products): array
     {
         $method = (new ReflectionClass($spider))->getMethod('emitProducts');
         $out = [];
-        foreach ($method->invoke($spider, $products) as $result) {
-
+        foreach ($this->results($method->invoke($spider, $products)) as $result) {
             $value = $result->value();
             if ($value instanceof ItemInterface) {
-                $out[] = $value->all();
+                $out[] = Typed::map($value->all());
             }
         }
 
         return $out;
+    }
+
+    /**
+     * @return list<ParseResult>
+     */
+    private function results(mixed $generator): array
+    {
+        self::assertIsIterable($generator);
+        $results = [];
+        foreach ($generator as $result) {
+            self::assertInstanceOf(ParseResult::class, $result);
+            $results[] = $result;
+        }
+
+        return $results;
     }
 
     /**
@@ -324,8 +340,7 @@ final class DiscoverEmitTest extends TestCase
         ]);
         $method = (new ReflectionClass($spider))->getMethod('enqueueRemainingPages');
         $pages = [];
-        foreach ($method->invoke($spider, $total) as $result) {
-
+        foreach ($this->results($method->invoke($spider, $total)) as $result) {
             $value = $result->value();
             if ($value instanceof Request) {
                 parse_str((string) parse_url($value->getUri(), PHP_URL_QUERY), $query);
@@ -376,7 +391,7 @@ final class DiscoverEmitTest extends TestCase
         foreach ($spider->parseIbiblioteka(new Response(new PsrResponse(200, [], $body), $request)) as $result) {
             $value = $result->value();
             $out[] = $value instanceof ItemInterface
-                ? $value->get('url')
+                ? Typed::string($value->get('url'))
                 : IbibliotekaApiUrls::parseParams($value->getUri())[0];
         }
 

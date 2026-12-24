@@ -26,15 +26,15 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         '340' => 'editor',
         '220' => 'compiler',
     ];
-    private const string PAGES = '/(\d+)\s*(?:p\b|psl\.)/u';
+    private const string PAGES = '/\d+(?=\s*(?:p\b|psl\.))/u';
 
     /**
      * "173, [2] p.": the numbered pages, then the unnumbered ones. Some records spell p. or с. in Cyrillic.
      */
-    private const string PAGES_WITH_UNNUMBERED = '/(\d+)\]?(?:\s*,\s*\[?\d+\])*\s*[pрс]\b/u';
+    private const string PAGES_WITH_UNNUMBERED = '/\d+(?=\]?(?:\s*,\s*\[?\d+\])*\s*[pрс]\b)/u';
 
     private const string DURATION = '/\d+\s*(?:val|min|sek)\.?(?:[^)]*)/u';
-    private const string YEAR = '/\b(1[89]\d{2}|20\d{2})\b/';
+    private const string YEAR = '/\b(?:1[89]\d{2}|20\d{2})\b/';
     private const string DIMENSIONS = '/(\d+)\s*cm/u';
     private const array AUDIO_KEYWORDS = ['mp3', 'audio', 'val.,', 'min.,'];
 
@@ -43,14 +43,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
      */
     public static function parseSearchResponse(string $json): array
     {
-        $data = json_decode($json, true);
-        if (!is_array($data)) {
-            return [
-                'products' => [],
-                'total' => null,
-            ];
-        }
-
+        $data = self::map(json_decode($json, true));
         $results = self::map($data['results'] ?? null);
         $items = self::listOfMaps($results['content'] ?? null);
 
@@ -62,7 +55,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             }
 
             [$year, $publisher] = self::parsePublicationView($item['publicationView'] ?? '');
-            [$bookType, $bookFormat] = self::inferTypeAndFormat($item['publicationFormat'] ?? null, '');
+            $bookType = self::inferType($item['publicationFormat'] ?? null, '');
 
             $products[] = [
                 'url' => self::COVER_BASE . self::DETAIL_PATH . $id,
@@ -72,7 +65,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
                 'year' => $year,
                 'publisher' => $publisher,
                 'type' => $bookType,
-                'format' => $bookFormat,
+                'format' => $bookType === 'book' ? null : $bookType,
 
                 'is_book_product' => true,
                 'book_score' => 5,
@@ -127,7 +120,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         $raw = self::map($raw);
         $physical = self::scalarString($raw['allPhysicalAttributes'] ?? null) ?? '';
         $pubFormat = self::nonEmptyString($raw['publicationFormat'] ?? null);
-        [$bookType] = self::inferTypeAndFormat($pubFormat, $physical);
+        $bookType = self::inferType($pubFormat, $physical);
 
         $pages = null;
         $duration = null;
@@ -140,7 +133,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
                 // What follows "+" or "(" describes an insert, not the book.
                 $book = substr($physical, 0, strcspn($physical, '+('));
                 $pages = preg_match(self::PAGES, $physical, $m) === 1
-                    || preg_match(self::PAGES_WITH_UNNUMBERED, $book, $m) === 1 ? (int) $m[1] : null;
+                    || preg_match(self::PAGES_WITH_UNNUMBERED, $book, $m) === 1 ? (int) $m[0] : null;
             }
         }
 
@@ -152,7 +145,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         $year = null;
         if (is_string($raw['publicationDate'] ?? null)
             && preg_match(self::YEAR, $raw['publicationDate'], $m) === 1) {
-            $year = (int) $m[1];
+            $year = (int) $m[0];
         }
 
         $isbns = [];
@@ -285,7 +278,6 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
     private static function extractAuthors(array $raw): array
     {
         $out = [];
-        $seen = [];
         $rolePosition = [];
 
         foreach (is_array($raw['authorViews'] ?? null) ? $raw['authorViews'] : [] as $view) {
@@ -300,12 +292,11 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             }
             $code = self::nonEmptyString($view['code'] ?? null);
             $key = 'author|' . ($code ?? $name);
-            if (isset($seen[$key])) {
+            if (isset($out[$key])) {
                 continue;
             }
-            $seen[$key] = true;
             $position = $rolePosition['author'] ?? 0;
-            $out[] = [
+            $out[$key] = [
                 'name' => $name,
                 'libis_code' => $code,
                 'role' => 'author',
@@ -332,12 +323,11 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
                     continue;
                 }
                 $key = $role . '|' . ($code ?? $name);
-                if (isset($seen[$key])) {
+                if (isset($out[$key])) {
                     continue;
                 }
-                $seen[$key] = true;
                 $position = $rolePosition[$role] ?? 0;
-                $out[] = [
+                $out[$key] = [
                     'name' => $name,
                     'libis_code' => $code,
                     'role' => $role,
@@ -347,7 +337,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             }
         }
 
-        return $out;
+        return array_values($out);
     }
 
     /**
@@ -355,11 +345,11 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
      */
     private static function parsePublicationView(mixed $view): array
     {
-        if (!is_string($view) || $view === '') {
+        if (!is_string($view)) {
             return [null, null];
         }
 
-        $year = preg_match(self::YEAR, $view, $m) === 1 ? (int) $m[1] : null;
+        $year = preg_match(self::YEAR, $view, $m) === 1 ? (int) $m[0] : null;
 
         $publisher = null;
         if (str_contains($view, ':')) {
@@ -375,42 +365,27 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         return [$year, $publisher];
     }
 
-    /**
-     * @return array{string, string|null}
-     */
-    private static function inferTypeAndFormat(mixed $pubFormat, string $physical): array
+    private static function inferType(mixed $pubFormat, string $physical): string
     {
-        $lower = mb_strtolower($physical, 'UTF-8');
-
         if ($pubFormat === 'SOUND') {
-            return ['audio', 'audio'];
+            return 'audio';
         }
         if ($pubFormat === 'ELECTRONIC') {
+            $lower = strtolower($physical);
             foreach (self::AUDIO_KEYWORDS as $keyword) {
                 if (str_contains($lower, $keyword)) {
-                    return ['audio', 'audio'];
+                    return 'audio';
                 }
             }
 
-            return ['ebook', 'ebook'];
+            return 'ebook';
         }
 
-        if (str_contains($lower, 'kietais viršeliais') || str_contains($lower, 'kieti viršeliai')) {
-            return ['book', 'Kieti viršeliai'];
-        }
-        if (str_contains($lower, 'minkštais viršeliais') || str_contains($lower, 'minkšti viršeliai')) {
-            return ['book', 'Minkšti viršeliai'];
-        }
-
-        return ['book', null];
+        return 'book';
     }
 
-    private static function parseDimensions(?string $physical): ?string
+    private static function parseDimensions(string $physical): ?string
     {
-        if ($physical === null || $physical === '') {
-            return null;
-        }
-
         return preg_match(self::DIMENSIONS, $physical, $m) === 1 ? "{$m[1]} cm" : null;
     }
 
@@ -518,7 +493,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
     private static function number(mixed $value): ?float
     {
         if (is_int($value) || is_float($value)) {
-            return (float) $value;
+            return $value;
         }
         if (is_string($value) && is_numeric($value)) {
             return (float) $value;

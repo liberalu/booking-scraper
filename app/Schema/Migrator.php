@@ -35,9 +35,6 @@ final readonly class Migrator
             sprintf('pgsql:host=%s;port=%s;dbname=%s', $c['host'], $c['port'], $c['database']),
             $c['username'],
             $c['password'],
-            [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            ],
         );
     }
 
@@ -54,11 +51,7 @@ final readonly class Migrator
     public function ensureLedger(): void
     {
         $this->pdo->exec(
-            'CREATE TABLE IF NOT EXISTS ' . self::LEDGER . ' ('
-            . ' version text PRIMARY KEY,'
-            . ' checksum text NOT NULL,'
-            . ' applied_at timestamptz NOT NULL DEFAULT now()'
-            . ')',
+            'CREATE TABLE IF NOT EXISTS ' . self::LEDGER . ' (version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())',
         );
     }
 
@@ -68,8 +61,10 @@ final readonly class Migrator
     public function available(): array
     {
         $found = [];
-        $paths = glob($this->dir . '/*.sql');
-        foreach ($paths !== false ? $paths : [] as $path) {
+        $globbed = glob($this->dir . '/*.sql', GLOB_NOSORT);
+        $paths = $globbed !== false ? $globbed : [];
+        sort($paths, SORT_STRING);
+        foreach ($paths as $path) {
             $name = basename($path, '.sql');
             if (preg_match('/^\d{4}_[a-z0-9_]+$/', $name) !== 1) {
                 throw new RuntimeException(
@@ -78,7 +73,6 @@ final readonly class Migrator
             }
             $found[$name] = $path;
         }
-        ksort($found, SORT_STRING);
 
         return $found;
     }
@@ -184,7 +178,7 @@ final readonly class Migrator
             } catch (Throwable $e) {
                 $this->pdo->rollBack();
 
-                throw new RuntimeException("Migration {$version} failed: " . $e->getMessage(), 0, $e);
+                throw new RuntimeException("Migration {$version} failed: " . $e->getMessage(), previous: $e);
             }
 
             $done[] = $version;

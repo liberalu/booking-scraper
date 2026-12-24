@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class RunReconcilerTest extends TestCase
 {
@@ -31,7 +32,7 @@ final class RunReconcilerTest extends TestCase
             'status' => 'completed',
         ]);
 
-        $this->shopId = (int) (DB::table('shops')->where('name', 'reconcile-test')->value('id')
+        $this->shopId = Typed::int(DB::table('shops')->where('name', 'reconcile-test')->value('id')
             ?? DB::table('shops')->insertGetId(
                 [
                     'name' => 'reconcile-test',
@@ -58,7 +59,7 @@ final class RunReconcilerTest extends TestCase
             'phase' => 'scan',
         ]], $orphans);
 
-        $row = DB::table('scrape_runs')->where('id', $runId)->first();
+        $row = DB::table('scrape_runs')->where('id', $runId)->sole();
         self::assertSame('failed', $row->status);
         self::assertSame('orphan_on_boot', $row->close_reason);
         self::assertTrue(
@@ -78,9 +79,8 @@ final class RunReconcilerTest extends TestCase
         $event = DB::table('scrape_run_events')
             ->where('run_id', $runId)
             ->where('event_type', RunEvent::FAILED)
-            ->first();
-        self::assertNotNull($event);
-        self::assertStringContainsString('orphan_on_boot', (string) $event->payload);
+            ->sole();
+        self::assertStringContainsString('orphan_on_boot', Typed::string($event->payload));
     }
 
     public function testTerminalAndPausedRunsAreUntouched(): void

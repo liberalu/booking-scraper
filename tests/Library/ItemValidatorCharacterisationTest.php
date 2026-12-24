@@ -7,7 +7,12 @@ namespace Tests\Library;
 use App\Crawler\IssueBuffer;
 use App\Crawler\ItemValidator;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Typed;
 
+/**
+ * @phpstan-type Issue array{string, string, string, string|null}
+ * @phpstan-type ValidatorCase array{label: string, url: string, item: array<string, mixed>, attributes: array{allowed_keys: list<string>, rules: array<string, array<string, mixed>>}|null, expected: array{item: array<string, mixed>, reject: bool, issues: list<Issue>}}
+ */
 final class ItemValidatorCharacterisationTest extends TestCase
 {
     public function testEveryFrozenCaseStillBehavesTheSame(): void
@@ -68,7 +73,7 @@ final class ItemValidatorCharacterisationTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * @return list<ValidatorCase>
      */
     private function cases(): array
     {
@@ -78,7 +83,10 @@ final class ItemValidatorCharacterisationTest extends TestCase
             'run `make validator-diff FREEZE=1` while Python still exists',
         );
 
-        return json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        /** @var list<ValidatorCase> $cases */
+        $cases = json_decode(Typed::file($path), true, 512, JSON_THROW_ON_ERROR);
+
+        return $cases;
     }
 
     /**
@@ -99,6 +107,6 @@ final class ItemValidatorCharacterisationTest extends TestCase
 
     private static function scalarToString(mixed $value): string
     {
-        return is_bool($value) ? ($value ? 'True' : 'False') : (string) $value;
+        return is_bool($value) ? ($value ? 'True' : 'False') : Typed::string($value);
     }
 }

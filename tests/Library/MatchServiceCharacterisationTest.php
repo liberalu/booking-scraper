@@ -10,8 +10,10 @@ use App\Support\Database;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use Tests\Support\SyntheticShop;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class MatchServiceCharacterisationTest extends TestCase
 {
@@ -30,7 +32,7 @@ final class MatchServiceCharacterisationTest extends TestCase
         try {
             SyntheticShop::build(DB::connection());
 
-            $maxBook = (int) DB::table('books')->max('id');
+            $maxBook = Typed::int(DB::table('books')->max('id') ?? 0);
 
             (new MatchService(new MatchingRepository(Database::manager())))
                 ->run(SyntheticShop::SHOP, false);
@@ -46,22 +48,22 @@ final class MatchServiceCharacterisationTest extends TestCase
      */
     private function linkage(int $maxBook): array
     {
-        $books = array_map(static fn ($r): array => [
+        $books = array_map(static fn (stdClass $r): array => [
             'linked' => (bool) $r->linked,
             'match_method' => $r->match_method,
             'match_status' => $r->match_status,
             'url' => $r->url,
-        ], DB::select(
+        ], Typed::rows(DB::select(
             'select sb.url, sb.book_id is not null as linked, sb.match_status, '
             . 'sb.match_method from shop_books sb join shops s on s.id = sb.shop_id '
             . 'where s.name = ? order by sb.url',
             [SyntheticShop::SHOP],
-        ));
+        )));
 
-        $authors = array_map(static fn ($r): array => [
+        $authors = array_map(static fn (stdClass $r): array => [
             'canonical_name' => $r->canonical_name,
             'name' => $r->name,
-        ], DB::select(
+        ], Typed::rows(DB::select(
             'select distinct sa.name, a.name as canonical_name from shop_authors sa '
             . 'join authors a on a.id = sa.canonical_author_id '
             . 'join shop_book_authors sba on sba.author_id = sa.id '
@@ -69,22 +71,22 @@ final class MatchServiceCharacterisationTest extends TestCase
             . 'join shops s on s.id = sb.shop_id where s.name = ? '
             . 'order by sa.name, a.name',
             [SyntheticShop::SHOP],
-        ));
+        )));
 
-        $synthesised = array_map(static fn ($r): array => [
+        $synthesised = array_map(static fn (stdClass $r): array => [
             'format' => $r->format,
             'isbn' => $r->isbn,
             'publisher' => $r->publisher,
             'title' => $r->title,
             'type' => $r->type,
             'year' => $r->year,
-        ], DB::select(
+        ], Typed::rows(DB::select(
             'select bi.isbn, b.title, b.year, b.type, b.format, p.name as publisher '
             . 'from books b join book_isbns bi on bi.book_id = b.id '
             . 'left join publishers p on p.id = b.publisher_id '
             . 'where b.id > ? order by bi.isbn',
             [$maxBook],
-        ));
+        )));
 
         return [
             'author_links' => $authors,

@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class RunAdoptionTest extends TestCase
 {
@@ -30,7 +31,7 @@ final class RunAdoptionTest extends TestCase
         }
         DB::beginTransaction();
 
-        $this->shopId = (int) (DB::table('shops')->where('name', 'adopt-test')->value('id')
+        $this->shopId = Typed::int(DB::table('shops')->where('name', 'adopt-test')->value('id')
             ?? DB::table('shops')->insertGetId(
                 [
                     'name' => 'adopt-test',
@@ -52,7 +53,7 @@ final class RunAdoptionTest extends TestCase
         $lifecycle = RunLifecycle::adopt($runId);
 
         self::assertSame($runId, $lifecycle->id());
-        $row = DB::table('scrape_runs')->where('id', $runId)->first();
+        $row = DB::table('scrape_runs')->where('id', $runId)->sole();
         self::assertSame('running', $row->status);
         self::assertNull($row->finished_at);
         self::assertNotNull($row->last_heartbeat);
@@ -83,8 +84,8 @@ final class RunAdoptionTest extends TestCase
             ->pluck('c', 'status')
             ->all();
 
-        self::assertSame(2, (int) $counts['pending'], 'pending work must be preserved');
-        self::assertSame(1, (int) $counts['done'], 'completed work must not be redone');
+        self::assertSame(2, Typed::int($counts['pending']), 'pending work must be preserved');
+        self::assertSame(1, Typed::int($counts['done']), 'completed work must not be redone');
     }
 
     public function testRestartEventsAccumulateOnTheOneRow(): void
@@ -157,7 +158,7 @@ final class RunAdoptionTest extends TestCase
         $row = DB::table('scrape_url_items')
             ->where('run_id', $runId)
             ->where('url', 'https://adopt.test/in-flight')
-            ->first();
+            ->sole();
         self::assertSame('pending', $row->status);
         self::assertNull($row->claimed_at);
     }

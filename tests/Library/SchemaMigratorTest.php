@@ -9,6 +9,7 @@ use PDO;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Tests\Support\TestDatabase;
+use Tests\Support\Typed;
 
 final class SchemaMigratorTest extends TestCase
 {
@@ -32,10 +33,8 @@ final class SchemaMigratorTest extends TestCase
     {
         $temporaryRoot = rtrim(sys_get_temp_dir(), '/') . '/';
         if (str_starts_with($this->dir, $temporaryRoot . 'bs_migrator_test_')) {
-            foreach ((array) glob($this->dir . '/*') as $file) {
-                if (is_string($file)) {
-                    unlink($file);
-                }
+            foreach (Typed::glob($this->dir . '/*') as $file) {
+                unlink($file);
             }
             if (is_dir($this->dir)) {
                 rmdir($this->dir);
@@ -145,9 +144,7 @@ final class SchemaMigratorTest extends TestCase
 
     private function exists(string $table): bool
     {
-        return (bool) $this->target()
-            ->query("SELECT to_regclass('public.{$table}') IS NOT NULL")
-            ->fetchColumn();
+        return (bool) Typed::statement($this->target()->query("SELECT to_regclass('public.{$table}') IS NOT NULL"))->fetchColumn();
     }
 
     private function target(): PDO
