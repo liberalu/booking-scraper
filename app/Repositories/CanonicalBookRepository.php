@@ -31,7 +31,7 @@ final class CanonicalBookRepository
             if ($isbns !== []) {
                 $found = DB::table('books')
                     ->join('book_isbns', 'book_isbns.book_id', '=', 'books.id')
-                    ->whereIn('book_isbns.isbn', array_keys($isbns))
+                    ->whereIn('book_isbns.isbn', array_column($isbns, 'isbn'))
                     ->value('books.id');
                 $bookId = $this->id($found);
             }

@@ -90,6 +90,7 @@ final class PersistItemProcessor implements ItemProcessorInterface
 
         $parsed['source_url'] = $url;
         $this->context->canonical()->upsert($parsed);
+        $this->context->urls()->markCanonical($this->context->shopId(), $url, $this->context->runId());
         $this->context->increment('canonical');
     }
 

@@ -117,6 +117,26 @@ final class DiscoveredUrlRepository
     }
 
     /**
+     * The URL's record was saved as a canonical book, which has no shop_book to
+     * link. Without this the delta queue would offer the URL again on every scan.
+     */
+    public function markCanonical(int $shopId, string $url, ?int $runId = null): void
+    {
+        $now = Date::now('UTC');
+        DiscoveredUrl::where('shop_id', $shopId)
+            ->where('normalized_url', UrlUtils::normalize($url))
+            ->update([
+                'url_type' => 'product',
+                'fail_count' => 0,
+                'last_http_status' => 200,
+                'last_checked_at' => $now,
+                'last_seen_at' => $now,
+                ...($runId === null ? [] : ['last_seen_run_id' => $runId]),
+            ]);
+        $this->resolveOpenFailures($shopId, $url);
+    }
+
+    /**
      * Open scrape_failures for a URL the crawler has since decided about — it
      * either persisted (linkToShopBook) or is unreachable — are history, not
      * work: 23k of them sat in the New tab from runs months finished.
