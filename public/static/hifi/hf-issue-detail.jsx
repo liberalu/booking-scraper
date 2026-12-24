@@ -122,38 +122,6 @@ function HFIssueDetail({ nav, goto, params }) {
     const age = apiData?.added_ago || params?.age || "4d ago";
     const runId = apiData?.scrape_run_id || params?.runId || 407;
 
-    const FIELD_BY_TYPE = {
-        missing_price: "price",
-        match_isbn_drift: "isbn",
-        invalid_isbn: "isbn",
-        non_product_active: "classification",
-        price_spike: "price",
-        discover_fetch_failed: "url",
-        unmatched_has_isbn: "book_id",
-        scrape_run_failed: "run.status",
-        product_url_non_book: "classification",
-    };
-    const DESC_BY_TYPE = {
-        missing_price:
-            "No price scraped. Parser likely hit a broken or restructured product page.",
-        match_isbn_drift:
-            "This shop_book is linked to a canonical book whose ISBN(s) do not match the shop_book ISBN. Either the shop_book ISBN was corrupted (re-scrape) or the canonical link is wrong (unlink + re-match).",
-        invalid_isbn:
-            "ISBN failed check-digit / length validation. Value cannot be reliably matched.",
-        non_product_active:
-            "A URL classified as non-product is still being scraped as if it were a book listing.",
-        price_spike:
-            "Price moved by more than the configured threshold in a single run, with no promo marker.",
-        discover_fetch_failed:
-            "Sitemap or discovery URL returned 4xx or 5xx — likely permanent removal.",
-        unmatched_has_isbn:
-            "Shop book carries a valid ISBN but did not link to any canonical book.",
-        scrape_run_failed:
-            "A scrape run ended with status=failed before completing its phase.",
-        product_url_non_book:
-            "A URL classified as a product page resolved to something that is not a book (DVD, stationery, gift card, etc.).",
-    };
-
     const bulkAckWave = async () => {
         if (
             !window.confirm(
@@ -398,14 +366,13 @@ function HFIssueDetail({ nav, goto, params }) {
         }
     })();
 
-    const field = FIELD_BY_TYPE[type] || "unknown";
-    const desc = DESC_BY_TYPE[type] || "—";
+    const field = apiData?.field || "—";
+    const desc = apiData?.description || "—";
 
     const sevTone = {
         critical: "err",
-        high: "warn",
-        medium: "warn",
-        low: "neutral",
+        warning: "warn",
+        info: "neutral",
     };
     const lifecycleTone = {
         new: "err",

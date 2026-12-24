@@ -154,7 +154,6 @@ function HFBooks({ nav, goto }) {
         priceMax: b.price_max,
         enriched: b.data_source !== "shop_inferred",
         conflicts: b.has_conflicts ? 1 : 0,
-        updated: "—",
     }));
 
     const filteredRows = rows.filter((r) => {
@@ -166,7 +165,7 @@ function HFBooks({ nav, goto }) {
             {...nav}
             activePage="books"
             title="Books"
-            subtitle={`Canonical catalog · ${data.total.toLocaleString()} unique titles aggregated from 5 shops + ISBN DB. ↓ Each book maps to N Shop Books.`}
+            subtitle={`Canonical catalog · ${data.total.toLocaleString()} unique titles aggregated from all shops + ISBN DB. ↓ Each book maps to N Shop Books.`}
             breadcrumb={
                 <>
                     <span>BookScraper</span>
@@ -183,12 +182,6 @@ function HFBooks({ nav, goto }) {
                             {HF_ICONS.download}
                         </span>{" "}
                         Export
-                    </HFButton>
-                    <HFButton>
-                        <span style={{ display: "flex" }}>
-                            {HF_ICONS.refresh}
-                        </span>{" "}
-                        Re-aggregate
                     </HFButton>
                     <HFButton
                         variant="primary"
@@ -653,14 +646,6 @@ function HFBooks({ nav, goto }) {
                                             —
                                         </span>
                                     ),
-                            },
-                            {
-                                key: "updated",
-                                label: "Updated",
-                                w: "0.8fr",
-                                muted: true,
-                                mono: true,
-                                sortable: true,
                             },
                             {
                                 key: "_",

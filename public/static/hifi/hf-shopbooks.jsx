@@ -439,12 +439,6 @@ function HFShopBooks({ nav, goto }) {
             }
             actions={
                 <>
-                    <HFButton>
-                        <span style={{ display: "flex" }}>
-                            {HF_ICONS.download}
-                        </span>{" "}
-                        Export
-                    </HFButton>
                     <HFButton
                         variant="primary"
                         onClick={() =>
@@ -783,6 +777,7 @@ function HFShopBooks({ nav, goto }) {
                                         style={{
                                             display: "flex",
                                             flexDirection: "column",
+                                            alignItems: "flex-start",
                                             gap: 3,
                                         }}
                                     >

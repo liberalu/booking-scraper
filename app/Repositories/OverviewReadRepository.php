@@ -6,6 +6,7 @@ namespace App\Repositories;
 
 use App\Models\ScrapeRun;
 use App\Models\Shop;
+use App\Support\IssueMetadata;
 use App\Support\RunPresenter;
 
 final readonly class OverviewReadRepository
@@ -72,7 +73,13 @@ final readonly class OverviewReadRepository
                 ),
                 $recentRuns,
             ),
-            'issue_clusters' => array_slice($clusters, 0, 6),
+            'issue_clusters' => array_map(
+                static fn (array $cluster): array => [
+                    ...$cluster,
+                    'severity' => IssueMetadata::severity($cluster['issue_type']),
+                ],
+                array_slice($clusters, 0, 6),
+            ),
             'shops' => $shopCards,
             'activity' => $this->statistics->scrapeActivityByDay(14),
         ];

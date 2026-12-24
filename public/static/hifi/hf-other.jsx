@@ -487,7 +487,7 @@ function HFCron({ nav, goto }) {
                             {
                                 key: "avgDur",
                                 label: "Avg duration",
-                                w: "0.7fr",
+                                w: "0.9fr",
                                 mono: true,
                                 muted: true,
                                 align: "right",

@@ -709,24 +709,6 @@ function HFIssues({ nav, goto }) {
                     </span>
                 </>
             }
-            actions={
-                <>
-                    <HFButton>Assign</HFButton>
-                    <HFButton variant="primary">Mark resolved</HFButton>
-                    <HFButton
-                        size="md"
-                        variant="subtle"
-                        style={{
-                            padding: "0 10px",
-                            minWidth: 32,
-                            justifyContent: "center",
-                        }}
-                        title="Open issue-handling runbook"
-                    >
-                        ?
-                    </HFButton>
-                </>
-            }
         >
             <HFCard style={{ marginBottom: HF.gap, overflow: "visible" }}>
                 <div
@@ -842,7 +824,6 @@ function HFIssues({ nav, goto }) {
                         <HFButton size="sm" onClick={() => bulkSnooze(7)}>
                             Snooze 7d…
                         </HFButton>
-                        <HFButton size="sm">Assign…</HFButton>
                         <HFButton size="sm" onClick={bulkResolve}>
                             Mark resolved
                         </HFButton>

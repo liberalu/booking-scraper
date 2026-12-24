@@ -4563,9 +4563,9 @@ function HFRunDetail({ nav, goto, params }) {
                         alignItems: "center",
                         gap: 12,
                         padding: "12px 16px",
-                        background: "var(--hf-warn-bg)",
+                        background: "var(--hf-warn-soft)",
                         border: "1px solid var(--hf-warn)",
-                        borderRadius: "var(--hf-radius)",
+                        borderRadius: "var(--hf-r3)",
                         marginBottom: "var(--hf-gap)",
                     }}
                 >
@@ -4655,6 +4655,21 @@ function HFRunDetail({ nav, goto, params }) {
                                 0,
                             ];
                             const sampleAgeS = (n) => Math.round(n * 2);
+                            if (isTerminal && throughputHistory.length === 0)
+                                return (
+                                    <HFCard title="Throughput" sub="live only">
+                                        <div
+                                            style={{
+                                                padding: "var(--hf-card-p)",
+                                                fontSize: 13,
+                                                color: "var(--hf-ink3)",
+                                            }}
+                                        >
+                                            Run finished. Throughput is measured
+                                            only while a run is active.
+                                        </div>
+                                    </HFCard>
+                                );
                             return (
                                 <HFCard
                                     title="Throughput"

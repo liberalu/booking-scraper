@@ -238,7 +238,7 @@ function HFOverview({ nav, goto }) {
     const clusters = data.issue_clusters.map((c) => ({
         type: c.issue_type,
         n: c.count,
-        tone: c.count > 100 ? "err" : "warn",
+        tone: { critical: "err", info: "neutral" }[c.severity] || "warn",
     }));
     const shopCards = data.shops;
 

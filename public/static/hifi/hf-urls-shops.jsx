@@ -94,12 +94,6 @@ function HFUrls({ nav, goto, params: initParams }) {
             }
             actions={
                 <>
-                    <HFButton>
-                        <span style={{ display: "flex" }}>
-                            {HF_ICONS.download}
-                        </span>{" "}
-                        Export
-                    </HFButton>
                     <HFButton
                         variant="primary"
                         onClick={() =>

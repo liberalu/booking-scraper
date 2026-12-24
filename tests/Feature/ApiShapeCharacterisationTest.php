@@ -140,6 +140,14 @@ final class ApiShapeCharacterisationTest extends TestCase
             // Added after the shapes were frozen; BookDetailLibraryFieldsTest covers them.
             unset($payload->languages, $payload->edition, $payload->work_code, $payload->work_title);
         }
+        if (str_starts_with($endpoint, '/api/prices') && $payload instanceof stdClass) {
+            // Added after the shapes were frozen; DashboardListFieldsTest covers it.
+            $this->dropField($payload->changes ?? null, 'shop');
+        }
+        if ($endpoint === '/api/overview' && $payload instanceof stdClass) {
+            // Added after the shapes were frozen; DashboardListFieldsTest covers it.
+            $this->dropField($payload->issue_clusters ?? null, 'severity');
+        }
 
         if ($status >= 300) {
             $payload = $payload instanceof stdClass
@@ -153,6 +161,15 @@ final class ApiShapeCharacterisationTest extends TestCase
         }
 
         return self::shape($payload);
+    }
+
+    private function dropField(mixed $rows, string $field): void
+    {
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            if ($row instanceof stdClass) {
+                unset($row->{$field});
+            }
+        }
     }
 
     private static function shape(mixed $value): mixed

@@ -52,7 +52,7 @@ final class PriceReadRepository
                 {$shopFilter}
             ),
             changes as (
-                select r.shop_book_id, sb.title, r.prev_price,
+                select r.shop_book_id, sb.title, s.name as shop, r.prev_price,
                        r.price as new_price,
                        r.price - r.prev_price as change,
                        r.scraped_at,
@@ -62,6 +62,7 @@ final class PriceReadRepository
                        ) as rn
                 from ranked r
                 join shop_books sb on sb.id = r.shop_book_id
+                join shops s on s.id = sb.shop_id
                 where r.prev_price is not null and r.price != r.prev_price
             )
         ";
@@ -73,7 +74,7 @@ final class PriceReadRepository
 
         $rows = DB::select(
             $cte . '
-            select shop_book_id, title, prev_price, new_price, change, scraped_at
+            select shop_book_id, title, shop, prev_price, new_price, change, scraped_at
             from changes
             where rn = 1
             order by abs(change) desc, scraped_at desc
@@ -93,6 +94,7 @@ final class PriceReadRepository
             $changes[] = [
                 'shop_book_id' => $row->int('shop_book_id'),
                 'title' => $row->string('title'),
+                'shop' => $row->string('shop'),
                 'prev_price' => $row->nullableFloat('prev_price'),
                 'new_price' => $row->nullableFloat('new_price'),
                 'change' => $row->nullableFloat('change'),
