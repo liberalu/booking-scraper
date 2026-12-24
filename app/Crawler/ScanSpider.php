@@ -85,8 +85,18 @@ final class ScanSpider extends BasicSpider
         $body = $response->getBody();
         $this->crawler->markFetched($queueUrl, $status, strlen($body));
 
-        if (strlen($body) < 1024) {
+        $parsed = $parser::parseProductPage($body);
+        $gone = $this->hasReason($parsed, ProductParser::REASON_NO_SUCH_PRODUCT);
+        $apiError = $this->hasReason($parsed, ProductParser::REASON_API_ERROR);
+
+        if ($apiError || (!$gone && strlen($body) < 1024)) {
             $this->crawler->issues()->add('empty_response', 'response', $url, 'len=' . strlen($body));
+        }
+        if ($apiError) {
+            // Like a 5xx: transient, so it must not count towards delisting.
+            $this->crawler->increment('failed');
+
+            return;
         }
 
         $rewritten = ($request->getOptions()['canonical_url'] ?? null) !== null;
@@ -109,9 +119,7 @@ final class ScanSpider extends BasicSpider
             }
         }
 
-        $parsed = $parser::parseProductPage($body);
-
-        if ($this->saysGone($parsed)) {
+        if ($gone) {
             // A 200 whose body says "no such product" — pegasas' GraphQL answers
             // an empty item list for a delisted SKU — is the API form of a 404.
             yield $this->decided($request, [
@@ -274,14 +282,14 @@ final class ScanSpider extends BasicSpider
     /**
      * @param array<string, mixed> $parsed
      */
-    private function saysGone(array $parsed): bool
+    private function hasReason(array $parsed, string $key): bool
     {
         $reasons = $parsed['book_score_reasons'] ?? null;
         if (!is_array($reasons)) {
             return false;
         }
 
-        return array_any($reasons, static fn (mixed $reason): bool => is_array($reason) && ($reason['key'] ?? null) === ProductParser::REASON_NO_SUCH_PRODUCT);
+        return array_any($reasons, static fn (mixed $reason): bool => is_array($reason) && ($reason['key'] ?? null) === $key);
     }
 
     /**

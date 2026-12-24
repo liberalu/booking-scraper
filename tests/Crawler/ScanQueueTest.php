@@ -15,6 +15,8 @@ use App\Support\Database;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Iterator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RoachPHP\Events\RequestSending;
 use RoachPHP\Http\Response;
@@ -23,6 +25,8 @@ use Tests\Support\TestDatabase;
 
 final class ScanQueueTest extends TestCase
 {
+    private const string PEGASAS_URL = 'https://www.pegasas.lt/queue-test-knyga-99999999';
+
     private static bool $booted = false;
     private int $shopId;
     private int $runId;
@@ -266,5 +270,68 @@ final class ScanQueueTest extends TestCase
         self::assertSame('failed', DB::table('scrape_url_items')->where('run_id', $this->runId)->value('status'));
         self::assertSame(1, DB::table('discovered_urls')->where('shop_id', $this->shopId)->where('url', $url)->value('fail_count'));
         self::assertSame(1, $context->tally()['failed']);
+    }
+
+    public function testADelistedProductIsAMissButNotAnError(): void
+    {
+        $context = $this->scanPegasas('{"data":{"products":{"items":[]}}}');
+
+        self::assertSame(1, DB::table('discovered_urls')->where('url', self::PEGASAS_URL)->value('fail_count'));
+        self::assertSame(0, $context->tally()['failed']);
+        self::assertSame(0, $context->issues()->count());
+    }
+
+    #[DataProvider('graphqlErrors')]
+    public function testAGraphqlErrorIsAnErrorAndDoesNotCountTowardsDelisting(string $body): void
+    {
+        $context = $this->scanPegasas($body);
+
+        self::assertSame(0, DB::table('discovered_urls')->where('url', self::PEGASAS_URL)->value('fail_count'));
+        self::assertSame(1, $context->tally()['failed']);
+        self::assertSame(['empty_response'], array_column($context->issues()->drain(), 'issue'));
+    }
+
+    /**
+     * @return Iterator<string, array{string}>
+     */
+    public static function graphqlErrors(): Iterator
+    {
+        yield 'no data' => ['{"errors":[{"message":"Internal server error"}],"data":null}'];
+        yield 'no products' => ['{"data":{"products":null}}'];
+        yield 'an empty list next to an error' => ['{"errors":[{"message":"x"}],"data":{"products":{"items":[]}}}'];
+        yield 'a long error' => ['{"errors":[{"message":"' . str_repeat('x', 2000) . '"}]}'];
+    }
+
+    private function scanPegasas(string $body): CrawlerContext
+    {
+        DB::table('discovered_urls')->insert([
+            'shop_id' => $this->shopId,
+            'url' => self::PEGASAS_URL,
+            'normalized_url' => self::PEGASAS_URL,
+            'source' => 'sitemap',
+            'url_type' => 'product',
+            'fail_count' => 0,
+            'first_seen_at' => Date::now('UTC'),
+            'last_seen_at' => Date::now('UTC'),
+        ]);
+        $context = new CrawlerContext();
+        $context->bind(new Persister(), $this->shopId, $this->runId);
+
+        $spider = new ScanSpider($context);
+        $spider->withContext([
+            'shop' => 'pegasas',
+            'urls' => [self::PEGASAS_URL],
+            'base_url' => 'https://www.pegasas.lt',
+        ]);
+
+        $request = $spider->getInitialRequests()[0];
+
+        foreach ($spider->parse(new Response(new PsrResponse(200, [], $body), $request)) as $result) {
+            $item = $result->value();
+            self::assertInstanceOf(ItemInterface::class, $item);
+            (new PersistItemProcessor($context))->processItem($item);
+        }
+
+        return $context;
     }
 }

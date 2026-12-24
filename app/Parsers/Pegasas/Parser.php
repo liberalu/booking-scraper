@@ -146,7 +146,9 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
         $productsNode = self::map($dataNode['products'] ?? null);
         $items = self::listOfMaps($productsNode['items'] ?? null);
         if ($items === []) {
-            return self::emptyProductPage(self::REASON_NO_SUCH_PRODUCT);
+            $answered = ($productsNode['items'] ?? null) === [] && !isset($data['errors']);
+
+            return self::emptyProductPage($answered ? self::REASON_NO_SUCH_PRODUCT : self::REASON_API_ERROR);
         }
 
         $product = self::graphqlItemToProduct($items[0]);

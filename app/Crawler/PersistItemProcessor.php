@@ -104,13 +104,17 @@ final class PersistItemProcessor implements ItemProcessorInterface
 
     private function markUnreachable(string $url, ItemInterface $item): void
     {
+        $httpStatus = $this->integer($item->get('http_status', 0), 0);
         $this->context->urls()->markUnreachable(
             $this->context->shopId(),
             $url,
-            $this->integer($item->get('http_status', 0), 0),
+            $httpStatus,
             $this->context->runId(),
         );
-        $this->context->increment('failed');
+        // A 200 here is an API saying the product is gone: an answer, not an error.
+        if ($httpStatus !== 200) {
+            $this->context->increment('failed');
+        }
     }
 
     /**

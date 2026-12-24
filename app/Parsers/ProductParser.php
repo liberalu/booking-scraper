@@ -17,6 +17,11 @@ interface ProductParser
     public const string REASON_NO_SUCH_PRODUCT = 'graphql_no_match';
 
     /**
+     * book_score_reasons key: the shop's API failed, which says nothing about the product.
+     */
+    public const string REASON_API_ERROR = 'graphql_error';
+
+    /**
      * @return ParsedItem
      */
     public static function parseProductPage(string $content): array;
