@@ -198,7 +198,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             'dimensions' => self::parseDimensions($physical),
             'language' => $language,
             'translated_from' => $translatedFrom === [] ? null : $translatedFrom,
-            'description' => self::nonEmptyString($raw['summary'] ?? null),
+            'description' => self::summary($raw['summary'] ?? null),
             'cover_url' => $cover,
             'upcoming_release' => self::boolean($raw['upcomingRelease'] ?? null),
             'udc_codes' => self::nonEmptyValue($raw['udcSubjectsCodes'] ?? null),
@@ -209,6 +209,17 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             'isbns' => $isbns,
             'authors' => self::extractAuthors($raw),
         ];
+    }
+
+    /** The API sends a list of paragraphs; it used to send one string. */
+    private static function summary(mixed $summary): ?string
+    {
+        $paragraphs = array_filter(
+            array_map(self::nonEmptyString(...), is_array($summary) ? $summary : [$summary]),
+            is_string(...),
+        );
+
+        return $paragraphs === [] ? null : implode("\n\n", $paragraphs);
     }
 
     /**
@@ -334,6 +345,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
     {
         $lower = mb_strtolower($physical, 'UTF-8');
 
+        if ($pubFormat === 'SOUND') {
+            return ['audio', 'audio'];
+        }
         if ($pubFormat === 'ELECTRONIC') {
             foreach (self::AUDIO_KEYWORDS as $keyword) {
                 if (str_contains($lower, $keyword)) {

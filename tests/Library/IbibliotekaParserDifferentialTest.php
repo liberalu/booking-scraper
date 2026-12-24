@@ -305,6 +305,30 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         self::assertSame(['lietuvių'], $parsed['translated_from']);
     }
 
+    public function test_a_sound_recording_is_an_audiobook_with_a_duration(): void
+    {
+        $parsed = Parser::parseProductPage(json_encode([
+            'title' => 'T',
+            'publicationFormat' => 'SOUND',
+            'allPhysicalAttributes' => '1 mp3 failas (3 val., 4 min., 29 sek.) : stereo',
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertSame('audio', $parsed['type']);
+        self::assertSame('3 val., 4 min., 29 sek.', $parsed['duration']);
+        self::assertNull($parsed['pages']);
+    }
+
+    public function test_the_summary_is_kept_when_it_comes_as_a_list(): void
+    {
+        $describe = static fn (mixed $summary): mixed => Parser::parseProductPage(
+            json_encode(['title' => 'T', 'summary' => $summary], JSON_THROW_ON_ERROR)
+        )['description'];
+
+        self::assertSame("Pirma.\n\nAntra.", $describe(['Pirma.', '', 'Antra.']));
+        self::assertSame('Tekstas.', $describe('Tekstas.'));
+        self::assertNull($describe([]));
+    }
+
     #[DataProvider('extents')]
     public function test_page_count_is_read_past_the_unnumbered_pages(string $extent, ?int $pages): void
     {
