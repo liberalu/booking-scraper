@@ -100,6 +100,32 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertSame('New Pub', $byField['publisher']['new']);
     }
 
+    #[DataProvider('incomingTitles')]
+    public function test_a_truncated_title_does_not_clobber_the_full_one(
+        string $stored,
+        string $incoming,
+        string $expected,
+    ): void {
+        $this->repo->upsert($this->shopId, 'https://testshop.test/t', $stored);
+        $result = $this->repo->upsert($this->shopId, 'https://testshop.test/t', $incoming);
+
+        self::assertSame($expected, $result->shopBook->title);
+        self::assertSame($stored !== $expected, in_array('title', array_column($result->changes, 'field'), true));
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function incomingTitles(): iterable
+    {
+        $full = 'Šizofrenijos prodrominio periodo psichopatologija';
+        yield 'cut by dots' => [$full, 'Šizofrenijos prodrominio periodo...', $full];
+        yield 'cut by ellipsis' => [$full, 'Šizofrenijos prodrominio…', $full];
+        yield 'cut after a full stop' => ['Vilnius. Panegirika', 'Vilnius....', 'Vilnius. Panegirika'];
+        yield 'full replaces cut' => ['Šizofrenijos prodrominio...', $full, $full];
+        yield 'another book' => [$full, 'Kitas pavadinimas...', 'Kitas pavadinimas...'];
+        yield 'real trailing dots' => ['Ir tada', 'Ir tada...', 'Ir tada...'];
+        yield 'shorter without dots' => [$full, 'Šizofrenijos', 'Šizofrenijos'];
+    }
+
     #[DataProvider('conditionalFields')]
     public function test_null_does_not_clobber_an_existing_value(string $field, mixed $value): void
     {

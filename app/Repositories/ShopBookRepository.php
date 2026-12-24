@@ -186,7 +186,10 @@ final readonly class ShopBookRepository
         $shopBook->last_run_action = 'updated';
 
         $changes = [];
-        $incoming = ['url' => $url, 'title' => $title];
+        $incoming = [
+            'url' => $url,
+            'title' => $this->isCutFrom($title, $shopBook->title) ? $shopBook->title : $title,
+        ];
 
         foreach (self::TRACKED_FIELDS as $field) {
             $new = $incoming[$field];
@@ -277,6 +280,18 @@ final readonly class ShopBookRepository
         }
 
         return new UpsertResult($shopBook, false, $oldPrice, $changes);
+    }
+
+    /** Listing pages cut long titles ("Ilgas pavadin..."); the product page has the whole one. */
+    private function isCutFrom(string $title, string $full): bool
+    {
+        $stem = preg_replace('/\s*(?:\.{3}|…)$/u', '', $title);
+
+        return is_string($stem)
+            && $stem !== ''
+            && $stem !== $title
+            && $stem !== $full
+            && str_starts_with($full, $stem);
     }
 
     /** @return list<array{field: string, old: string|null, new: string|null}> */
