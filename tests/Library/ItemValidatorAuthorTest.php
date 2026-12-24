@@ -28,6 +28,9 @@ final class ItemValidatorAuthorTest extends TestCase
             'pegasas' => ['Nėra Autoriaus', null],
             'vaga' => [' Nėra autoriaus ', null],
             'without diacritics' => ['Nera autoriaus', null],
+            'after a real author' => ['Haruki Murakami, Nėra Autoriaus', 'Haruki Murakami'],
+            'before a real author' => ['Nėra autoriaus, Haruki Murakami', 'Haruki Murakami'],
+            'several real authors are untouched' => ['Jonas  Jonaitis,Ona Onaitė', 'Jonas  Jonaitis,Ona Onaitė'],
             'collective is kept' => ['Autorių kolektyvas', 'Autorių kolektyvas'],
             'real author' => ['Antanas Škėma', 'Antanas Škėma'],
         ];
