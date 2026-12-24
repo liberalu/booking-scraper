@@ -67,6 +67,12 @@ function HFBook({ nav, goto, params }) {
         year: data.year,
         pages: data.pages,
         language: data.language,
+        languages: data.languages || (data.language ? [data.language] : []),
+        translatedFrom: data.translated_from || [],
+        edition: data.edition,
+        workCode: data.work_code,
+        workTitle: data.work_title,
+        duration: data.duration,
         binding: data.format,
         cover_url: data.cover_url,
         description: data.description,
@@ -983,6 +989,7 @@ function HFBookMetadata({ HF, book, shops }) {
     const order = shops.map((s) => s.shop);
     return (
         <>
+            <HFLibraryRecordCard HF={HF} book={book} />
             <HFIdentifiersCard
                 HF={HF}
                 book={book}
@@ -997,6 +1004,66 @@ function HFBookMetadata({ HF, book, shops }) {
             />
             <HFMetadataMatrix HF={HF} book={book} shops={shops} order={order} />
         </>
+    );
+}
+
+function HFLibraryRecordCard({ HF, book }) {
+    const rows = [
+        ["Work", book.workTitle, book.workCode],
+        ["Edition", book.edition],
+        ["Languages", book.languages.join(", ")],
+        ["Translated from", book.translatedFrom.join(", ")],
+        ["Duration", book.duration],
+        ["Description", book.description],
+    ].filter(([, value]) => value);
+    if (!rows.length) return null;
+    return (
+        <HFCard
+            title="Library record"
+            sub="what the catalogue says about this edition"
+            style={{ marginBottom: HF.gap }}
+        >
+            <dl
+                style={{
+                    display: "grid",
+                    gridTemplateColumns: "minmax(90px, 140px) minmax(0, 1fr)",
+                    gap: "10px 16px",
+                    margin: 0,
+                    padding: HF.cardP,
+                    fontSize: 13,
+                    lineHeight: 1.5,
+                }}
+            >
+                {rows.map(([label, value, code]) => (
+                    <React.Fragment key={label}>
+                        <dt style={{ color: HF.ink3 }}>{label}</dt>
+                        <dd
+                            style={{
+                                margin: 0,
+                                color: HF.ink,
+                                maxWidth: "75ch",
+                                whiteSpace: "pre-line",
+                                overflowWrap: "anywhere",
+                            }}
+                        >
+                            {value}
+                            {code && (
+                                <span
+                                    style={{
+                                        marginLeft: 8,
+                                        fontFamily: HF.mono,
+                                        fontSize: 11,
+                                        color: HF.ink4,
+                                    }}
+                                >
+                                    {code}
+                                </span>
+                            )}
+                        </dd>
+                    </React.Fragment>
+                ))}
+            </dl>
+        </HFCard>
     );
 }
 
