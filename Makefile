@@ -8,7 +8,7 @@ TEST_DATABASE_URL ?= postgresql://postgres:postgres@localhost:5433/book_scraper_
 DATABASE_URL ?= postgresql://postgres:postgres@localhost:5432/book_scraper
 
 .PHONY: compose-build compose-up compose-up-scheduler compose-down compose-logs frontend \
-        cache-check ci install test test-schema test-offline parse syntax lint dashboard fixture-db crawl discover validate match reconcile reap migrate migrate-status schema-baseline schema-gate schema-gate-sabotage
+        cache-check ci install test test-schema test-offline parse syntax lint dashboard fixture-db crawl discover validate match reconcile reap migrate migrate-status schema-gate
 
 install:
 	$(COMPOSER) install
@@ -81,14 +81,8 @@ migrate:
 migrate-status:
 	$(PHP) bin/migrate status --database="$(or $(MIGRATE_DATABASE_URL),$(error set MIGRATE_DATABASE_URL))"
 
-schema-baseline:
-	./tools/schema_baseline.sh
-
 schema-gate:
 	./tools/schema_gate.sh
-
-schema-gate-sabotage:
-	./tools/schema_gate_sabotage.sh
 
 
 compose-build:

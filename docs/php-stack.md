@@ -187,8 +187,6 @@ a schema port loses fidelity. `alembic/` stays as read-only history.
 
 ```bash
 make schema-gate                 # THE GATE: fresh DB from the baseline, diff to zero
-make schema-gate-sabotage        # prove the gate can fail
-make schema-baseline             # re-dump the baseline (reads the reference only)
 make migrate-status MIGRATE_DATABASE_URL=postgresql://…:5433/somedb
 make migrate        MIGRATE_DATABASE_URL=postgresql://…:5433/somedb
 ```
@@ -261,11 +259,11 @@ exactly that twice — a test asserting `"price" in row` passed while every pric
 was `None`, and `sku_duplicate` looked covered because the test schema was
 missing the partial unique index production has.
 
-So `make schema-gate-sabotage` copies the baseline, deletes
-`CREATE UNIQUE INDEX uq_shop_books_shop_sku` from the copy — the very index
-whose absence made that dead check look alive — and requires the gate to exit
-non-zero *and* name it. It does: exit 1, index named. The checked-in baseline
-is never touched; the copy lives in a temp directory.
+It was proven able to fail: with `CREATE UNIQUE INDEX uq_shop_books_shop_sku`
+deleted from a copy of the baseline — the very index whose absence made that
+dead check look alive — the gate exited 1 and named the index. The script that
+did this (`tools/schema_gate_sabotage.sh`) was removed on 2026-12-24; it is in
+git history if the gate itself ever changes.
 
 `SchemaMigratorTest` covers what the gate cannot — that applying twice applies
 nothing twice, that an edited applied migration is reported as drift, that a
@@ -534,7 +532,7 @@ make test                       # includes ValidateServiceCharacterisationTest,
 An empty database proves nothing here: every suppression rule was tuned
 against shapes that actually occur. So the comparison runs over copies of real
 shops — and separately over a synthetic shop built from nothing
-(`bin/synthesize-validate-cases`) that fires all 20 issue types plus their
+(`tests/Support/SyntheticShop.php`) that fires all 20 issue types plus their
 suppression cases. Only the synthetic half is freezable: a copied shop moves
 with the catalogue, so its counts would drift and a golden over it would fail
 for reasons that are not regressions.
@@ -971,7 +969,7 @@ one of four pre-SPA endpoints that live outside `/api` and answer with HTML or a
 ## Not done yet
 
 - The **full match phase** as a standalone command. Step 1 (ISBN linkage)
-  runs from `bin/validate --match-first`; steps 2–3 exist in `MatchService`
+  runs from `artisan books:validate --match-first`; steps 2–3 exist in `MatchService`
   and are verified by `make match-diff`, but nothing drives them from the
   CLI, so a cron chain targeting `match` runs step 1 and says so.
 - `full_crawl` discovery.
