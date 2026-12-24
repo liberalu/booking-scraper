@@ -8,7 +8,7 @@ concurrent_requests_per_domain = 4
 
 [discover.ibiblioteka_api]
 year_from = 1990
-year_to = 2027   # exclusive — update each calendar year
+# year_to (exclusive) defaults to the end of next year
 page_size = 100
 max_age_hours = 672  # resync every 4 weeks
 

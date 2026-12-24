@@ -216,7 +216,8 @@ if ($command === '' || isset($opts['help'])) {
         --max-pages=N    cap category pages (dev runs)
         --max-bands=N    ibiblioteka_api only: cap how many monthly bands
                          open. Without it a run covers every month in the
-                         configured year range (444 for 1990-2027).
+                         configured year range (1990 to the end of
+                         next year unless the shop sets year_to).
 
       scan
         --max-urls=N     cap the number of URLs (default 20, 0 = uncapped)
@@ -362,7 +363,7 @@ if ($command === 'discover') {
     } elseif ($strategy === 'ibiblioteka_api') {
         $seedUrls = IbibliotekaApiUrls::buildSeedUrls(
             (int) ($strategyConf['year_from'] ?? 1990),
-            (int) ($strategyConf['year_to'] ?? 2027),
+            (int) ($strategyConf['year_to'] ?? (int) date('Y') + 2),
             max(10, (int) ($strategyConf['page_size'] ?? 100)),
         );
 
