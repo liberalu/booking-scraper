@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\Models\ScrapeRun;
 use App\Support\Database;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Events\Dispatcher;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Facade;
@@ -67,6 +69,18 @@ final class DatabaseTest extends TestCase
         self::assertSame($capsule->getDatabaseManager(), DB::getFacadeRoot());
         self::assertSame($capsule->getConnection(), Capsule::connection());
         self::assertSame($capsule->getDatabaseManager(), Model::getConnectionResolver());
+    }
+
+    public function testModelsKeepTheirListenersWhenBootReplacesTheDispatcher(): void
+    {
+        $this->bootModelOnAnotherDispatcher();
+        Database::boot(TestDatabase::dsn());
+        self::assertTrue($this->fillsDefaults());
+
+        $this->bootModelOnAnotherDispatcher();
+        Facade::setFacadeApplication(new Application());
+        Database::boot();
+        self::assertTrue($this->fillsDefaults());
     }
 
     public function testReadingTheManagerDoesNotRebindTheFacades(): void
@@ -143,5 +157,19 @@ final class DatabaseTest extends TestCase
     {
         yield 'malformed' => ['postgresql:///books'];
         yield 'a bare name' => ['books'];
+    }
+
+    private function bootModelOnAnotherDispatcher(): void
+    {
+        Model::clearBootedModels();
+        Model::setEventDispatcher(new Dispatcher());
+        new ScrapeRun();
+    }
+
+    private function fillsDefaults(): bool
+    {
+        new ScrapeRun();
+
+        return Model::getEventDispatcher()?->hasListeners('eloquent.creating: ' . ScrapeRun::class) === true;
     }
 }

@@ -6,6 +6,7 @@ namespace App\Support;
 
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Facade;
 use PhpCollective\Toml\Toml;
@@ -36,7 +37,7 @@ final class Database
         $capsule = new Capsule($container);
         $capsule->addConnection(self::parseDsn($resolved));
         $capsule->setAsGlobal();
-        $capsule->bootEloquent();
+        self::bootEloquent($capsule);
 
         $container->instance('db', $capsule->getDatabaseManager());
 
@@ -85,7 +86,17 @@ final class Database
         Facade::clearResolvedInstances();
         $capsule->setAsGlobal();
 
+        self::bootEloquent($capsule);
+    }
+
+    /**
+     * Eloquent gets a new event dispatcher here, so a model that booted earlier has to boot
+     * again: its `creating` listener, which fills `started_at`, sits on the previous one.
+     */
+    private static function bootEloquent(Capsule $capsule): void
+    {
         $capsule->bootEloquent();
+        Model::clearBootedModels();
     }
 
     private static function dsnFromEnv(): string
