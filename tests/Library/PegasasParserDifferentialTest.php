@@ -85,6 +85,31 @@ final class PegasasParserDifferentialTest extends TestCase
         self::assertSame('audio', Parser::deriveBookType(true, true, true, true));
     }
 
+    #[DataProvider('audioProductNames')]
+    public function test_only_audiobooks_are_kept_from_the_audio_category(string $name, bool $kept): void
+    {
+        $listed = Parser::parseLupasearchResponse((string) json_encode(['total' => 1, 'items' => [
+            ['name' => $name, 'url' => '/x-1/', 'is_book' => 1, 'is_audio_book' => 1, 'category_ids' => [9920, 9922]],
+        ]]));
+        $graphql = Parser::parseCategoryPage((string) json_encode(['data' => ['products' => ['total_count' => 1, 'items' => [
+            ['name' => $name, 'url_key' => 'x-1', 'is_book' => 1, 'is_audio_book' => 1],
+        ]]]]));
+
+        self::assertSame($kept ? ['audio'] : [], array_column($listed['products'], 'type'));
+        self::assertSame($kept ? ['audio'] : [], array_column($graphql['products'], 'type'));
+        self::assertSame(1, $listed['total']);
+    }
+
+    public static function audioProductNames(): array
+    {
+        return [
+            'audiobook' => ['Baimė ir drebėjimas. Audioknyga', true],
+            'lowercase' => ['Baimė ir drebėjimas. audioknyga', true],
+            'podcast' => ['MAMOS BE DRAMOS. Apie etiketą, taisykles ir pagarbą aplinkai', false],
+            'training' => ['AUDIO MOKYMAI. Kaip spręsti konfliktus poroje?', false],
+        ];
+    }
+
     public function test_category_evidence_overrides_a_false_is_book_flag(): void
     {
 

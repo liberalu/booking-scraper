@@ -72,6 +72,8 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
 
     private const array EBOOK_CATEGORY_IDS = [6122];
 
+    private const string AUDIOBOOK_TITLE_MARKER = 'audioknyga';
+
     private const array BOOK_CATEGORY_SUBSTRINGS = ['knyg', 'groz', 'literat', 'vadovel', 'pratyb'];
 
     private const array EMPTY_MARKERS = ['-', '—'];
@@ -223,6 +225,16 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
         return $hasBookCategory ? 'book' : 'non_book';
     }
 
+    /**
+     * The shop flags podcasts and audio courses as audiobooks and files them in
+     * the same categories; only the title tells them apart.
+     */
+    private static function isAudioWithoutBook(string $bookType, mixed $name): bool
+    {
+        return $bookType === 'audio'
+            && mb_stripos(self::clean($name) ?? '', self::AUDIOBOOK_TITLE_MARKER) === false;
+    }
+
     /** @param list<string>|null $categories */
     public static function categoriesIndicateBook(?array $categories): bool
     {
@@ -298,6 +310,9 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
             $isEbook,
             self::categoriesIndicateBook($categoryNames),
         );
+        if (self::isAudioWithoutBook($bookType, $item['name'] ?? null)) {
+            return null;
+        }
 
         $labels = self::attrsToLabels($item['product_page_attributes'] ?? null);
 
@@ -442,6 +457,9 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
             $item['is_ebook'] ?? null,
             self::categoriesIndicateBook($categories),
         );
+        if (self::isAudioWithoutBook($bookType, $item['name'] ?? null)) {
+            return null;
+        }
 
         $properties = [];
         if ($coverType !== null && $coverType !== '') {

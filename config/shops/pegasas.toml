@@ -21,11 +21,12 @@ url_include_pattern = "https://www\\.pegasas\\.lt/[^/]+-\\d+"
 # so its clean children are listed instead of it. Left out on purpose:
 # 5073 (travel) and 5089 (languages) are almost all English — 9613 is the
 # Lithuanian-authors part of travel; 5206 (textbooks) is about two thirds English.
+# 9920 (audiobooks) also holds podcasts and audio courses; the parser drops them.
 # Keep both lists the same.
 category_ids = [
     "5107", "5125", "6122",
     "5838", "5116", "5830", "5120", "5079", "5090", "5080", "5847", "5835", "5843",
-    "9613",
+    "9613", "9920",
 ]
 page_size = 50
 max_age_hours = 168
@@ -35,7 +36,7 @@ endpoint = "https://api.lupasearch.com/v1/query/kum08qakjq3j"
 category_ids = [
     "5107", "5125", "6122",
     "5838", "5116", "5830", "5120", "5079", "5090", "5080", "5847", "5835", "5843",
-    "9613",
+    "9613", "9920",
 ]
 page_size = 42
 max_age_hours = 24
