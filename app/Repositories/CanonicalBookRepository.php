@@ -15,10 +15,10 @@ final class CanonicalBookRepository
         'pages', 'duration', 'dimensions', 'language', 'translated_from',
         'description', 'cover_url', 'upcoming_release', 'udc_codes',
         'subjects', 'audience', 'libis_rating', 'libis_review_count',
-        'source_url',
+        'source_url', 'languages', 'edition', 'work_code', 'work_title',
     ];
 
-    private const array ARRAY_FIELDS = ['translated_from', 'udc_codes', 'subjects'];
+    private const array ARRAY_FIELDS = ['languages', 'translated_from', 'udc_codes', 'subjects'];
 
     /** @param array<string, mixed> $item */
     public function upsert(array $item): int

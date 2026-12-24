@@ -7,6 +7,7 @@ namespace Tests\Crawler;
 use App\Crawler\CrawlerContext;
 use App\Crawler\Persister;
 use App\Crawler\PersistItemProcessor;
+use App\Repositories\CanonicalBookRepository;
 use App\Repositories\CrawlerQueueRepository;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
@@ -63,6 +64,20 @@ final class CanonicalScanTest extends TestCase
         self::assertSame(200, $row->last_http_status);
         self::assertNotNull($row->last_checked_at);
         self::assertSame($this->runId, $row->last_seen_run_id);
+    }
+
+    public function test_the_work_the_edition_and_every_language_are_stored(): void
+    {
+        $id = (new CanonicalBookRepository)->upsert([
+            'title' => 'Eragonas', 'libis_code' => 'TEST-WORK-1', 'languages' => ['prancūzų', 'anglų'],
+            'edition' => '8-asis leid.', 'work_code' => 'LNB:DD+q;=BZ', 'work_title' => 'Eragon (Eragonas)',
+        ]);
+
+        $book = DB::table('books')->where('id', $id)->sole();
+        self::assertSame('{prancūzų,anglų}', $book->languages);
+        self::assertSame('8-asis leid.', $book->edition);
+        self::assertSame('LNB:DD+q;=BZ', $book->work_code);
+        self::assertSame('Eragon (Eragonas)', $book->work_title);
     }
 
     public function test_a_record_upgrades_the_book_inferred_from_a_shop_with_the_same_isbn(): void

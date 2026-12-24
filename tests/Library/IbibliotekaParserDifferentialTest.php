@@ -267,6 +267,10 @@ final class IbibliotekaParserDifferentialTest extends TestCase
             flags: JSON_THROW_ON_ERROR
         );
 
+        if (is_array($actual)) {
+            // Added after the goldens were frozen.
+            $actual = array_diff_key($actual, array_flip(['languages', 'edition', 'work_code', 'work_title']));
+        }
         foreach ($corrected as $field => $value) {
             self::assertNull($golden[$field]);
             $golden[$field] = $value;
@@ -303,6 +307,33 @@ final class IbibliotekaParserDifferentialTest extends TestCase
 
         self::assertSame('lenkų', $parsed['language']);
         self::assertSame(['lietuvių'], $parsed['translated_from']);
+    }
+
+    public function test_every_language_the_edition_and_the_work_are_kept(): void
+    {
+        $parsed = Parser::parseProductPage(json_encode([
+            'title' => 'Eragonas',
+            'languages' => [['nameLt' => 'prancūzų'], ['nameLt' => 'anglų']],
+            'editionInfoView' => '8-asis leid.',
+            'workAuthority' => [['code' => 'LNB:DD+q;=BZ', 'titleLt' => 'Eragon (Eragonas). Jaunimo literatūra']],
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertSame('prancūzų', $parsed['language']);
+        self::assertSame(['prancūzų', 'anglų'], $parsed['languages']);
+        self::assertSame('8-asis leid.', $parsed['edition']);
+        self::assertSame('LNB:DD+q;=BZ', $parsed['work_code']);
+        self::assertSame('Eragon (Eragonas). Jaunimo literatūra', $parsed['work_title']);
+    }
+
+    public function test_a_collection_of_several_works_is_an_edition_of_none(): void
+    {
+        $parsed = Parser::parseProductPage(json_encode([
+            'title' => 'Rinkinys',
+            'workAuthority' => [['code' => 'A', 'titleLt' => 'Pirmas'], ['code' => 'B', 'titleLt' => 'Antras']],
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertNull($parsed['work_code']);
+        self::assertNull($parsed['work_title']);
     }
 
     public function test_a_sound_recording_is_an_audiobook_with_a_duration(): void
