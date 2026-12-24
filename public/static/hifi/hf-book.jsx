@@ -198,7 +198,7 @@ function HFBook({ nav, goto, params }) {
     return (
         <HFShell
             {...nav}
-            activePage="shop-books"
+            activePage="books"
             title={
                 <span
                     style={{
@@ -313,7 +313,7 @@ function HFBook({ nav, goto, params }) {
                         href="#"
                         onClick={(e) => {
                             e.preventDefault();
-                            goto("shop-books");
+                            goto("books");
                         }}
                         style={{ color: HF.ink3, textDecoration: "none" }}
                     >
@@ -324,7 +324,7 @@ function HFBook({ nav, goto, params }) {
                         href="#"
                         onClick={(e) => {
                             e.preventDefault();
-                            goto("shop-books");
+                            goto("books");
                         }}
                         style={{ color: HF.ink3, textDecoration: "none" }}
                     >
