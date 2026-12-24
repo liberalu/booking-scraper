@@ -70,6 +70,21 @@ final class CrawlSpawner implements RunLauncher
         return ['log' => $log, 'pid' => $pid, 'cmd' => $cmd];
     }
 
+    /**
+     * Start the crawl a watchdog just stopped again.
+     *
+     * @param  list<string>  $arguments
+     * @return array{log: string, pid: int|null, cmd: list<string>}
+     */
+    public function relaunch(array $arguments, string $shop): array
+    {
+        $cmd = [$this->phpBinary(), dirname(__DIR__, 2).'/artisan', 'crawler:run', ...$arguments];
+        $log = $this->logPath('stall-resume', $shop);
+        $pid = $this->detach($cmd, $log, ['DATABASE_URL' => $this->databaseUrl()]);
+
+        return ['log' => $log, 'pid' => $pid, 'cmd' => $cmd];
+    }
+
     /** @return list<string> */
     public static function buildCommand(
         RunLaunchRequest $request,

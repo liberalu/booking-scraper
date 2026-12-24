@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\Repositories\CanonicalBookRepository;
+use App\Repositories\CrawlerQueueRepository;
 use App\Repositories\DiscoveredUrlRepository;
 use App\Runs\ProgressReporter;
 use InvalidArgumentException;
@@ -18,6 +19,9 @@ final class CrawlerContext
     private CanonicalBookRepository $canonical;
 
     private ?ProgressReporter $progress = null;
+
+    /** Only a scan works off a queue; a discover run has none to settle. */
+    private ?CrawlerQueueRepository $queue = null;
 
     private int $shopId = 0;
 
@@ -60,11 +64,13 @@ final class CrawlerContext
         ?int $runId,
         ?DiscoveredUrlRepository $urls = null,
         ?ProgressReporter $progress = null,
+        ?CrawlerQueueRepository $queue = null,
     ): void {
         $this->persister = $persister;
         $this->urls = $urls ?? new DiscoveredUrlRepository;
         $this->canonical = new CanonicalBookRepository;
         $this->progress = $progress;
+        $this->queue = $queue;
         $this->shopId = $shopId;
         $this->runId = $runId;
         $this->reset();
@@ -107,6 +113,13 @@ final class CrawlerContext
             'failed' => $this->failed++,
             default => throw new InvalidArgumentException("Unknown crawler tally: {$key}"),
         };
+    }
+
+    public function settle(string $url, bool $succeeded, ?int $httpStatus = null): void
+    {
+        if ($this->runId !== null) {
+            $this->queue?->settle($this->runId, $url, $succeeded, $httpStatus);
+        }
     }
 
     public function tick(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\Repositories\CanonicalBookRepository;
+use App\Repositories\CrawlerQueueRepository;
 use App\Repositories\DiscoveredUrlRepository;
 use App\Runs\ProgressReporter;
 use App\Support\Config;
@@ -25,6 +26,7 @@ final readonly class SerialScanner
         private CanonicalBookRepository $canonical = new CanonicalBookRepository,
         private ProgressReporter $progress = new ProgressReporter,
         private DiscoveredUrlRepository $urls = new DiscoveredUrlRepository,
+        private CrawlerQueueRepository $queue = new CrawlerQueueRepository,
     ) {}
 
     /**
@@ -94,8 +96,10 @@ final readonly class SerialScanner
                     try {
                         $this->canonical->upsert($parsed + ['source_url' => $url]);
                         $tally['canonical']++;
+                        $this->settle($url, true);
                     } catch (Throwable $e) {
                         $tally['failed']++;
+                        $this->settle($url, false);
                         fwrite(STDERR, sprintf("  persist failed  %s  %s\n", $url, $e->getMessage()));
                     }
 
@@ -107,6 +111,7 @@ final readonly class SerialScanner
                     // Same bookkeeping as the roach path: a former product page
                     // that stopped being one counts towards delisting.
                     $this->urls->markNonProduct($this->shopId, $url, $this->runId);
+                    $this->settle($url, true);
 
                     continue;
                 }
@@ -119,8 +124,10 @@ final readonly class SerialScanner
                         $this->runId,
                     );
                     $result->created ? $tally['added']++ : $tally['updated']++;
+                    $this->settle($url, true);
                 } catch (Throwable $e) {
                     $tally['failed']++;
+                    $this->settle($url, false);
                     fwrite(STDERR, sprintf("  persist failed  %s  %s\n", $url, $e->getMessage()));
                 }
             }
@@ -130,5 +137,12 @@ final readonly class SerialScanner
         }
 
         return $tally;
+    }
+
+    private function settle(string $url, bool $succeeded): void
+    {
+        if ($this->runId !== null) {
+            $this->queue->settle($this->runId, $url, $succeeded, 200);
+        }
     }
 }

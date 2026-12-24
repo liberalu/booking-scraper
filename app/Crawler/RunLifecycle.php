@@ -6,9 +6,11 @@ namespace App\Crawler;
 
 use App\Models\ScrapeRun;
 use App\Repositories\Contracts\RunLifecycleRepositoryInterface;
+use App\Repositories\CrawlerQueueRepository;
 use App\Repositories\RunLifecycleRepository;
 use App\Runs\RunReconciler;
 use App\Runs\ScanLock;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 use Throwable;
 
@@ -18,16 +20,24 @@ final class RunLifecycle
 
     private bool $holdsLock = false;
 
+    /**
+     * What an adopted run had already done before this process took over.
+     *
+     * @var array{processed: int, added: int, updated: int, failed: int}
+     */
+    private array $baseline = ['processed' => 0, 'added' => 0, 'updated' => 0, 'failed' => 0];
+
     public function __construct(
         private readonly int $shopId,
         private readonly string $phase,
         private readonly RunLifecycleRepositoryInterface $runs = new RunLifecycleRepository,
         private readonly ScanLock $scanLock = new ScanLock,
+        private readonly int $lockWaitSeconds = 0,
     ) {}
 
     public function start(?int $urlsTotal = null): ScrapeRun
     {
-        if (! $this->scanLock->tryAcquireForSession($this->shopId)) {
+        if (! $this->acquireLock()) {
             throw new RuntimeException(sprintf(
                 'another process is already running %s for this shop — refusing to '
                 .'start a second one (two crawls would fetch the same URLs)',
@@ -52,7 +62,13 @@ final class RunLifecycle
         return $this->run;
     }
 
-    public static function adopt(int $runId): self
+    /** @return array{processed: int, added: int, updated: int, failed: int} */
+    public function baseline(): array
+    {
+        return $this->baseline;
+    }
+
+    public static function adopt(int $runId, int $lockWaitSeconds = 0): self
     {
         $repository = new RunLifecycleRepository;
         $run = $repository->find($runId);
@@ -60,10 +76,16 @@ final class RunLifecycle
         $reconciler = new RunReconciler;
         $shopId = $run->shop_id;
         $phase = $run->phase;
-        $lifecycle = new self($shopId, $phase, $repository, $scanLock);
+        $lifecycle = new self($shopId, $phase, $repository, $scanLock, $lockWaitSeconds);
         $lifecycle->run = $run;
+        $lifecycle->baseline = [
+            'processed' => (new CrawlerQueueRepository)->doneCount($runId),
+            'added' => $run->items_added,
+            'updated' => $run->items_updated,
+            'failed' => $run->error_count,
+        ];
 
-        if (! $scanLock->tryAcquireForSession($shopId)) {
+        if (! $lifecycle->acquireLock()) {
             throw new RuntimeException(
                 'another process already owns this shop+phase — refusing to adopt'
             );
@@ -91,7 +113,13 @@ final class RunLifecycle
             return;
         }
 
-        $this->runs->progress($this->run->id, $processed, $added, $updated, $errors);
+        $this->runs->progress(
+            $this->run->id,
+            $this->baseline['processed'] + $processed,
+            $this->baseline['added'] + $added,
+            $this->baseline['updated'] + $updated,
+            $this->baseline['failed'] + $errors,
+        );
     }
 
     public function finish(string $status = 'completed', ?string $closeReason = null): void
@@ -118,6 +146,20 @@ final class RunLifecycle
         } catch (Throwable $e) {
             fwrite(STDERR, "  could not stamp cron last_run_at: {$e->getMessage()}\n");
         }
+    }
+
+    /** A watchdog's replacement boots while the crawl it replaces is still exiting. */
+    private function acquireLock(): bool
+    {
+        $deadline = microtime(true) + $this->lockWaitSeconds;
+        while (! $this->scanLock->tryAcquireForSession($this->shopId)) {
+            if (microtime(true) >= $deadline) {
+                return false;
+            }
+            Sleep::usleep(250_000);
+        }
+
+        return true;
     }
 
     private function releaseLock(): void

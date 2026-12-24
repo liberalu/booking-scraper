@@ -72,11 +72,12 @@ final class ScanSpider extends BasicSpider
                             ...$options,
                             'headers' => $rewrite['headers'],
                             'canonical_url' => $url,
+                            'queue_url' => $url,
                         ]);
                     }
                 }
 
-                return new Request('GET', $url, $this->parse(...), $options);
+                return new Request('GET', $url, $this->parse(...), [...$options, 'queue_url' => $url]);
             },
             $urls
         );
@@ -135,7 +136,7 @@ final class ScanSpider extends BasicSpider
         $status = $response->getStatus();
         if ($status >= 400) {
             if (in_array($status, self::GONE_STATUSES, true)) {
-                yield $this->item(['kind' => 'unreachable', 'url' => $url, 'http_status' => $status]);
+                yield $this->decided($request, ['kind' => 'unreachable', 'url' => $url, 'http_status' => $status]);
             }
 
             return;
@@ -173,7 +174,7 @@ final class ScanSpider extends BasicSpider
         if ($this->saysGone($parsed)) {
             // A 200 whose body says "no such product" — pegasas' GraphQL answers
             // an empty item list for a delisted SKU — is the API form of a 404.
-            yield $this->item(['kind' => 'unreachable', 'url' => $url, 'http_status' => $status]);
+            yield $this->decided($request, ['kind' => 'unreachable', 'url' => $url, 'http_status' => $status]);
 
             return;
         }
@@ -185,13 +186,13 @@ final class ScanSpider extends BasicSpider
         }
 
         if (($parsed['_emit_as'] ?? null) === 'book') {
-            yield $this->item(['kind' => 'canonical', 'url' => $url, 'parsed' => $parsed]);
+            yield $this->decided($request, ['kind' => 'canonical', 'url' => $url, 'parsed' => $parsed]);
 
             return;
         }
 
         if (($parsed['is_book_product'] ?? false) !== true) {
-            yield $this->item([
+            yield $this->decided($request, [
                 'kind' => 'non_product',
                 'url' => $url,
                 'book_score' => $parsed['book_score'] ?? 0,
@@ -207,7 +208,18 @@ final class ScanSpider extends BasicSpider
             $item['canonical_url'] = $declared;
         }
 
-        yield $this->item($item);
+        yield $this->decided($request, $item);
+    }
+
+    /** @param array<string, mixed> $item */
+    private function decided(Request $request, array $item): ParseResult
+    {
+        $queueUrl = $request->getOptions()['queue_url'] ?? null;
+        if (is_string($queueUrl) && $queueUrl !== $item['url']) {
+            $item['queue_url'] = $queueUrl;
+        }
+
+        return $this->item($item);
     }
 
     /** @param array<string, mixed> $parsed */

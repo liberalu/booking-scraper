@@ -162,8 +162,10 @@ On stall:
 
 1. Run flipped to `failed` with `resumable_after_failure=True` + `close_reason=stall_timeout`.
 2. `RunFailsafe::finalize()` writes that from the child, on its own connection — the parent may be wedged.
-3. The replacement process inherits the queue, which also resets retryable failures (`run_aborted` / `stuck_in_processing` / `subdivision_5xx`) to pending. `RunReconciler::RETRY_CAP` is 3.
-4. Chain depth is tracked via `resumed_after_failure` events in `scrape_run_events`. Capped at `STALL_AUTO_RESUME_MAX` (default 10). When the cap hits, the run stays `failed` and waits for an operator click on Continue.
+3. The watchdog starts the replacement through `CrawlSpawner::relaunch()` (role `stall-resume`, so it has a spawn log) with `RestartArguments`: a scan adopts **its own run** (`--adopt-run-id`), a discover repeats its strategy, caps and cron job. It waits up to 30s for the stalled process to release the shop lock.
+   A scan writes its whole queue to `scrape_url_items` before the first fetch and settles each row as the URL is decided; undecided rows (5xx, transport errors) stay `pending` while the run is alive and become `failed` when it completes. The PHP port shipped without that writer, so from 2026-08-26 until 2026-12-24 no scan could be resumed, continued or retried. A resume always takes the whole remaining queue — `--max-urls` only sizes it when it is written.
+   Adopting the queue also resets retryable failures (`run_aborted` / `stuck_in_processing` / `subdivision_5xx`) to pending. `RunReconciler::RETRY_CAP` is 3.
+4. Chain depth is tracked via `resumed_after_failure` events in `scrape_run_events`. A restarted discover is a new run row, so its count also travels as `--resumed-attempt`. Capped at `STALL_AUTO_RESUME_MAX` (default 10). When the cap hits, the run stays `failed` and waits for an operator click on Continue.
 
 Adaptive subdivision: when a `discover_graphql` page returns 5xx, the spider reschedules the failed range as N smaller pageSize requests (`subdivide_factor` in the shop config, default 5). The depth=1 sub-page carries `_sub=1` in its URL so it can't recurse. Each subdivision is logged as a `subdivided` row on `scrape_run_events` (renders as ⊟ in the dashboard's Timeline card).
 

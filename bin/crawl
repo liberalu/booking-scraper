@@ -25,6 +25,7 @@ use App\Discovery\IbibliotekaApiUrls;
 use App\Discovery\LupaSearchUrls;
 use App\Runs\ProgressReporter;
 use App\Crawler\Persister;
+use App\Crawler\RestartArguments;
 use App\Crawler\RoachContainer;
 use App\Crawler\RunLifecycle;
 use App\Crawler\DiscoverSpider;
@@ -166,20 +167,22 @@ function startWatchdog(
     CrawlerContext $crawler,
     int $runId,
     string $shop,
-    string $phase,
     float $stallTimeout,
     RunFailsafe $failsafe,
+    array $restartArguments,
+    int $resumedAttempt,
 ): Watchdog
 {
     $watchdog = new Watchdog(
         runId: $runId,
         shop: $shop,
-        phase: $phase,
         stallTimeout: $stallTimeout,
         heartbeatInterval: (float) (getenv('HEARTBEAT_INTERVAL_S') ?: 5),
         maxResumeAttempts: (int) (getenv('STALL_AUTO_RESUME_MAX') ?: 10),
         dsn: App\Support\Database::bootedDsn(),
         failsafe: $failsafe,
+        restartArguments: $restartArguments,
+        resumedAttempt: $resumedAttempt,
     );
     $crawler->bindWatchdog($watchdog);
     installTerminationHandler($runId, static fn () => $watchdog->stop(), $failsafe);
@@ -277,6 +280,8 @@ $maxUrls = $maxUrls <= 0 ? PHP_INT_MAX : $maxUrls;
 $scanMode = $opts['mode'] ?? 'delta';
 
 
+$resumedAttempt = isset($opts['resumed-attempt']) ? (int) $opts['resumed-attempt'] : 0;
+$lockWaitSeconds = $resumedAttempt > 0 ? 30 : 0;
 $cronJobId = isset($opts['cron-job-id']) ? (int) $opts['cron-job-id'] : null;
 if (!in_array($scanMode, ['delta', 'full'], true)) {
     fail("mode '{$scanMode}' is not valid (delta|full)");
@@ -391,7 +396,7 @@ if ($command === 'discover') {
         $maxPages > 0 ? " (max {$maxPages} pages)" : ''
     );
 
-    $lifecycle = new RunLifecycle($shop->id, "discover_{$strategy}");
+    $lifecycle = new RunLifecycle($shop->id, "discover_{$strategy}", lockWaitSeconds: $lockWaitSeconds);
     $run = $lifecycle->start();
     printf("scrape_runs id=%d\n", $run->id);
 
@@ -423,9 +428,10 @@ if ($command === 'discover') {
         $crawler,
         $run->id,
         $shopName,
-        'discover',
         $stallTimeout,
         $failsafe,
+        RestartArguments::for('discover', $opts, $shopName, $run->id),
+        $resumedAttempt,
     );
 
     Roach::useContainer(new RoachContainer(
@@ -508,7 +514,6 @@ if ($command === 'discover') {
 
 
 
-$resumedAttempt = isset($opts['resumed-attempt']) ? (int) $opts['resumed-attempt'] : 0;
 $adoptRunId = isset($opts['adopt-run-id']) ? (int) $opts['adopt-run-id'] : null;
 if ($dryRun && ($resumedAttempt > 0 || $adoptRunId !== null)) {
     fail('a resumed run cannot be combined with --dry-run');
@@ -531,11 +536,12 @@ if ($adoptRunId !== null) {
 $lifecycle = null;
 $run = null;
 if ($resumable !== null) {
-    $lifecycle = RunLifecycle::adopt((int) $resumable->id);
+    $lifecycle = RunLifecycle::adopt((int) $resumable->id, $lockWaitSeconds);
     $run = $lifecycle->run()
         ?? throw new RuntimeException('adopted lifecycle has no run');
-    $urlCount = $queue->pendingRunUrlCount($run->id, $maxUrls);
-    $urlBatches = $queue->pendingRunUrlBatches($run->id, $maxUrls);
+    // --max-urls sized the queue when it was written; a resume takes the rest.
+    $urlCount = $queue->pendingRunUrlCount($run->id, PHP_INT_MAX);
+    $urlBatches = $queue->pendingRunUrlBatches($run->id, PHP_INT_MAX);
     printf(
         "resuming scrape_runs id=%d%s\n",
         $run->id,
@@ -625,15 +631,23 @@ if ($lifecycle === null) {
     $lifecycle = new RunLifecycle($shop->id, 'scan');
     $run = $lifecycle->start($urlCount);
     printf("scrape_runs id=%d\n", $run->id);
+    try {
+        $queue->enqueue($run->id, $shop->id, $urlBatches);
+    } catch (Throwable $e) {
+        $lifecycle->fail($e);
+        fail('could not write the scan queue: ' . $e->getMessage());
+    }
+    $urlBatches = $queue->pendingRunUrlBatches($run->id, PHP_INT_MAX);
 }
 
 $watchdog = startWatchdog(
     $crawler,
     $run->id,
     $shopName,
-    'scan',
     $stallTimeout,
     $failsafe,
+    RestartArguments::for('scan', $opts, $shopName, $run->id),
+    $resumedAttempt,
 );
 
 
@@ -644,6 +658,7 @@ if ($config->flaresolverr() !== null) {
         $run->id,
         static fn (array $t): int => $t['added'] + $t['updated'] + $t['non_product']
             + ($t['canonical'] ?? 0),
+        $lifecycle->baseline(),
     );
     $crawler->issues()->reset();
     try {
@@ -667,6 +682,7 @@ if ($config->flaresolverr() !== null) {
             updated: $tally['updated'],
             errors: $tally['failed'],
         );
+        $queue->failUndecided($run->id);
         $lifecycle->finish('completed');
         $watchdog->stop();
 
@@ -701,10 +717,12 @@ $crawler->bind(
     $shop->id,
     $run->id,
     progress: $progress,
+    queue: $queue,
 );
 $progress->bind(
     $run->id,
     static fn (array $t): int => $t['added'] + $t['updated'] + ($t['canonical'] ?? 0),
+    $lifecycle->baseline(),
 );
 Roach::useContainer(new RoachContainer(
     requestDelaySeconds: $config->downloadDelay(),
@@ -733,6 +751,7 @@ try {
         updated: $tally['updated'],
         errors: $tally['failed'],
     );
+    $queue->failUndecided($run->id);
     $lifecycle->finish('completed');
     $watchdog->stop();
 

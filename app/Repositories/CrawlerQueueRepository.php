@@ -30,6 +30,69 @@ final class CrawlerQueueRepository
             ->all());
     }
 
+    /**
+     * Write a scan's whole queue up front, so whatever interrupts it leaves
+     * behind exactly the URLs that are still to do.
+     *
+     * @param  iterable<list<string>>  $batches
+     */
+    public function enqueue(int $runId, int $shopId, iterable $batches): void
+    {
+        DB::transaction(static function () use ($runId, $shopId, $batches): void {
+            $now = Date::now('UTC');
+            foreach ($batches as $urls) {
+                $discovered = DB::table('discovered_urls')
+                    ->where('shop_id', $shopId)
+                    ->whereIn('url', $urls)
+                    ->pluck('id', 'url');
+                DB::table('scrape_url_items')->insertOrIgnore(array_map(
+                    static fn (string $url): array => [
+                        'run_id' => $runId,
+                        'shop_id' => $shopId,
+                        'discovered_url_id' => $discovered[$url] ?? null,
+                        'url' => $url,
+                        'status' => 'pending',
+                        'created_at' => $now,
+                    ],
+                    $urls,
+                ));
+            }
+        });
+    }
+
+    public function settle(int $runId, string $url, bool $succeeded, ?int $httpStatus = null): void
+    {
+        DB::table('scrape_url_items')
+            ->where('run_id', $runId)
+            ->where('url', $url)
+            ->increment('attempts', 1, [
+                'status' => $succeeded ? 'done' : 'failed',
+                'http_status' => $httpStatus,
+                'done_at' => Date::now('UTC'),
+            ]);
+    }
+
+    /**
+     * A scan that reached its end has tried every URL; one still pending got no
+     * verdict (5xx, transport error, untitled page). While the run is alive it
+     * stays pending so a restart tries it again.
+     */
+    public function failUndecided(int $runId): int
+    {
+        return DB::table('scrape_url_items')
+            ->where('run_id', $runId)
+            ->where('status', 'pending')
+            ->increment('attempts', 1, ['status' => 'failed', 'done_at' => Date::now('UTC')]);
+    }
+
+    public function doneCount(int $runId): int
+    {
+        return DB::table('scrape_url_items')
+            ->where('run_id', $runId)
+            ->where('status', 'done')
+            ->count();
+    }
+
     /** @return list<string> */
     public function pendingRunUrls(int $runId): array
     {

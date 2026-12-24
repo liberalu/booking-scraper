@@ -16,17 +16,24 @@ final class ProgressReporter
     /** @var (Closure(array<string, int>): int)|null */
     private ?Closure $processedFrom = null;
 
+    /** @var array<string, int> */
+    private array $baseline = [];
+
     private int $ticks = 0;
 
     public function __construct(
         private readonly ProgressReporterRepository $repository = new ProgressReporterRepository,
     ) {}
 
-    /** @param callable(array<string, int>): int $processedFrom */
-    public function bind(?int $runId, callable $processedFrom): void
+    /**
+     * @param  callable(array<string, int>): int  $processedFrom
+     * @param  array<string, int>  $baseline  what an adopted run already counted
+     */
+    public function bind(?int $runId, callable $processedFrom, array $baseline = []): void
     {
         $this->runId = $runId;
         $this->processedFrom = Closure::fromCallable($processedFrom);
+        $this->baseline = $baseline;
         $this->ticks = 0;
     }
 
@@ -34,6 +41,7 @@ final class ProgressReporter
     {
         $this->runId = null;
         $this->processedFrom = null;
+        $this->baseline = [];
         $this->ticks = 0;
     }
 
@@ -55,8 +63,12 @@ final class ProgressReporter
 
         $this->repository->write(
             $this->runId,
-            ($this->processedFrom)($tally),
-            $tally,
+            ($this->processedFrom)($tally) + ($this->baseline['processed'] ?? 0),
+            [
+                'added' => ($tally['added'] ?? 0) + ($this->baseline['added'] ?? 0),
+                'updated' => ($tally['updated'] ?? 0) + ($this->baseline['updated'] ?? 0),
+                'failed' => ($tally['failed'] ?? 0) + ($this->baseline['failed'] ?? 0),
+            ],
         );
     }
 }

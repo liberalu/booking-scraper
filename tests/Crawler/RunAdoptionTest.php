@@ -9,10 +9,12 @@ use App\Runs\ResumePolicy;
 use App\Runs\RunEvent;
 use App\Runs\RunFailsafe;
 use App\Runs\RunReconciler;
+use App\Runs\ScanLock;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
 
 final class RunAdoptionTest extends TestCase
 {
@@ -235,6 +237,24 @@ final class RunAdoptionTest extends TestCase
             'failed',
             DB::table('scrape_url_items')->where('id', $itemId)->value('status')
         );
+    }
+
+    public function test_a_replacement_waits_for_the_crawl_it_replaces_to_let_go(): void
+    {
+        $runId = $this->stalledRun();
+        $dying = new Process([PHP_BINARY, '-r', sprintf(
+            'require %s; App\\Support\\Database::boot(%s);'
+            .'(new App\\Runs\\ScanLock)->tryAcquireForSession(%d); echo "held"; sleep(1);',
+            var_export(dirname(__DIR__, 2).'/vendor/autoload.php', true),
+            var_export($this->dsn(), true),
+            $this->shopId,
+        )]);
+        $dying->start();
+        $dying->waitUntil(static fn (string $type, string $output): bool => str_contains($output, 'held'));
+
+        self::assertSame($runId, RunLifecycle::adopt($runId, lockWaitSeconds: 10)->id());
+
+        (new ScanLock)->release($this->shopId);
     }
 
     private function failedItem(int $runId, string $reason, int $attempts): int

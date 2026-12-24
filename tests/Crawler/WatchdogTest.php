@@ -78,7 +78,6 @@ final class WatchdogTest extends TestCase
         $watchdog = new Watchdog(
             runId: $runId,
             shop: 'watchdog-test',
-            phase: 'scan',
             stallTimeout: 3600,
             heartbeatInterval: 0.5,
         );
@@ -103,7 +102,6 @@ final class WatchdogTest extends TestCase
         $watchdog = new Watchdog(
             runId: $runId,
             shop: 'watchdog-test',
-            phase: 'scan',
             stallTimeout: 1,
             heartbeatInterval: 0.4,
             maxResumeAttempts: 0,
@@ -128,6 +126,61 @@ final class WatchdogTest extends TestCase
         );
     }
 
+    public function test_a_stall_relaunches_the_same_command_and_logs_it(): void
+    {
+        $command = $this->stallAndCaptureRelaunch(restartDepth: 1, maxAttempts: 3);
+
+        self::assertStringContainsString(
+            'crawler:run discover --shop=watchdog-test --strategy=graphql --resumed-attempt=2',
+            $command,
+        );
+    }
+
+    public function test_the_restart_cap_counts_attempts_made_by_earlier_runs(): void
+    {
+        // A restarted discover is a new run row, so the row alone says "0 restarts".
+        self::assertSame('', $this->stallAndCaptureRelaunch(restartDepth: 3, maxAttempts: 3));
+    }
+
+    private function stallAndCaptureRelaunch(int $restartDepth, int $maxAttempts): string
+    {
+        $dir = sys_get_temp_dir().'/watchdog-relaunch-'.bin2hex(random_bytes(4));
+        mkdir($dir);
+        file_put_contents($dir.'/php', "#!/bin/sh\necho \"\$@\"\n");
+        chmod($dir.'/php', 0700);
+        putenv("SPAWN_LOG_DIR={$dir}");
+        putenv("CRAWLER_PHP_BINARY={$dir}/php");
+        pcntl_signal(SIGTERM, static function (): void {});
+
+        try {
+            $watchdog = new Watchdog(
+                runId: $this->makeRun(),
+                shop: 'watchdog-test',
+                stallTimeout: 1,
+                heartbeatInterval: 0.3,
+                maxResumeAttempts: $maxAttempts,
+                restartArguments: ['discover', '--shop=watchdog-test', '--strategy=graphql'],
+                resumedAttempt: $restartDepth,
+            );
+            self::assertTrue($watchdog->start());
+            for ($i = 0; $i < 30; $i++) {
+                Sleep::usleep(100_000);
+                pcntl_signal_dispatch();
+            }
+            $watchdog->stop();
+
+            $logs = glob($dir.'/spawn-*-stall-resume-watchdog-test.log') ?: [];
+
+            return $logs === [] ? '' : (string) file_get_contents($logs[0]);
+        } finally {
+            pcntl_signal(SIGTERM, SIG_DFL);
+            putenv('SPAWN_LOG_DIR');
+            putenv('CRAWLER_PHP_BINARY');
+            array_map(unlink(...), glob($dir.'/*') ?: []);
+            rmdir($dir);
+        }
+    }
+
     public function test_ongoing_activity_prevents_a_stall(): void
     {
         $runId = $this->makeRun();
@@ -135,7 +188,6 @@ final class WatchdogTest extends TestCase
         $watchdog = new Watchdog(
             runId: $runId,
             shop: 'watchdog-test',
-            phase: 'scan',
             stallTimeout: 1,
             heartbeatInterval: 0.3,
             maxResumeAttempts: 0,
@@ -163,7 +215,6 @@ final class WatchdogTest extends TestCase
         $watchdog = new Watchdog(
             runId: $runId,
             shop: 'watchdog-test',
-            phase: 'scan',
             stallTimeout: 3600,
             heartbeatInterval: 0.3,
         );
@@ -182,7 +233,6 @@ final class WatchdogTest extends TestCase
         $watchdog = new Watchdog(
             runId: $runId,
             shop: 'watchdog-test',
-            phase: 'scan',
             stallTimeout: 3600,
             heartbeatInterval: 0.5,
         );

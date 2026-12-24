@@ -6,6 +6,7 @@ namespace App\Crawler;
 
 use App\Repositories\WatchdogRepository;
 use App\Runs\RunFailsafe;
+use App\Support\CrawlSpawner;
 use Illuminate\Support\Sleep;
 use Throwable;
 
@@ -21,10 +22,10 @@ final class Watchdog
 
     private bool $parentSuspended = false;
 
+    /** @param list<string> $restartArguments crawler:run arguments that repeat this crawl */
     public function __construct(
         private readonly int $runId,
         private readonly string $shop,
-        private readonly string $phase,
         private readonly float $stallTimeout,
         private readonly float $heartbeatInterval = 5.0,
         private readonly int $maxResumeAttempts = 10,
@@ -32,6 +33,9 @@ final class Watchdog
         private readonly ?string $dsn = null,
         private readonly RunFailsafe $failsafe = new RunFailsafe,
         private readonly WatchdogRepository $runs = new WatchdogRepository,
+        private readonly array $restartArguments = [],
+        private readonly int $resumedAttempt = 0,
+        private readonly CrawlSpawner $spawner = new CrawlSpawner,
     ) {
         $this->markerPath = $markerPath
             ?? sys_get_temp_dir()."/book-scraper-activity-{$runId}-".getmypid();
@@ -206,7 +210,9 @@ final class Watchdog
     {
         try {
             $this->runs->connect($this->dsn);
-            $depth = $this->runs->restartDepth($this->runId);
+            // An adopted scan counts restarts on its one row; a restarted discover
+            // is a new row each time, so its count travels with the process.
+            $depth = max($this->runs->restartDepth($this->runId), $this->resumedAttempt);
             if ($depth >= $this->maxResumeAttempts) {
                 fwrite(STDERR, sprintf(
                     "  watchdog: restart cap reached (%d/%d) — leaving run failed for an operator\n",
@@ -228,21 +234,11 @@ final class Watchdog
 
     private function spawnReplacement(int $attempt): void
     {
-        $binary = PHP_BINARY;
-        $artisan = dirname(__DIR__, 2).'/artisan';
-
-        $command = sprintf(
-            '%s %s crawler:run %s --shop=%s --resumed-attempt=%d',
-            escapeshellarg($binary),
-            escapeshellarg($artisan),
-            escapeshellarg($this->phase),
-            escapeshellarg($this->shop),
-            $attempt
+        $result = $this->spawner->relaunch(
+            [...$this->restartArguments, "--resumed-attempt={$attempt}"],
+            $this->shop,
         );
-
-        $detached = sprintf('nohup %s > /dev/null 2>&1 &', $command);
-        fwrite(STDERR, "  watchdog: restarting — attempt {$attempt}\n");
-        exec($detached);
+        fwrite(STDERR, "  watchdog: restarting — attempt {$attempt}, log={$result['log']}\n");
     }
 
     private function interruptibleSleep(float $seconds): void

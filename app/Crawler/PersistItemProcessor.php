@@ -27,6 +27,8 @@ final class PersistItemProcessor implements ItemProcessorInterface
             return $item;
         }
 
+        $succeeded = false;
+        $httpStatus = null;
         try {
             $url = $this->requiredString($item->get('url'), 'url');
             $kind = $item->get('kind', 'book');
@@ -46,6 +48,8 @@ final class PersistItemProcessor implements ItemProcessorInterface
                     is_string($item->get('canonical_url')) ? $item->get('canonical_url') : null,
                 ),
             };
+            $succeeded = $kind !== 'unreachable';
+            $httpStatus = $succeeded ? 200 : $this->integer($item->get('http_status', 0), 0);
         } catch (Throwable $e) {
 
             $this->context->increment('failed');
@@ -54,6 +58,13 @@ final class PersistItemProcessor implements ItemProcessorInterface
                 $url ?? '<missing-url>',
                 $e->getMessage(),
             ));
+        }
+
+        // The queue knows the URL as it was enqueued; the HTTP layer may have
+        // percent-encoded the one the item carries.
+        $queueUrl = $item->get('queue_url', $url ?? null);
+        if (is_string($queueUrl)) {
+            $this->context->settle($queueUrl, $succeeded, $httpStatus);
         }
 
         $this->context->tick();

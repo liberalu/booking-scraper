@@ -53,6 +53,19 @@ final class ScanSpiderParseTest extends TestCase
         self::assertSame([], $this->parse('https://vaga.lt/flaky-book', 503, ''));
     }
 
+    public function test_an_item_names_the_queued_url_when_the_request_encoded_it(): void
+    {
+        $spider = new ScanSpider;
+        $spider->withContext(['shop' => 'vaga', 'urls' => ['https://vaga.lt/miško-x']]);
+        $request = $spider->getInitialRequests()[0];
+
+        $results = iterator_to_array($spider->parse(new Response(new PsrResponse(404, [], ''), $request)), false);
+
+        $item = $results[0]->value();
+        self::assertInstanceOf(ItemInterface::class, $item);
+        self::assertSame('https://vaga.lt/miško-x', $item->get('queue_url', $item->get('url')));
+    }
+
     /** @return list<array<string, mixed>> */
     private function parse(string $url, int $status, string $body, string $shop = 'vaga'): array
     {

@@ -53,7 +53,6 @@ final class SerialScannerActivityTest extends TestCase
         $watchdog = new Watchdog(
             runId: 1,
             shop: 'humanitas',
-            phase: 'scan',
             stallTimeout: 480.0,
             markerPath: $marker,
         );
@@ -88,7 +87,6 @@ final class SerialScannerActivityTest extends TestCase
         $watchdog = new Watchdog(
             runId: 2,
             shop: 'humanitas',
-            phase: 'scan',
             stallTimeout: 480.0,
             markerPath: $marker,
         );
