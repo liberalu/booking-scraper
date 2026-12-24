@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Crawler;
 
+use App\Crawler\ActivityExtension;
 use App\Crawler\CrawlerContext;
 use App\Crawler\Persister;
 use App\Crawler\PersistItemProcessor;
@@ -15,6 +16,7 @@ use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
+use RoachPHP\Events\RequestSending;
 use RoachPHP\Http\Response;
 use RoachPHP\ItemPipeline\ItemInterface;
 
@@ -99,6 +101,21 @@ final class ScanQueueTest extends TestCase
         self::assertSame(1, $row->attempts);
         self::assertNotNull($row->claimed_at);
         self::assertSame(['https://queue.test/b'], $this->queue->pendingRunUrls($this->runId));
+    }
+
+    public function test_a_url_is_claimed_when_its_request_is_sent_not_with_its_batch(): void
+    {
+        $urls = ['https://vaga.lt/first', 'https://vaga.lt/second'];
+        $this->queue->enqueue($this->runId, $this->shopId, $urls);
+        $context = new CrawlerContext;
+        $context->bind(new Persister, $this->shopId, $this->runId);
+        $spider = new ScanSpider($context);
+        $spider->withContext(['shop' => 'vaga', 'base_url' => 'https://vaga.lt', 'urls' => $urls]);
+
+        (new ActivityExtension($context))->onRequestSending(new RequestSending($spider->getInitialRequests()[0]));
+
+        $statuses = DB::table('scrape_url_items')->where('run_id', $this->runId)->pluck('status', 'url')->all();
+        self::assertEquals([$urls[0] => 'processing', $urls[1] => 'pending'], $statuses);
     }
 
     public function test_a_fetched_url_is_done_and_cannot_be_reopened(): void

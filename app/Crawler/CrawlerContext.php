@@ -146,6 +146,14 @@ final class CrawlerContext
         return $this->runId;
     }
 
+    /** Claimed one request at a time: the reaper fails rows that stay claimed for two minutes. */
+    public function markSending(string $url): void
+    {
+        $this->updateQueue($url, function (int $runId) use ($url): void {
+            $this->queue->claim($runId, [$url]);
+        });
+    }
+
     public function markFetched(string $url, ?int $httpStatus = null, ?int $responseBytes = null): void
     {
         $this->updateQueue($url, function (int $runId) use ($url, $httpStatus, $responseBytes): void {
