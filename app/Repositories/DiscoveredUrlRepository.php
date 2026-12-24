@@ -198,6 +198,7 @@ final class DiscoveredUrlRepository
             $this->recordMiss($row, 200, $runId);
         } else {
             $row->url_type = 'non_product';
+            $row->fail_count = 0;
             $row->last_checked_at = $now;
             $row->last_seen_at = $now;
             $row->last_http_status = 200;
@@ -216,6 +217,50 @@ final class DiscoveredUrlRepository
                 'classified_at' => $now,
             ]
         );
+
+        return $row;
+    }
+
+    public function recordFetchFailure(
+        int $shopId,
+        string $url,
+        ?int $httpStatus = null,
+        ?int $runId = null,
+    ): ?DiscoveredUrl {
+        $normalized = UrlUtils::normalize($url);
+        $now = Date::now('UTC');
+
+        $row = DiscoveredUrl::where('shop_id', $shopId)
+            ->where('normalized_url', $normalized)
+            ->first();
+        if ($row === null) {
+            return null;
+        }
+
+        $row->fail_count++;
+        $row->last_checked_at = $now;
+        if ($httpStatus !== null) {
+            $row->last_http_status = $httpStatus;
+        }
+        if ($runId !== null) {
+            $row->last_seen_run_id = $runId;
+        }
+
+        $promoted = $row->fail_count >= self::UNREACHABLE_AFTER
+            && ! in_array($row->url_type, ['non_product', 'unreachable'], true);
+        if ($promoted) {
+            $row->url_type = 'unreachable';
+        }
+        $row->save();
+        if ($promoted) {
+            $this->resolveOpenFailures($shopId, $row->url);
+        }
+
+        if ($promoted && $row->shop_book_id !== null) {
+            ShopBook::whereKey($row->shop_book_id)
+                ->where('is_active', true)
+                ->update(['is_active' => false, 'inactive_since' => $now]);
+        }
 
         return $row;
     }

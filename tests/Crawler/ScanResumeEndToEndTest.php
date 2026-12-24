@@ -66,6 +66,10 @@ final class ScanResumeEndToEndTest extends TestCase
         DB::table('scrape_failures')->whereIn('run_id', $runs)->delete();
         DB::table('scrape_url_items')->whereIn('run_id', $runs)->delete();
         DB::table('scrape_run_events')->whereIn('run_id', $runs)->delete();
+        $queued = DB::table('discovered_urls')->where('shop_id', $this->shopId)
+            ->where('url', 'like', 'https://www.humanitas.lt/produktas/queue-%');
+        DB::table('url_classifications')->whereIn('discovered_url_id', (clone $queued)->pluck('id'))->delete();
+        $queued->delete();
         DB::table('scrape_runs')->whereIn('id', $runs)->delete();
         DB::table('shop_settings')->where('shop_id', $this->shopId)->where('key', 'download_delay')->delete();
         if ($this->createdShop) {
@@ -101,6 +105,26 @@ final class ScanResumeEndToEndTest extends TestCase
         $hits = array_filter(explode("\n", (string) file_get_contents($this->hits)));
         self::assertEqualsCanonicalizing($urls, array_values(array_unique($hits)));
         self::assertLessThanOrEqual(self::URLS + 1, count($hits), 'only the URL in flight may be fetched twice');
+    }
+
+    public function test_the_whole_queue_is_written_before_the_first_fetch(): void
+    {
+        $queueSize = 501; // one more than the batch the crawl works through
+        DB::insert(
+            "insert into discovered_urls (shop_id, url, normalized_url, source, url_type, fail_count, first_seen_at, last_seen_at)
+             select ?, u, u, 'sitemap', 'unknown', 0, now(), now()
+             from (select 'https://www.humanitas.lt/produktas/queue-' || i as u from generate_series(1, ?::int) i) s",
+            [$this->shopId, $queueSize],
+        );
+
+        $scan = $this->crawl('--max-urls=0');
+        $scan->start();
+        $this->waitUntil(fn (): bool => $this->countItems('done') >= 1, 'a scanned URL', $scan);
+        $scan->signal(SIGTERM);
+        $scan->wait();
+
+        self::assertGreaterThanOrEqual($queueSize, DB::table('scrape_url_items')
+            ->where('run_id', '>', $this->lastRunId)->where('shop_id', $this->shopId)->count());
     }
 
     private function crawl(string ...$arguments): Process

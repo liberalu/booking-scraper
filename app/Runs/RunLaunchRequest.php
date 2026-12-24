@@ -18,6 +18,9 @@ final readonly class RunLaunchRequest
         public string $role = 'operator',
         public ?int $adoptRunId = null,
         public ?string $urlsFile = null,
+        public int $maxPages = 0,
+        public int $maxBands = 0,
+        public int $resumedAttempt = 0,
     ) {
         if ($this->shop === '') {
             throw new InvalidArgumentException('A shop is required to launch a run');

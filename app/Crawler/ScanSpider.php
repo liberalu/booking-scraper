@@ -62,7 +62,7 @@ final class ScanSpider extends BasicSpider
         return array_map(
             function (string $url) use ($parser): Request {
 
-                $options = $this->requestOptions();
+                $options = [...$this->requestOptions(), 'queue_url' => $url];
                 if (is_a($parser, ScanUrlRewriter::class, true)) {
                     $rewrite = $parser::rewriteScanUrl($url);
                     if ($rewrite !== null) {
@@ -72,12 +72,11 @@ final class ScanSpider extends BasicSpider
                             ...$options,
                             'headers' => $rewrite['headers'],
                             'canonical_url' => $url,
-                            'queue_url' => $url,
                         ]);
                     }
                 }
 
-                return new Request('GET', $url, $this->parse(...), [...$options, 'queue_url' => $url]);
+                return new Request('GET', $url, $this->parse(...), $options);
             },
             $urls
         );
@@ -133,10 +132,15 @@ final class ScanSpider extends BasicSpider
         $canonicalUrl = $request->getOptions()['canonical_url'] ?? null;
         $url = is_string($canonicalUrl) ? $canonicalUrl : $request->getUri();
 
+        $queueUrl = $request->getOptions()['queue_url'] ?? null;
+        $queueUrl = is_string($queueUrl) ? $queueUrl : $url;
         $status = $response->getStatus();
         if ($status >= 400) {
+            $this->crawler->markRejected($queueUrl, $status);
             if (in_array($status, self::GONE_STATUSES, true)) {
                 yield $this->decided($request, ['kind' => 'unreachable', 'url' => $url, 'http_status' => $status]);
+            } else {
+                $this->crawler->increment('failed');
             }
 
             return;
@@ -144,6 +148,7 @@ final class ScanSpider extends BasicSpider
 
         $parser = $this->parser();
         $body = $response->getBody();
+        $this->crawler->markFetched($queueUrl, $status, strlen($body));
 
         if (strlen($body) < 1024) {
             $this->crawler->issues()->add('empty_response', 'response', $url, 'len='.strlen($body));
@@ -179,18 +184,6 @@ final class ScanSpider extends BasicSpider
             return;
         }
 
-        $title = $parsed['title'] ?? null;
-        if (! is_string($title) || trim($title) === '') {
-
-            return;
-        }
-
-        if (($parsed['_emit_as'] ?? null) === 'book') {
-            yield $this->decided($request, ['kind' => 'canonical', 'url' => $url, 'parsed' => $parsed]);
-
-            return;
-        }
-
         if (($parsed['is_book_product'] ?? false) !== true) {
             yield $this->decided($request, [
                 'kind' => 'non_product',
@@ -198,6 +191,19 @@ final class ScanSpider extends BasicSpider
                 'book_score' => $parsed['book_score'] ?? 0,
                 'book_score_reasons' => $parsed['book_score_reasons'] ?? [],
             ]);
+
+            return;
+        }
+
+        $title = $parsed['title'] ?? null;
+        if (! is_string($title) || trim($title) === '') {
+            $this->crawler->issues()->add('missing_title', 'title', $url, 'product page parsed without a title');
+
+            return;
+        }
+
+        if (($parsed['_emit_as'] ?? null) === 'book') {
+            yield $this->decided($request, ['kind' => 'canonical', 'url' => $url, 'parsed' => $parsed]);
 
             return;
         }
@@ -211,7 +217,11 @@ final class ScanSpider extends BasicSpider
         yield $this->decided($request, $item);
     }
 
-    /** @param array<string, mixed> $item */
+    /**
+     * The request may encode or rewrite the URL; the queue row keeps the original.
+     *
+     * @param  array<string, mixed>  $item
+     */
     private function decided(Request $request, array $item): ParseResult
     {
         $queueUrl = $request->getOptions()['queue_url'] ?? null;

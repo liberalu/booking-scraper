@@ -32,7 +32,7 @@ final class RunLifecycle
         private readonly string $phase,
         private readonly RunLifecycleRepositoryInterface $runs = new RunLifecycleRepository,
         private readonly ScanLock $scanLock = new ScanLock,
-        private readonly int $lockWaitSeconds = 0,
+        private readonly float $lockWaitSeconds = 0.0,
     ) {}
 
     public function start(?int $urlsTotal = null): ScrapeRun
@@ -48,8 +48,19 @@ final class RunLifecycle
 
         $run = $this->runs->start($this->shopId, $this->phase, $urlsTotal);
         $this->run = $run;
+        $this->markCronJobRan();
 
         return $run;
+    }
+
+    public static function isCrawlPhase(string $phase): bool
+    {
+        return $phase === 'scan' || str_starts_with($phase, 'discover_');
+    }
+
+    private function isPostPhase(): bool
+    {
+        return ! self::isCrawlPhase($this->phase);
     }
 
     public function id(): ?int
@@ -68,7 +79,7 @@ final class RunLifecycle
         return $this->baseline;
     }
 
-    public static function adopt(int $runId, int $lockWaitSeconds = 0): self
+    public static function adopt(int $runId, float $lockWaitSeconds = 0.0): self
     {
         $repository = new RunLifecycleRepository;
         $run = $repository->find($runId);
@@ -78,6 +89,7 @@ final class RunLifecycle
         $phase = $run->phase;
         $lifecycle = new self($shopId, $phase, $repository, $scanLock, $lockWaitSeconds);
         $lifecycle->run = $run;
+
         $lifecycle->baseline = [
             'processed' => (new CrawlerQueueRepository)->doneCount($runId),
             'added' => $run->items_added,
@@ -127,7 +139,6 @@ final class RunLifecycle
         if ($this->run instanceof ScrapeRun) {
             $this->runs->finish($this->run->id, $status, $closeReason);
         }
-        $this->markCronJobRan();
         $this->releaseLock();
     }
 
@@ -152,11 +163,11 @@ final class RunLifecycle
     private function acquireLock(): bool
     {
         $deadline = microtime(true) + $this->lockWaitSeconds;
-        while (! $this->scanLock->tryAcquireForSession($this->shopId)) {
+        while (! $this->scanLock->tryAcquireForSession($this->shopId, $this->isPostPhase())) {
             if (microtime(true) >= $deadline) {
                 return false;
             }
-            Sleep::usleep(250_000);
+            Sleep::usleep(500_000);
         }
 
         return true;
@@ -165,7 +176,7 @@ final class RunLifecycle
     private function releaseLock(): void
     {
         if ($this->holdsLock) {
-            $this->scanLock->release($this->shopId);
+            $this->scanLock->release($this->shopId, $this->isPostPhase());
             $this->holdsLock = false;
         }
     }
