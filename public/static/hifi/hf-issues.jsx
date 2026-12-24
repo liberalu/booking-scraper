@@ -1,64 +1,46 @@
 const HF_ISSUE_TYPES = [
     {
         type: "missing_price",
-        sev: "critical",
-        tone: "err",
         description:
             "No price scraped. Parser likely hit a broken or restructured product page.",
     },
     {
         type: "match_isbn_drift",
-        sev: "high",
-        tone: "warn",
         description:
             "Shop-book is linked to a canonical book whose ISBN(s) do not match. Either the shop ISBN was corrupted (re-scrape) or the canonical link is wrong (unlink + re-match).",
     },
     {
         type: "invalid_isbn",
-        sev: "high",
-        tone: "warn",
         description:
             "ISBN check digit fails validation or the value is not 10/13 digits.",
     },
     {
         type: "non_product_active",
-        sev: "low",
-        tone: "neutral",
         description:
             "A URL classified as non-product is still being scraped as if it were a book listing.",
     },
     {
         type: "price_spike",
-        sev: "medium",
-        tone: "warn",
         description:
             "Price moved by more than the configured threshold in a single run, with no promo marker.",
     },
     {
         type: "discover_fetch_failed",
-        sev: "medium",
-        tone: "warn",
         description:
             "Sitemap / discovery URL returned 4xx or 5xx — likely permanent removal.",
     },
     {
         type: "unmatched_has_isbn",
-        sev: "low",
-        tone: "neutral",
         description:
             "Shop book carries a valid ISBN but did not link to any canonical book.",
     },
     {
         type: "scrape_run_failed",
-        sev: "high",
-        tone: "err",
         description:
             "A scrape run ended with status=failed before completing its phase.",
     },
     {
         type: "product_url_non_book",
-        sev: "low",
-        tone: "neutral",
         description:
             "A URL classified as a product page resolved to something that is not a book.",
     },
@@ -175,7 +157,7 @@ function HFIssues({ nav, goto }) {
             view: VIEWS.includes(sp.get("view")) ? sp.get("view") : "by_type",
             shop: sp.get("shop") || "all",
             type: sp.get("type") || "all",
-            sev: ["all", "critical", "warning"].includes(sp.get("sev"))
+            sev: ["all", "critical", "warning", "info"].includes(sp.get("sev"))
                 ? sp.get("sev")
                 : "all",
             q: sp.get("q") || "",
@@ -324,41 +306,27 @@ function HFIssues({ nav, goto }) {
 
     const sevTone = {
         critical: "err",
-        high: "warn",
-        medium: "warn",
-        low: "neutral",
+        warning: "warn",
+        info: "neutral",
     };
-    const sevRank = { critical: 4, high: 3, medium: 2, low: 1 };
+    const sevRank = { critical: 3, warning: 2, info: 1 };
 
     const byTypeRows = groupsData
         .filter((row) => {
             if (typeFilter !== "all" && row.issue_type !== typeFilter)
                 return false;
-            if (sevFilter === "critical") {
-                const meta = HF_ISSUE_TYPES.find(
-                    (t) => t.type === row.issue_type,
-                );
-                if (!meta || meta.sev !== "critical") return false;
-            } else if (sevFilter === "warning") {
-                const meta = HF_ISSUE_TYPES.find(
-                    (t) => t.type === row.issue_type,
-                );
-                if (!meta || meta.sev === "critical") return false;
-            }
+            if (sevFilter !== "all" && row.severity !== sevFilter) return false;
             if (searchQ && !row.issue_type.includes(searchQ.toLowerCase()))
                 return false;
             return true;
         })
         .map((row) => {
-            const meta = HF_ISSUE_TYPES.find(
-                (t) => t.type === row.issue_type,
-            ) || { sev: "low", tone: "neutral" };
             const total = row.total || 0;
             const ack =
                 (row.by_state?.acknowledged ?? row.cnt_acknowledged) || 0;
             const newCount = (row.by_state?.new ?? row.cnt_new) || 0;
             const priority =
-                sevRank[meta.sev || "low"] * Math.log10(Math.max(2, newCount));
+                sevRank[row.severity] * Math.log10(Math.max(2, newCount));
             const trend = trendData[row.issue_type] || Array(14).fill(0);
             const recent = trend.slice(-7).reduce((a, b) => a + b, 0);
             const prev = trend.slice(-14, -7).reduce((a, b) => a + b, 0);
@@ -371,7 +339,7 @@ function HFIssues({ nav, goto }) {
                       ? "down"
                       : "flat";
             return {
-                ...meta,
+                tone: sevTone[row.severity],
                 type: row.issue_type,
                 total,
                 ack,
@@ -389,15 +357,11 @@ function HFIssues({ nav, goto }) {
         });
 
     const listRows = (listData.issues || []).map((issue) => {
-        const meta = HF_ISSUE_TYPES.find((t) => t.type === issue.issue) || {
-            sev: "low",
-            tone: "neutral",
-        };
         return {
             id: String(issue.id),
             type: issue.issue,
-            sev: meta.sev,
-            tone: meta.tone,
+            sev: issue.severity,
+            tone: sevTone[issue.severity],
             shop: issue.shop_name || null,
             book: issue.shop_book_title || null,
             url: issue.url || null,
@@ -933,7 +897,7 @@ function HFIssues({ nav, goto }) {
                         <HFFilter
                             label="Severity"
                             value={sevFilter}
-                            options={["all", "critical", "warning"]}
+                            options={["all", "critical", "warning", "info"]}
                             onChange={setSevFilter}
                         />
                         <HFFilter
