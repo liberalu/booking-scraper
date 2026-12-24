@@ -60,6 +60,7 @@ make schema-gate                              # does database/schema still match
 # Dashboard
 php artisan serve --port=8002
 php artisan runs:reap                         # fail runs whose heartbeat stopped
+php artisan runs:prune-queue                  # what old finished runs' queue rows hold; --delete removes them
 php artisan runs:schedule --dry-run           # what the schedules would fire now
 php artisan runs:schedule --watch             # fire them (the thing that must stay up)
 
