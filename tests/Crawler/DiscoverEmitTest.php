@@ -104,6 +104,43 @@ final class DiscoverEmitTest extends TestCase
         self::assertSame('url', $items[0]['kind']);
     }
 
+    public function test_a_card_that_looks_like_a_toy_records_its_url_but_no_book(): void
+    {
+        $items = $this->emit($this->spider(), [[
+            'url' => 'https://vaga.lt/stalo-zaidimas-monopolis',
+            'title' => 'Stalo žaidimas Monopolis',
+            'price' => '29.99',
+        ]]);
+
+        self::assertCount(1, $items);
+        self::assertSame('url', $items[0]['kind']);
+    }
+
+    public function test_a_card_typed_non_book_by_its_parser_records_its_url_but_no_book(): void
+    {
+        $items = $this->emit($this->spider(), [[
+            'url' => 'https://vaga.lt/sasiuvinis',
+            'title' => 'Sąsiuvinis A5',
+            'price' => '2.50',
+            'type' => 'non_book',
+        ]]);
+
+        self::assertCount(1, $items);
+        self::assertSame('url', $items[0]['kind']);
+    }
+
+    public function test_a_sparse_book_card_is_still_a_book(): void
+    {
+        $items = $this->emit($this->spider(), [[
+            'url' => 'https://vaga.lt/romanas',
+            'title' => 'Romanas',
+            'price' => '12.00',
+        ]]);
+
+        self::assertCount(2, $items, 'a listing card without ISBN or author must not be turned away');
+        self::assertSame('book', $items[1]['kind']);
+    }
+
     public function test_rows_without_a_url_are_skipped_entirely(): void
     {
         self::assertSame([], $this->emit($this->spider(), [
@@ -150,6 +187,50 @@ final class DiscoverEmitTest extends TestCase
             if ($value instanceof Request) {
                 parse_str((string) parse_url($value->getUri(), PHP_URL_QUERY), $query);
                 $pages[] = (int) ($query['page'] ?? 0);
+            }
+        }
+
+        return $pages;
+    }
+
+    public function test_a_page_without_a_total_chains_the_next_page_on_every_page(): void
+    {
+        $spider = $this->spider(['shop' => 'patogupirkti', 'base_url' => 'https://www.patogupirkti.lt', 'url_template' => '']);
+
+        self::assertSame([3], $this->chainedPages($spider, 2, 'https://www.patogupirkti.lt/grozine-literatura?p=2'));
+        self::assertSame([4], $this->chainedPages($spider, 3, 'https://www.patogupirkti.lt/grozine-literatura?p=3'));
+    }
+
+    public function test_max_pages_stops_the_chain(): void
+    {
+        $spider = $this->spider(['shop' => 'patogupirkti', 'base_url' => 'https://www.patogupirkti.lt', 'url_template' => '', 'max_pages' => 2]);
+
+        self::assertSame([], $this->chainedPages($spider, 2, 'https://www.patogupirkti.lt/grozine-literatura?p=2'));
+    }
+
+    public function test_pages_enqueued_upfront_are_not_chained_again(): void
+    {
+        $spider = $this->spider();
+        $vaga = (string) file_get_contents(__DIR__.'/../fixtures/vaga_category_page.html');
+
+        $first = $this->chainedPages($spider, 1, 'https://vaga.lt/knygos?limit=100&page=1', $vaga);
+        self::assertNotEmpty($first, 'page 1 with a total enqueues the remaining pages');
+        self::assertSame([], $this->chainedPages($spider, 2, 'https://vaga.lt/knygos?limit=100&page=2', $vaga));
+    }
+
+    /** @return list<int> */
+    private function chainedPages(DiscoverSpider $spider, int $page, string $url, ?string $body = null): array
+    {
+        $body ??= (string) file_get_contents(__DIR__.'/../fixtures/patogupirkti/category_page.html');
+        $request = new Request('GET', $url, $spider->parse(...), ['page' => $page]);
+        $response = new Response(new \Nyholm\Psr7\Response(200, [], $body), $request);
+
+        $pages = [];
+        foreach ($spider->parseCategories($response) as $result) {
+            $value = $result->value();
+            if ($value instanceof Request) {
+                parse_str((string) parse_url($value->getUri(), PHP_URL_QUERY), $query);
+                $pages[] = (int) ($query['page'] ?? $query['p'] ?? 0);
             }
         }
 

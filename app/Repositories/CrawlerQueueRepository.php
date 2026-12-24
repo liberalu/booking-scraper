@@ -31,61 +31,122 @@ final class CrawlerQueueRepository
             ->all());
     }
 
-    /**
-     * Write a scan's whole queue up front, so whatever interrupts it leaves
-     * behind exactly the URLs that are still to do.
-     *
-     * @param  iterable<list<string>>  $batches
-     */
-    public function enqueue(int $runId, int $shopId, iterable $batches): void
+    /** @param iterable<string> $urls */
+    public function enqueue(int $runId, int $shopId, iterable $urls): int
     {
-        DB::transaction(static function () use ($runId, $shopId, $batches): void {
-            $now = Date::now('UTC');
-            foreach ($batches as $urls) {
-                // By normalized_url: it is indexed and `url` is not. A 266k-URL queue
-                // must not outlast the reaper, as nothing heartbeats until it is written.
-                $discovered = DB::table('discovered_urls')
-                    ->where('shop_id', $shopId)
-                    ->whereIn('normalized_url', array_map(UrlUtils::normalize(...), $urls))
-                    ->pluck('id', 'normalized_url');
-                DB::table('scrape_url_items')->insertOrIgnore(array_map(
-                    static fn (string $url): array => [
-                        'run_id' => $runId,
-                        'shop_id' => $shopId,
-                        'discovered_url_id' => $discovered[UrlUtils::normalize($url)] ?? null,
-                        'url' => $url,
-                        'status' => 'pending',
-                        'created_at' => $now,
-                    ],
-                    $urls,
-                ));
+        $inserted = 0;
+        foreach ($this->batches($this->asRows($urls), 500) as $chunk) {
+            // By normalized_url: it is indexed and `url` is not. A 266k-URL queue
+            // must not outlast the reaper, as nothing heartbeats until it is written.
+            $known = [];
+            foreach (DB::table('discovered_urls')
+                ->where('shop_id', $shopId)
+                ->whereIn('normalized_url', array_map(UrlUtils::normalize(...), $chunk))
+                ->get(['id', 'normalized_url', 'url_type']) as $raw) {
+                $row = DatabaseRow::from($raw);
+                $known[$row->string('normalized_url')] = [
+                    'id' => $row->int('id'),
+                    'url_type' => $row->nullableString('url_type') ?? 'product',
+                ];
             }
-        });
+
+            $now = Date::now('UTC');
+            $rows = [];
+            foreach ($chunk as $url) {
+                $discovered = $known[UrlUtils::normalize($url)] ?? null;
+                $rows[] = [
+                    'run_id' => $runId,
+                    'shop_id' => $shopId,
+                    'discovered_url_id' => $discovered['id'] ?? null,
+                    'url' => $url,
+                    'url_type' => $discovered['url_type'] ?? 'product',
+                    'status' => 'pending',
+                    'created_at' => $now,
+                ];
+            }
+            $inserted += DB::table('scrape_url_items')->insertOrIgnore($rows);
+        }
+
+        return $inserted;
     }
 
-    public function settle(int $runId, string $url, bool $succeeded, ?int $httpStatus = null): void
+    /** @param list<string> $urls */
+    public function claim(int $runId, array $urls): int
     {
-        DB::table('scrape_url_items')
-            ->where('run_id', $runId)
-            ->where('url', $url)
-            ->increment('attempts', 1, [
-                'status' => $succeeded ? 'done' : 'failed',
-                'http_status' => $httpStatus,
-                'done_at' => Date::now('UTC'),
-            ]);
+        $claimed = 0;
+        foreach (array_chunk($urls, 500) as $chunk) {
+            $claimed += DB::table('scrape_url_items')
+                ->where('run_id', $runId)
+                ->whereIn('url', $chunk)
+                ->where('status', 'pending')
+                ->update([
+                    'status' => 'processing',
+                    'claimed_at' => Date::now('UTC'),
+                    'attempts' => DB::raw('attempts + 1'),
+                ]);
+        }
+
+        return $claimed;
     }
 
-    /**
-     * A scan that reached its end has tried every URL; one still pending got no
-     * verdict (5xx, transport error, untitled page). While the run is alive it
-     * stays pending so a restart tries it again.
-     */
-    public function failUndecided(int $runId): int
+    public function markDone(int $runId, string $url, ?int $httpStatus = null, ?int $responseBytes = null): bool
     {
+        $fields = ['status' => 'done', 'done_at' => Date::now('UTC')];
+        if ($httpStatus !== null) {
+            $fields['http_status'] = $httpStatus;
+        }
+        if ($responseBytes !== null) {
+            $fields['response_bytes'] = $responseBytes;
+        }
+
         return DB::table('scrape_url_items')
             ->where('run_id', $runId)
-            ->where('status', 'pending')
-            ->increment('attempts', 1, ['status' => 'failed', 'done_at' => Date::now('UTC')]);
+            ->where('url', $url)
+            ->whereIn('status', ['pending', 'processing'])
+            ->update($fields) > 0;
+    }
+
+    public function markFailed(
+        int $runId,
+        string $url,
+        string $reason,
+        ?int $httpStatus = null,
+        ?string $detail = null,
+    ): bool {
+        return DB::transaction(function () use ($runId, $url, $reason, $httpStatus, $detail): bool {
+            $item = DB::table('scrape_url_items')
+                ->where('run_id', $runId)
+                ->where('url', $url)
+                ->whereIn('status', ['pending', 'processing', 'done'])
+                ->lockForUpdate()
+                ->first(['id', 'shop_id', 'discovered_url_id']);
+            if ($item === null) {
+                return false;
+            }
+
+            $row = DatabaseRow::from($item);
+            $now = Date::now('UTC');
+            $fields = ['status' => 'failed', 'done_at' => $now];
+            if ($httpStatus !== null) {
+                $fields['http_status'] = $httpStatus;
+            }
+            DB::table('scrape_url_items')->where('id', $row->int('id'))->update($fields);
+
+            DB::table('scrape_failures')->insert([
+                'scrape_url_item_id' => $row->int('id'),
+                'run_id' => $runId,
+                'shop_id' => $row->int('shop_id'),
+                'url' => $url,
+                'discovered_url_id' => $row->nullableInt('discovered_url_id'),
+                'occurred_at' => $now,
+                'error_reason' => $reason,
+                'http_status' => $httpStatus,
+                'error_detail' => $detail === null ? null : mb_substr($detail, 0, 500),
+                'lifecycle_state' => 'new',
+            ]);
+
+            return true;
+        });
     }
 
     public function doneCount(int $runId): int
@@ -211,6 +272,17 @@ final class CrawlerQueueRepository
         }
         if ($batch !== []) {
             yield $batch;
+        }
+    }
+
+    /**
+     * @param  iterable<string>  $urls
+     * @return Generator<int, array{url: string}, mixed, void>
+     */
+    private function asRows(iterable $urls): Generator
+    {
+        foreach ($urls as $url) {
+            yield ['url' => $url];
         }
     }
 

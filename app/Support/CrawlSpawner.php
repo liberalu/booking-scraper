@@ -70,21 +70,6 @@ final class CrawlSpawner implements RunLauncher
         return ['log' => $log, 'pid' => $pid, 'cmd' => $cmd];
     }
 
-    /**
-     * Start the crawl a watchdog just stopped again.
-     *
-     * @param  list<string>  $arguments
-     * @return array{log: string, pid: int|null, cmd: list<string>}
-     */
-    public function relaunch(array $arguments, string $shop): array
-    {
-        $cmd = [$this->phpBinary(), dirname(__DIR__, 2).'/artisan', 'crawler:run', ...$arguments];
-        $log = $this->logPath('stall-resume', $shop);
-        $pid = $this->detach($cmd, $log, ['DATABASE_URL' => $this->databaseUrl()]);
-
-        return ['log' => $log, 'pid' => $pid, 'cmd' => $cmd];
-    }
-
     /** @return list<string> */
     public static function buildCommand(
         RunLaunchRequest $request,
@@ -110,9 +95,21 @@ final class CrawlSpawner implements RunLauncher
         if ($request->phase === RunPhase::Discover && $request->strategy !== '') {
             $cmd[] = "--strategy={$request->strategy}";
         }
+        if ($request->phase === RunPhase::Discover) {
+            foreach ([
+                'max-pages' => $request->maxPages,
+                'max-bands' => $request->maxBands,
+                'resumed-attempt' => $request->resumedAttempt,
+            ] as $option => $value) {
+                if ($value > 0) {
+                    $cmd[] = "--{$option}={$value}";
+                }
+            }
+        }
         if ($request->phase === RunPhase::Scan) {
             if ($request->adoptRunId !== null) {
                 $cmd[] = "--adopt-run-id={$request->adoptRunId}";
+                $cmd[] = '--max-urls=0';
             } elseif ($request->urlsFile !== null) {
                 $cmd[] = "--urls-file={$request->urlsFile}";
             } elseif ($request->mode === 'full') {

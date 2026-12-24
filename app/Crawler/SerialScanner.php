@@ -25,8 +25,10 @@ final readonly class SerialScanner
         private ?Watchdog $watchdog = null,
         private CanonicalBookRepository $canonical = new CanonicalBookRepository,
         private ProgressReporter $progress = new ProgressReporter,
-        private DiscoveredUrlRepository $urls = new DiscoveredUrlRepository,
         private CrawlerQueueRepository $queue = new CrawlerQueueRepository,
+        private DiscoveredUrlRepository $urls = new DiscoveredUrlRepository,
+        private IssueBuffer $issues = new IssueBuffer,
+        private ?FlareSolverr $flareSolverr = null,
     ) {}
 
     /**
@@ -40,7 +42,7 @@ final readonly class SerialScanner
             throw new RuntimeException("shop {$this->shop} has no [flaresolverr] block");
         }
 
-        $flareSolverr = new FlareSolverr(
+        $flareSolverr = $this->flareSolverr ?? new FlareSolverr(
             $fsConfig['endpoint'],
             $fsConfig['max_timeout_ms'],
             $fsConfig['session_ttl_minutes'],
@@ -62,6 +64,7 @@ final readonly class SerialScanner
                 $first = false;
 
                 $this->progress->tick($tally);
+                $this->claim($url);
 
                 try {
                     $response = $flareSolverr->get($url);
@@ -70,6 +73,7 @@ final readonly class SerialScanner
 
                     $this->watchdog?->recordActivity();
                     fwrite(STDERR, sprintf("  fetch failed  %s  %s\n", $url, $e->getMessage()));
+                    $this->markFailed($url, 'transport_error', null, $e->getMessage());
 
                     continue;
                 }
@@ -79,14 +83,24 @@ final readonly class SerialScanner
                 if ($response['status'] !== 200) {
                     $tally['failed']++;
                     fwrite(STDERR, sprintf("  HTTP %d  %s\n", $response['status'], $url));
+                    $this->markFailed($url, "http_{$response['status']}", $response['status']);
 
                     continue;
                 }
 
+                $this->markDone($url, $response['status'], strlen($response['body']));
                 $parsed = $parser::parseProductPage($response['body']);
+
+                if (($parsed['is_book_product'] ?? false) !== true) {
+                    $this->markNonProduct($url, $parsed);
+                    $tally['non_product']++;
+
+                    continue;
+                }
 
                 $title = $parsed['title'] ?? null;
                 if (! is_string($title) || trim($title) === '') {
+                    $this->issues->add('missing_title', 'title', $url, 'product page parsed without a title');
                     $tally['failed']++;
 
                     continue;
@@ -96,22 +110,11 @@ final readonly class SerialScanner
                     try {
                         $this->canonical->upsert($parsed + ['source_url' => $url]);
                         $tally['canonical']++;
-                        $this->settle($url, true);
                     } catch (Throwable $e) {
                         $tally['failed']++;
-                        $this->settle($url, false);
                         fwrite(STDERR, sprintf("  persist failed  %s  %s\n", $url, $e->getMessage()));
+                        $this->markFailed($url, 'persist_error', null, $e->getMessage());
                     }
-
-                    continue;
-                }
-
-                if (($parsed['is_book_product'] ?? false) !== true) {
-                    $tally['non_product']++;
-                    // Same bookkeeping as the roach path: a former product page
-                    // that stopped being one counts towards delisting.
-                    $this->urls->markNonProduct($this->shopId, $url, $this->runId);
-                    $this->settle($url, true);
 
                     continue;
                 }
@@ -124,11 +127,10 @@ final readonly class SerialScanner
                         $this->runId,
                     );
                     $result->created ? $tally['added']++ : $tally['updated']++;
-                    $this->settle($url, true);
                 } catch (Throwable $e) {
                     $tally['failed']++;
-                    $this->settle($url, false);
                     fwrite(STDERR, sprintf("  persist failed  %s  %s\n", $url, $e->getMessage()));
+                    $this->markFailed($url, 'persist_error', null, $e->getMessage());
                 }
             }
         } finally {
@@ -139,10 +141,49 @@ final readonly class SerialScanner
         return $tally;
     }
 
-    private function settle(string $url, bool $succeeded): void
+    /** @param array<string, mixed> $parsed */
+    private function markNonProduct(string $url, array $parsed): void
+    {
+        $score = $parsed['book_score'] ?? 0;
+        $reasons = [];
+        foreach (is_array($parsed['book_score_reasons'] ?? null) ? $parsed['book_score_reasons'] : [] as $reason) {
+            if (is_array($reason) && is_string($reason['key'] ?? null) && is_int($reason['points'] ?? null)) {
+                $reasons[] = ['key' => $reason['key'], 'points' => $reason['points']];
+            }
+        }
+
+        try {
+            $this->urls->markNonProduct($this->shopId, $url, $this->runId, is_int($score) ? $score : 0, $reasons);
+        } catch (Throwable $e) {
+            fwrite(STDERR, sprintf("  classification failed  %s  %s\n", $url, $e->getMessage()));
+        }
+    }
+
+    private function claim(string $url): void
     {
         if ($this->runId !== null) {
-            $this->queue->settle($this->runId, $url, $succeeded, 200);
+            $this->queue->claim($this->runId, [$url]);
+        }
+    }
+
+    private function markDone(string $url, int $httpStatus, int $responseBytes): void
+    {
+        if ($this->runId !== null) {
+            $this->queue->markDone($this->runId, $url, $httpStatus, $responseBytes);
+        }
+    }
+
+    private function markFailed(string $url, string $reason, ?int $httpStatus = null, ?string $detail = null): void
+    {
+        if ($this->runId !== null) {
+            $this->queue->markFailed($this->runId, $url, $reason, $httpStatus, $detail);
+        }
+        if ($reason !== 'persist_error') {
+            try {
+                $this->urls->recordFetchFailure($this->shopId, $url, $httpStatus, $this->runId);
+            } catch (Throwable $e) {
+                fwrite(STDERR, sprintf("  failure count update failed  %s  %s\n", $url, $e->getMessage()));
+            }
         }
     }
 }

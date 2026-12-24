@@ -9,6 +9,7 @@ use App\Repositories\CrawlerQueueRepository;
 use App\Repositories\DiscoveredUrlRepository;
 use App\Runs\ProgressReporter;
 use InvalidArgumentException;
+use Throwable;
 
 final class CrawlerContext
 {
@@ -18,10 +19,9 @@ final class CrawlerContext
 
     private CanonicalBookRepository $canonical;
 
-    private ?ProgressReporter $progress = null;
+    private readonly CrawlerQueueRepository $queue;
 
-    /** Only a scan works off a queue; a discover run has none to settle. */
-    private ?CrawlerQueueRepository $queue = null;
+    private ?ProgressReporter $progress = null;
 
     private int $shopId = 0;
 
@@ -50,6 +50,7 @@ final class CrawlerContext
     {
         $this->urls = new DiscoveredUrlRepository;
         $this->canonical = new CanonicalBookRepository;
+        $this->queue = new CrawlerQueueRepository;
         $this->reset();
     }
 
@@ -64,13 +65,11 @@ final class CrawlerContext
         ?int $runId,
         ?DiscoveredUrlRepository $urls = null,
         ?ProgressReporter $progress = null,
-        ?CrawlerQueueRepository $queue = null,
     ): void {
         $this->persister = $persister;
         $this->urls = $urls ?? new DiscoveredUrlRepository;
         $this->canonical = new CanonicalBookRepository;
         $this->progress = $progress;
-        $this->queue = $queue;
         $this->shopId = $shopId;
         $this->runId = $runId;
         $this->reset();
@@ -115,13 +114,6 @@ final class CrawlerContext
         };
     }
 
-    public function settle(string $url, bool $succeeded, ?int $httpStatus = null): void
-    {
-        if ($this->runId !== null) {
-            $this->queue?->settle($this->runId, $url, $succeeded, $httpStatus);
-        }
-    }
-
     public function tick(): void
     {
         $this->progress?->tick($this->tally());
@@ -150,6 +142,49 @@ final class CrawlerContext
     public function runId(): ?int
     {
         return $this->runId;
+    }
+
+    public function markFetched(string $url, ?int $httpStatus = null, ?int $responseBytes = null): void
+    {
+        if ($this->runId === null) {
+            return;
+        }
+
+        try {
+            $this->queue->markDone($this->runId, $url, $httpStatus, $responseBytes);
+        } catch (Throwable $e) {
+            fwrite(STDERR, sprintf("  queue update failed  %s  %s\n", $url, $e->getMessage()));
+        }
+    }
+
+    /** An HTTP error answer. Only 404/410 count towards delisting, through markUnreachable(). */
+    public function markRejected(string $url, int $httpStatus): void
+    {
+        if ($this->runId === null) {
+            return;
+        }
+
+        try {
+            $this->queue->markFailed($this->runId, $url, "http_{$httpStatus}", $httpStatus);
+        } catch (Throwable $e) {
+            fwrite(STDERR, sprintf("  queue update failed  %s  %s\n", $url, $e->getMessage()));
+        }
+    }
+
+    public function markFetchFailed(string $url, string $reason, ?int $httpStatus = null, ?string $detail = null): void
+    {
+        if ($this->runId === null) {
+            return;
+        }
+
+        try {
+            $this->queue->markFailed($this->runId, $url, $reason, $httpStatus, $detail);
+            if ($reason !== 'persist_error' && $this->shopId > 0) {
+                $this->urls->recordFetchFailure($this->shopId, $url, $httpStatus, $this->runId);
+            }
+        } catch (Throwable $e) {
+            fwrite(STDERR, sprintf("  queue update failed  %s  %s\n", $url, $e->getMessage()));
+        }
     }
 
     public function bindWatchdog(?Watchdog $watchdog): void

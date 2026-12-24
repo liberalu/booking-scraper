@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
+use App\Contracts\RunLauncher;
 use App\Repositories\WatchdogRepository;
 use App\Runs\RunFailsafe;
+use App\Runs\RunLaunchRequest;
+use App\Runs\RunPhase;
 use App\Support\CrawlSpawner;
 use Illuminate\Support\Sleep;
 use Throwable;
@@ -13,6 +16,10 @@ use Throwable;
 final class Watchdog
 {
     private const array TICKING_STATUSES = ['running', 'paused'];
+
+    private const string RESTART_ROLE = 'stall-resume';
+
+    private const float READINESS_TIMEOUT_S = 15.0;
 
     private ?int $childPid = null;
 
@@ -22,10 +29,10 @@ final class Watchdog
 
     private bool $parentSuspended = false;
 
-    /** @param list<string> $restartArguments crawler:run arguments that repeat this crawl */
     public function __construct(
         private readonly int $runId,
         private readonly string $shop,
+        private readonly string $phase,
         private readonly float $stallTimeout,
         private readonly float $heartbeatInterval = 5.0,
         private readonly int $maxResumeAttempts = 10,
@@ -33,9 +40,12 @@ final class Watchdog
         private readonly ?string $dsn = null,
         private readonly RunFailsafe $failsafe = new RunFailsafe,
         private readonly WatchdogRepository $runs = new WatchdogRepository,
-        private readonly array $restartArguments = [],
+        private readonly string $strategy = '',
+        private readonly RunLauncher $launcher = new CrawlSpawner,
+        private readonly ?int $cronJobId = null,
+        private readonly int $maxPages = 0,
+        private readonly int $maxBands = 0,
         private readonly int $resumedAttempt = 0,
-        private readonly CrawlSpawner $spawner = new CrawlSpawner,
     ) {
         $this->markerPath = $markerPath
             ?? sys_get_temp_dir()."/book-scraper-activity-{$runId}-".getmypid();
@@ -62,19 +72,54 @@ final class Watchdog
 
         $this->recordActivity();
 
+        $sockets = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        if ($sockets === false) {
+            fwrite(STDERR, "  watchdog: could not open a readiness channel — running unsupervised\n");
+
+            return false;
+        }
+        [$parentEnd, $childEnd] = $sockets;
+
         $pid = pcntl_fork();
         if ($pid === -1) {
             fwrite(STDERR, "  watchdog: fork failed — running unsupervised\n");
+            fclose($parentEnd);
+            fclose($childEnd);
 
             return false;
         }
         if ($pid > 0) {
+            fclose($childEnd);
+            $ready = $this->awaitReadiness($parentEnd);
+            fclose($parentEnd);
+            if (! $ready) {
+                pcntl_waitpid($pid, $status);
+                fwrite(STDERR, "  watchdog: child did not report ready — running unsupervised\n");
+
+                return false;
+            }
             $this->childPid = $pid;
 
             return true;
         }
 
-        $this->supervise(posix_getppid());
+        fclose($parentEnd);
+        $this->supervise(posix_getppid(), $childEnd);
+        $this->exitWithoutDestructors();
+    }
+
+    /** @param resource $channel */
+    private function awaitReadiness($channel): bool
+    {
+        stream_set_timeout($channel, (int) ceil(self::READINESS_TIMEOUT_S));
+        $line = fgets($channel);
+
+        return is_string($line) && trim($line) === 'ready';
+    }
+
+    private function exitWithoutDestructors(): never
+    {
+        posix_kill(posix_getpid(), SIGKILL);
         exit(0);
     }
 
@@ -92,16 +137,20 @@ final class Watchdog
         @unlink($this->markerPath);
     }
 
-    private function supervise(int $parentPid): void
+    /** @param resource $readiness */
+    private function supervise(int $parentPid, $readiness): void
     {
-
         try {
             $this->runs->connect($this->dsn);
         } catch (Throwable $e) {
             fwrite(STDERR, "  watchdog: cannot connect ({$e->getMessage()})\n");
+            fwrite($readiness, "failed\n");
+            fclose($readiness);
 
             return;
         }
+        fwrite($readiness, "ready\n");
+        fclose($readiness);
 
         $this->supervising = true;
         pcntl_signal(SIGTERM, function (): void {
@@ -234,11 +283,32 @@ final class Watchdog
 
     private function spawnReplacement(int $attempt): void
     {
-        $result = $this->spawner->relaunch(
-            [...$this->restartArguments, "--resumed-attempt={$attempt}"],
-            $this->shop,
-        );
-        fwrite(STDERR, "  watchdog: restarting — attempt {$attempt}, log={$result['log']}\n");
+        $request = $this->phase === 'scan'
+            ? new RunLaunchRequest(
+                phase: RunPhase::Scan,
+                shop: $this->shop,
+                cronJobId: $this->cronJobId,
+                role: self::RESTART_ROLE,
+                adoptRunId: $this->runId,
+            )
+            : new RunLaunchRequest(
+                phase: RunPhase::Discover,
+                shop: $this->shop,
+                strategy: $this->strategy,
+                cronJobId: $this->cronJobId,
+                role: self::RESTART_ROLE,
+                maxPages: $this->maxPages,
+                maxBands: $this->maxBands,
+                resumedAttempt: $attempt,
+            );
+
+        $spawned = $this->launcher->spawnRequest($request);
+        fwrite(STDERR, sprintf(
+            "  watchdog: restarting — attempt %d, pid %s, log %s\n",
+            $attempt,
+            $spawned['pid'] ?? '?',
+            $spawned['log'],
+        ));
     }
 
     private function interruptibleSleep(float $seconds): void

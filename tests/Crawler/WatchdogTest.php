@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Tests\Crawler;
 
 use App\Crawler\Watchdog;
+use App\Runs\RunEvent;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\RecordingLauncher;
 
 final class WatchdogTest extends TestCase
 {
@@ -78,6 +80,7 @@ final class WatchdogTest extends TestCase
         $watchdog = new Watchdog(
             runId: $runId,
             shop: 'watchdog-test',
+            phase: 'scan',
             stallTimeout: 3600,
             heartbeatInterval: 0.5,
         );
@@ -102,6 +105,7 @@ final class WatchdogTest extends TestCase
         $watchdog = new Watchdog(
             runId: $runId,
             shop: 'watchdog-test',
+            phase: 'scan',
             stallTimeout: 1,
             heartbeatInterval: 0.4,
             maxResumeAttempts: 0,
@@ -126,61 +130,6 @@ final class WatchdogTest extends TestCase
         );
     }
 
-    public function test_a_stall_relaunches_the_same_command_and_logs_it(): void
-    {
-        $command = $this->stallAndCaptureRelaunch(restartDepth: 1, maxAttempts: 3);
-
-        self::assertStringContainsString(
-            'crawler:run discover --shop=watchdog-test --strategy=graphql --resumed-attempt=2',
-            $command,
-        );
-    }
-
-    public function test_the_restart_cap_counts_attempts_made_by_earlier_runs(): void
-    {
-        // A restarted discover is a new run row, so the row alone says "0 restarts".
-        self::assertSame('', $this->stallAndCaptureRelaunch(restartDepth: 3, maxAttempts: 3));
-    }
-
-    private function stallAndCaptureRelaunch(int $restartDepth, int $maxAttempts): string
-    {
-        $dir = sys_get_temp_dir().'/watchdog-relaunch-'.bin2hex(random_bytes(4));
-        mkdir($dir);
-        file_put_contents($dir.'/php', "#!/bin/sh\necho \"\$@\"\n");
-        chmod($dir.'/php', 0700);
-        putenv("SPAWN_LOG_DIR={$dir}");
-        putenv("CRAWLER_PHP_BINARY={$dir}/php");
-        pcntl_signal(SIGTERM, static function (): void {});
-
-        try {
-            $watchdog = new Watchdog(
-                runId: $this->makeRun(),
-                shop: 'watchdog-test',
-                stallTimeout: 1,
-                heartbeatInterval: 0.3,
-                maxResumeAttempts: $maxAttempts,
-                restartArguments: ['discover', '--shop=watchdog-test', '--strategy=graphql'],
-                resumedAttempt: $restartDepth,
-            );
-            self::assertTrue($watchdog->start());
-            for ($i = 0; $i < 30; $i++) {
-                Sleep::usleep(100_000);
-                pcntl_signal_dispatch();
-            }
-            $watchdog->stop();
-
-            $logs = glob($dir.'/spawn-*-stall-resume-watchdog-test.log') ?: [];
-
-            return $logs === [] ? '' : (string) file_get_contents($logs[0]);
-        } finally {
-            pcntl_signal(SIGTERM, SIG_DFL);
-            putenv('SPAWN_LOG_DIR');
-            putenv('CRAWLER_PHP_BINARY');
-            array_map(unlink(...), glob($dir.'/*') ?: []);
-            rmdir($dir);
-        }
-    }
-
     public function test_ongoing_activity_prevents_a_stall(): void
     {
         $runId = $this->makeRun();
@@ -188,6 +137,7 @@ final class WatchdogTest extends TestCase
         $watchdog = new Watchdog(
             runId: $runId,
             shop: 'watchdog-test',
+            phase: 'scan',
             stallTimeout: 1,
             heartbeatInterval: 0.3,
             maxResumeAttempts: 0,
@@ -215,6 +165,7 @@ final class WatchdogTest extends TestCase
         $watchdog = new Watchdog(
             runId: $runId,
             shop: 'watchdog-test',
+            phase: 'scan',
             stallTimeout: 3600,
             heartbeatInterval: 0.3,
         );
@@ -227,12 +178,167 @@ final class WatchdogTest extends TestCase
         self::assertSame($before, $this->heartbeat($runId), 'kept ticking a terminal run');
     }
 
+    public function test_the_child_leaves_the_parent_connection_and_lock_intact(): void
+    {
+        $runId = $this->makeRun();
+        $backendBefore = DB::selectOne('select pg_backend_pid() as pid')->pid;
+        self::assertTrue((bool) DB::selectOne('select pg_try_advisory_lock(424242, 1) as locked')->locked);
+
+        $watchdog = new Watchdog(
+            runId: $runId,
+            shop: 'watchdog-test',
+            phase: 'scan',
+            stallTimeout: 3600,
+            heartbeatInterval: 0.3,
+        );
+        self::assertTrue($watchdog->start());
+        Sleep::usleep(700_000);
+        $watchdog->stop();
+
+        self::assertSame(
+            $backendBefore,
+            DB::selectOne('select pg_backend_pid() as pid')->pid,
+            'the child closed the connection it shared with the parent',
+        );
+        self::assertTrue(
+            (bool) DB::selectOne('select pg_advisory_unlock(424242, 1) as released')->released,
+            'the session lock was lost with the connection',
+        );
+    }
+
+    public function test_a_stalled_scan_is_restarted_by_adopting_its_own_queue(): void
+    {
+        $runId = $this->makeRun();
+        $record = tempnam(sys_get_temp_dir(), 'watchdog-spawn-');
+        self::assertIsString($record);
+        pcntl_signal(SIGTERM, static function (): void {});
+
+        $watchdog = new Watchdog(
+            runId: $runId,
+            shop: 'watchdog-test',
+            phase: 'scan',
+            stallTimeout: 1,
+            heartbeatInterval: 0.4,
+            maxResumeAttempts: 3,
+            launcher: new RecordingLauncher($record),
+        );
+        self::assertTrue($watchdog->start());
+        for ($i = 0; $i < 25; $i++) {
+            Sleep::usleep(100_000);
+            pcntl_signal_dispatch();
+        }
+        $watchdog->stop();
+        pcntl_signal(SIGTERM, SIG_DFL);
+
+        $spawned = json_decode((string) file_get_contents($record), true);
+        @unlink($record);
+        self::assertSame([
+            'phase' => 'scan',
+            'shop' => 'watchdog-test',
+            'strategy' => '',
+            'role' => 'stall-resume',
+            'adoptRunId' => $runId,
+            'cronJobId' => null,
+            'maxPages' => 0,
+            'resumedAttempt' => 0,
+        ], $spawned);
+        self::assertSame(
+            1,
+            DB::table('scrape_run_events')->where('run_id', $runId)->where('event_type', RunEvent::RESTARTED)->count(),
+        );
+    }
+
+    public function test_a_stalled_discover_is_restarted_with_its_strategy(): void
+    {
+        $runId = $this->makeRun();
+        $record = tempnam(sys_get_temp_dir(), 'watchdog-spawn-');
+        self::assertIsString($record);
+        pcntl_signal(SIGTERM, static function (): void {});
+
+        $watchdog = new Watchdog(
+            runId: $runId,
+            shop: 'watchdog-test',
+            phase: 'discover',
+            stallTimeout: 1,
+            heartbeatInterval: 0.4,
+            maxResumeAttempts: 3,
+            strategy: 'categories',
+            launcher: new RecordingLauncher($record),
+            cronJobId: 7,
+            maxPages: 3,
+            resumedAttempt: 1,
+        );
+        self::assertTrue($watchdog->start());
+        for ($i = 0; $i < 25; $i++) {
+            Sleep::usleep(100_000);
+            pcntl_signal_dispatch();
+        }
+        $watchdog->stop();
+        pcntl_signal(SIGTERM, SIG_DFL);
+
+        $spawned = json_decode((string) file_get_contents($record), true);
+        @unlink($record);
+        self::assertSame('discover', $spawned['phase'] ?? null);
+        self::assertSame('categories', $spawned['strategy'] ?? null);
+        self::assertNull($spawned['adoptRunId'] ?? null);
+        self::assertSame(7, $spawned['cronJobId'] ?? null);
+        self::assertSame(3, $spawned['maxPages'] ?? null);
+        self::assertSame(2, $spawned['resumedAttempt'] ?? null);
+    }
+
+    public function test_the_restart_cap_counts_attempts_made_by_earlier_discover_runs(): void
+    {
+        $record = tempnam(sys_get_temp_dir(), 'watchdog-spawn-');
+        self::assertIsString($record);
+        pcntl_signal(SIGTERM, static function (): void {});
+
+        $watchdog = new Watchdog(
+            runId: $this->makeRun(),
+            shop: 'watchdog-test',
+            phase: 'discover',
+            stallTimeout: 1,
+            heartbeatInterval: 0.4,
+            maxResumeAttempts: 3,
+            strategy: 'categories',
+            launcher: new RecordingLauncher($record),
+            resumedAttempt: 3,
+        );
+        self::assertTrue($watchdog->start());
+        for ($i = 0; $i < 25; $i++) {
+            Sleep::usleep(100_000);
+            pcntl_signal_dispatch();
+        }
+        $watchdog->stop();
+        pcntl_signal(SIGTERM, SIG_DFL);
+
+        self::assertSame('', (string) file_get_contents($record));
+        @unlink($record);
+    }
+
+    public function test_a_child_that_cannot_connect_is_reported_not_assumed(): void
+    {
+        $runId = $this->makeRun();
+        $watchdog = new Watchdog(
+            runId: $runId,
+            shop: 'watchdog-test',
+            phase: 'scan',
+            stallTimeout: 3600,
+            heartbeatInterval: 0.3,
+            dsn: 'postgresql://postgres:postgres@127.0.0.1:1/nowhere',
+        );
+
+        self::assertFalse($watchdog->start(), 'a child without a database cannot heartbeat, so the run is unsupervised');
+
+        $watchdog->stop();
+    }
+
     public function test_the_marker_file_is_cleaned_up(): void
     {
         $runId = $this->makeRun();
         $watchdog = new Watchdog(
             runId: $runId,
             shop: 'watchdog-test',
+            phase: 'scan',
             stallTimeout: 3600,
             heartbeatInterval: 0.5,
         );
