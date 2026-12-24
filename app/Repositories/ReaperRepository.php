@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Runs\FailureReason;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -142,9 +143,9 @@ final readonly class ReaperRepository
                 'url' => $item->url,
                 'discovered_url_id' => $item->discovered_url_id,
                 'occurred_at' => $now,
-                'error_reason' => 'stuck_in_processing',
+                'error_reason' => FailureReason::STUCK_IN_PROCESSING,
                 'http_status' => null,
-                'error_detail' => 'stuck_in_processing',
+                'error_detail' => FailureReason::STUCK_IN_PROCESSING,
                 'lifecycle_state' => 'new',
             ]
         )->all());

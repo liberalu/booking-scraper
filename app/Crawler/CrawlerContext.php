@@ -7,7 +7,9 @@ namespace App\Crawler;
 use App\Repositories\CanonicalBookRepository;
 use App\Repositories\CrawlerQueueRepository;
 use App\Repositories\DiscoveredUrlRepository;
+use App\Runs\FailureReason;
 use App\Runs\ProgressReporter;
+use Closure;
 use InvalidArgumentException;
 use Throwable;
 
@@ -146,42 +148,46 @@ final class CrawlerContext
 
     public function markFetched(string $url, ?int $httpStatus = null, ?int $responseBytes = null): void
     {
-        if ($this->runId === null) {
-            return;
-        }
-
-        try {
-            $this->queue->markDone($this->runId, $url, $httpStatus, $responseBytes);
-        } catch (Throwable $e) {
-            fwrite(STDERR, sprintf("  queue update failed  %s  %s\n", $url, $e->getMessage()));
-        }
+        $this->updateQueue($url, function (int $runId) use ($url, $httpStatus, $responseBytes): void {
+            $this->queue->markDone($runId, $url, $httpStatus, $responseBytes);
+        });
     }
 
     /** An HTTP error answer. Only 404/410 count towards delisting, through markUnreachable(). */
     public function markRejected(string $url, int $httpStatus): void
     {
-        if ($this->runId === null) {
-            return;
-        }
-
-        try {
-            $this->queue->markFailed($this->runId, $url, "http_{$httpStatus}", $httpStatus);
-        } catch (Throwable $e) {
-            fwrite(STDERR, sprintf("  queue update failed  %s  %s\n", $url, $e->getMessage()));
-        }
+        $this->updateQueue($url, function (int $runId) use ($url, $httpStatus): void {
+            $this->queue->markFailed($runId, $url, FailureReason::fetch($httpStatus), $httpStatus);
+        });
     }
 
-    public function markFetchFailed(string $url, string $reason, ?int $httpStatus = null, ?string $detail = null): void
+    /** The request never produced a usable answer; repeated failures delist the book. */
+    public function markFetchFailed(string $url, ?int $httpStatus = null, ?string $detail = null): void
+    {
+        $this->updateQueue($url, function (int $runId) use ($url, $httpStatus, $detail): void {
+            $this->queue->markFailed($runId, $url, FailureReason::fetch($httpStatus), $httpStatus, $detail);
+            if ($this->shopId > 0) {
+                $this->urls->recordFetchFailure($this->shopId, $url, $httpStatus, $runId);
+            }
+        });
+    }
+
+    public function markPersistFailed(string $url, string $detail): void
+    {
+        $this->updateQueue($url, function (int $runId) use ($url, $detail): void {
+            $this->queue->markFailed($runId, $url, FailureReason::PERSIST_ERROR, detail: $detail);
+        });
+    }
+
+    /** @param Closure(int): void $update */
+    private function updateQueue(string $url, Closure $update): void
     {
         if ($this->runId === null) {
             return;
         }
 
         try {
-            $this->queue->markFailed($this->runId, $url, $reason, $httpStatus, $detail);
-            if ($reason !== 'persist_error' && $this->shopId > 0) {
-                $this->urls->recordFetchFailure($this->shopId, $url, $httpStatus, $this->runId);
-            }
+            $update($this->runId);
         } catch (Throwable $e) {
             fwrite(STDERR, sprintf("  queue update failed  %s  %s\n", $url, $e->getMessage()));
         }

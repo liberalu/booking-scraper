@@ -43,6 +43,8 @@ final class ScanSpider extends BasicSpider
     /** Statuses that mean "this page is gone", as opposed to a transient failure. */
     private const array GONE_STATUSES = [404, 410];
 
+    private const string QUEUE_URL_OPTION = 'queue_url';
+
     public array $extensions = [
         LoggerExtension::class,
         StatsCollectorExtension::class,
@@ -62,7 +64,7 @@ final class ScanSpider extends BasicSpider
         return array_map(
             function (string $url) use ($parser): Request {
 
-                $options = [...$this->requestOptions(), 'queue_url' => $url];
+                $options = [...$this->requestOptions(), self::QUEUE_URL_OPTION => $url];
                 if (is_a($parser, ScanUrlRewriter::class, true)) {
                     $rewrite = $parser::rewriteScanUrl($url);
                     if ($rewrite !== null) {
@@ -132,8 +134,7 @@ final class ScanSpider extends BasicSpider
         $canonicalUrl = $request->getOptions()['canonical_url'] ?? null;
         $url = is_string($canonicalUrl) ? $canonicalUrl : $request->getUri();
 
-        $queueUrl = $request->getOptions()['queue_url'] ?? null;
-        $queueUrl = is_string($queueUrl) ? $queueUrl : $url;
+        $queueUrl = self::queuedUrl($request);
         $status = $response->getStatus();
         if ($status >= 400) {
             $this->crawler->markRejected($queueUrl, $status);
@@ -217,15 +218,19 @@ final class ScanSpider extends BasicSpider
         yield $this->decided($request, $item);
     }
 
-    /**
-     * The request may encode or rewrite the URL; the queue row keeps the original.
-     *
-     * @param  array<string, mixed>  $item
-     */
+    /** The request may encode or rewrite the URL; the queue row keeps the original. */
+    public static function queuedUrl(Request $request): string
+    {
+        $url = $request->getOptions()[self::QUEUE_URL_OPTION] ?? null;
+
+        return is_string($url) ? $url : $request->getUri();
+    }
+
+    /** @param array<string, mixed> $item */
     private function decided(Request $request, array $item): ParseResult
     {
-        $queueUrl = $request->getOptions()['queue_url'] ?? null;
-        if (is_string($queueUrl) && $queueUrl !== $item['url']) {
+        $queueUrl = self::queuedUrl($request);
+        if ($queueUrl !== $item['url']) {
             $item['queue_url'] = $queueUrl;
         }
 
@@ -240,7 +245,7 @@ final class ScanSpider extends BasicSpider
             return false;
         }
 
-        return array_any($reasons, static fn (mixed $reason): bool => is_array($reason) && ($reason['key'] ?? null) === 'graphql_no_match');
+        return array_any($reasons, static fn (mixed $reason): bool => is_array($reason) && ($reason['key'] ?? null) === ProductParser::REASON_NO_SUCH_PRODUCT);
     }
 
     /**

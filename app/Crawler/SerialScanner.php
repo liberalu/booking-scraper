@@ -7,6 +7,7 @@ namespace App\Crawler;
 use App\Repositories\CanonicalBookRepository;
 use App\Repositories\CrawlerQueueRepository;
 use App\Repositories\DiscoveredUrlRepository;
+use App\Runs\FailureReason;
 use App\Runs\ProgressReporter;
 use App\Support\Config;
 use App\Support\ParserRegistry;
@@ -73,7 +74,7 @@ final readonly class SerialScanner
 
                     $this->watchdog?->recordActivity();
                     fwrite(STDERR, sprintf("  fetch failed  %s  %s\n", $url, $e->getMessage()));
-                    $this->markFailed($url, 'transport_error', null, $e->getMessage());
+                    $this->markFetchFailed($url, null, $e->getMessage());
 
                     continue;
                 }
@@ -83,7 +84,7 @@ final readonly class SerialScanner
                 if ($response['status'] !== 200) {
                     $tally['failed']++;
                     fwrite(STDERR, sprintf("  HTTP %d  %s\n", $response['status'], $url));
-                    $this->markFailed($url, "http_{$response['status']}", $response['status']);
+                    $this->markFetchFailed($url, $response['status']);
 
                     continue;
                 }
@@ -112,8 +113,7 @@ final readonly class SerialScanner
                         $tally['canonical']++;
                     } catch (Throwable $e) {
                         $tally['failed']++;
-                        fwrite(STDERR, sprintf("  persist failed  %s  %s\n", $url, $e->getMessage()));
-                        $this->markFailed($url, 'persist_error', null, $e->getMessage());
+                        $this->markPersistFailed($url, $e->getMessage());
                     }
 
                     continue;
@@ -129,8 +129,7 @@ final readonly class SerialScanner
                     $result->created ? $tally['added']++ : $tally['updated']++;
                 } catch (Throwable $e) {
                     $tally['failed']++;
-                    fwrite(STDERR, sprintf("  persist failed  %s  %s\n", $url, $e->getMessage()));
-                    $this->markFailed($url, 'persist_error', null, $e->getMessage());
+                    $this->markPersistFailed($url, $e->getMessage());
                 }
             }
         } finally {
@@ -173,17 +172,23 @@ final readonly class SerialScanner
         }
     }
 
-    private function markFailed(string $url, string $reason, ?int $httpStatus = null, ?string $detail = null): void
+    private function markFetchFailed(string $url, ?int $httpStatus = null, ?string $detail = null): void
     {
         if ($this->runId !== null) {
-            $this->queue->markFailed($this->runId, $url, $reason, $httpStatus, $detail);
+            $this->queue->markFailed($this->runId, $url, FailureReason::fetch($httpStatus), $httpStatus, $detail);
         }
-        if ($reason !== 'persist_error') {
-            try {
-                $this->urls->recordFetchFailure($this->shopId, $url, $httpStatus, $this->runId);
-            } catch (Throwable $e) {
-                fwrite(STDERR, sprintf("  failure count update failed  %s  %s\n", $url, $e->getMessage()));
-            }
+        try {
+            $this->urls->recordFetchFailure($this->shopId, $url, $httpStatus, $this->runId);
+        } catch (Throwable $e) {
+            fwrite(STDERR, sprintf("  failure count update failed  %s  %s\n", $url, $e->getMessage()));
+        }
+    }
+
+    private function markPersistFailed(string $url, string $detail): void
+    {
+        fwrite(STDERR, sprintf("  persist failed  %s  %s\n", $url, $detail));
+        if ($this->runId !== null) {
+            $this->queue->markFailed($this->runId, $url, FailureReason::PERSIST_ERROR, detail: $detail);
         }
     }
 }

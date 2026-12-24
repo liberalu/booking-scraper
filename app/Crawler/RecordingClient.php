@@ -35,13 +35,10 @@ final readonly class RecordingClient implements ClientInterface
                     $detail,
                 );
                 if ($this->context instanceof CrawlerContext) {
-                    $status = $this->httpStatus($exception);
                     $this->context->increment('failed');
-                    $queueUrl = $request->getOptions()['queue_url'] ?? null;
                     $this->context->markFetchFailed(
-                        is_string($queueUrl) ? $queueUrl : $request->getUri(),
-                        $status === null ? 'transport_error' : "http_{$status}",
-                        $status,
+                        ScanSpider::queuedUrl($request),
+                        $this->httpStatus($exception),
                         $detail,
                     );
                 }

@@ -55,7 +55,7 @@ final class PersistItemProcessor implements ItemProcessorInterface
                 $e->getMessage(),
             ));
             if (isset($url) && ($kind ?? 'book') !== 'url') {
-                $this->context->markFetchFailed($this->string($item->get('queue_url'), $url), 'persist_error', null, $e->getMessage());
+                $this->context->markPersistFailed($this->string($item->get('queue_url'), $url), $e->getMessage());
             }
         }
 

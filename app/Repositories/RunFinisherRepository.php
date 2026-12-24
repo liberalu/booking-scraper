@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Runs\FailureReason;
 use App\Runs\RunEvent;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -102,9 +103,9 @@ final readonly class RunFinisherRepository
                 'url' => $item->url,
                 'discovered_url_id' => $item->discovered_url_id,
                 'occurred_at' => $now,
-                'error_reason' => 'run_aborted',
+                'error_reason' => FailureReason::RUN_ABORTED,
                 'http_status' => null,
-                'error_detail' => 'run_aborted',
+                'error_detail' => FailureReason::RUN_ABORTED,
                 'lifecycle_state' => 'new',
             ]
         )->all());
@@ -121,7 +122,7 @@ final readonly class RunFinisherRepository
     {
         DB::table('scrape_failures')
             ->where('run_id', $runId)
-            ->whereIn('error_reason', ['run_aborted', 'stuck_in_processing'])
+            ->whereIn('error_reason', [FailureReason::RUN_ABORTED, FailureReason::STUCK_IN_PROCESSING])
             ->where('lifecycle_state', 'new')
             ->update(['lifecycle_state' => 'resolved']);
     }

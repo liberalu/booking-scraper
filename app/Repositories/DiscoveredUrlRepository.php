@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\DB;
 
 final class DiscoveredUrlRepository
 {
+    /** How many misses in a row before a URL is unreachable and its book delisted. */
+    private const int UNREACHABLE_AFTER = 3;
+
     public function upsert(
         int $shopId,
         string $url,
@@ -150,9 +153,6 @@ final class DiscoveredUrlRepository
             ->update(['lifecycle_state' => 'resolved']);
     }
 
-    /** How many consecutive 404/410s before a URL is unreachable and its book delisted. */
-    public const int UNREACHABLE_AFTER = 3;
-
     /**
      * A product URL answered 404/410. Three in a row and the URL is
      * `unreachable` and the book it carried is delisted; a later 200 through
@@ -160,10 +160,8 @@ final class DiscoveredUrlRepository
      */
     public function markUnreachable(int $shopId, string $url, int $httpStatus, ?int $runId = null): ?DiscoveredUrl
     {
-        $row = DiscoveredUrl::where('shop_id', $shopId)
-            ->where('normalized_url', UrlUtils::normalize($url))
-            ->first();
-        if ($row === null) {
+        $row = $this->find($shopId, $url);
+        if (! $row instanceof DiscoveredUrl) {
             return null;
         }
         $this->recordMiss($row, $httpStatus, $runId);
@@ -183,14 +181,26 @@ final class DiscoveredUrlRepository
             $row->last_seen_run_id = $runId;
         }
         if ($row->fail_count >= self::UNREACHABLE_AFTER) {
-            $row->url_type = 'unreachable';
-            if ($row->shop_book_id !== null) {
-                ShopBook::whereKey($row->shop_book_id)
-                    ->where('is_active', true)
-                    ->update(['is_active' => false, 'inactive_since' => $now]);
-            }
-            $this->resolveOpenFailures($row->shop_id, $row->url);
+            $this->retire($row);
         }
+    }
+
+    private function retire(DiscoveredUrl $row): void
+    {
+        $row->url_type = 'unreachable';
+        if ($row->shop_book_id !== null) {
+            ShopBook::whereKey($row->shop_book_id)
+                ->where('is_active', true)
+                ->update(['is_active' => false, 'inactive_since' => Date::now('UTC')]);
+        }
+        $this->resolveOpenFailures($row->shop_id, $row->url);
+    }
+
+    private function find(int $shopId, string $url): ?DiscoveredUrl
+    {
+        return DiscoveredUrl::where('shop_id', $shopId)
+            ->where('normalized_url', UrlUtils::normalize($url))
+            ->first();
     }
 
     /** @param list<array{key: string, points: int}> $reasons */
@@ -201,13 +211,9 @@ final class DiscoveredUrlRepository
         int $bookScore = 0,
         array $reasons = [],
     ): ?DiscoveredUrl {
-        $normalized = UrlUtils::normalize($url);
         $now = Date::now('UTC');
-
-        $row = DiscoveredUrl::where('shop_id', $shopId)
-            ->where('normalized_url', $normalized)
-            ->first();
-        if ($row === null) {
+        $row = $this->find($shopId, $url);
+        if (! $row instanceof DiscoveredUrl) {
             return null;
         }
 
@@ -241,19 +247,16 @@ final class DiscoveredUrlRepository
         return $row;
     }
 
+    /** The request failed, so unlike recordMiss() nobody saw the page: last_seen_at stays. */
     public function recordFetchFailure(
         int $shopId,
         string $url,
         ?int $httpStatus = null,
         ?int $runId = null,
     ): ?DiscoveredUrl {
-        $normalized = UrlUtils::normalize($url);
         $now = Date::now('UTC');
-
-        $row = DiscoveredUrl::where('shop_id', $shopId)
-            ->where('normalized_url', $normalized)
-            ->first();
-        if ($row === null) {
+        $row = $this->find($shopId, $url);
+        if (! $row instanceof DiscoveredUrl) {
             return null;
         }
 
@@ -266,21 +269,11 @@ final class DiscoveredUrlRepository
             $row->last_seen_run_id = $runId;
         }
 
-        $promoted = $row->fail_count >= self::UNREACHABLE_AFTER
-            && ! in_array($row->url_type, ['non_product', 'unreachable'], true);
-        if ($promoted) {
-            $row->url_type = 'unreachable';
+        if ($row->fail_count >= self::UNREACHABLE_AFTER
+            && ! in_array($row->url_type, ['non_product', 'unreachable'], true)) {
+            $this->retire($row);
         }
         $row->save();
-        if ($promoted) {
-            $this->resolveOpenFailures($shopId, $row->url);
-        }
-
-        if ($promoted && $row->shop_book_id !== null) {
-            ShopBook::whereKey($row->shop_book_id)
-                ->where('is_active', true)
-                ->update(['is_active' => false, 'inactive_since' => $now]);
-        }
 
         return $row;
     }

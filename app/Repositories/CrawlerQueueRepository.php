@@ -15,6 +15,10 @@ final class CrawlerQueueRepository
     /** Half of the validator's stale_active horizon (ValidationRepository::STALE_CADENCE_DAYS × 2). */
     private const int STALE_SWEEP_DAYS = 14;
 
+    private const int BATCH_SIZE = 500;
+
+    private const int MAX_ERROR_DETAIL_LENGTH = 500;
+
     public function discoveredUrlCount(int $shopId): int
     {
         return DB::table('discovered_urls')->where('shop_id', $shopId)->count();
@@ -35,7 +39,7 @@ final class CrawlerQueueRepository
     public function enqueue(int $runId, int $shopId, iterable $urls): int
     {
         $inserted = 0;
-        foreach ($this->batches($this->asRows($urls), 500) as $chunk) {
+        foreach ($this->batches($this->asRows($urls), self::BATCH_SIZE) as $chunk) {
             // By normalized_url: it is indexed and `url` is not. A 266k-URL queue
             // must not outlast the reaper, as nothing heartbeats until it is written.
             $known = [];
@@ -74,7 +78,7 @@ final class CrawlerQueueRepository
     public function claim(int $runId, array $urls): int
     {
         $claimed = 0;
-        foreach (array_chunk($urls, 500) as $chunk) {
+        foreach (array_chunk($urls, self::BATCH_SIZE) as $chunk) {
             $claimed += DB::table('scrape_url_items')
                 ->where('run_id', $runId)
                 ->whereIn('url', $chunk)
@@ -141,7 +145,7 @@ final class CrawlerQueueRepository
                 'occurred_at' => $now,
                 'error_reason' => $reason,
                 'http_status' => $httpStatus,
-                'error_detail' => $detail === null ? null : mb_substr($detail, 0, 500),
+                'error_detail' => $detail === null ? null : mb_substr($detail, 0, self::MAX_ERROR_DETAIL_LENGTH),
                 'lifecycle_state' => 'new',
             ]);
 
@@ -180,7 +184,7 @@ final class CrawlerQueueRepository
     }
 
     /** @return Generator<int, list<string>, mixed, void> */
-    public function pendingRunUrlBatches(int $runId, int $limit, int $batchSize = 500): Generator
+    public function pendingRunUrlBatches(int $runId, int $limit, int $batchSize = self::BATCH_SIZE): Generator
     {
         $query = DB::table('scrape_url_items')
             ->where('run_id', $runId)
@@ -211,7 +215,7 @@ final class CrawlerQueueRepository
         int $shopId,
         string $mode,
         int $limit,
-        int $batchSize = 500,
+        int $batchSize = self::BATCH_SIZE,
     ): Generator {
         $query = $this->scanQuery($shopId, $mode)
             ->orderByRaw('last_checked_at asc nulls first')

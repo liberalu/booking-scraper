@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Runs\FailureReason;
 use Illuminate\Support\Facades\DB;
 
 final readonly class RunReconcilerRepository
 {
-    private const array RETRYABLE_REASONS = ['run_aborted', 'stuck_in_processing', 'subdivision_5xx'];
+    private const array RETRYABLE_REASONS = [
+        FailureReason::RUN_ABORTED,
+        FailureReason::STUCK_IN_PROCESSING,
+        FailureReason::SUBDIVISION_5XX,
+    ];
 
     public const int RETRY_CAP = 3;
 
