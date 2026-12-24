@@ -1288,7 +1288,7 @@ function HFContributorsCard({ HF, book, shops, order }) {
         role: c.role,
         canonical: c.name,
         mono: false,
-        matchFn: (v) => (v === c.name ? "exact" : "conflict"),
+        matchFn: (v) => (hfSameAuthor(c.name, v) ? "exact" : "conflict"),
         cells: order.reduce((acc, shopName) => {
             const shopObj = shops.find((s) => s.shop === shopName);
             acc[shopName] =
@@ -1333,6 +1333,10 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
             field: "Author",
             canonical: book.author,
             perShop: (s) => s.shopAuthor,
+            match: (v) =>
+                book.contributors.some(
+                    (c) => c.role === "Author" && hfSameAuthor(c.name, v),
+                ),
         },
         {
             field: "Year",
@@ -1343,11 +1347,13 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
             field: "Publisher",
             canonical: book.publisher,
             perShop: (s) => s.shopPublisher,
+            match: (v) => hfSamePublisher(book.publisher, v),
         },
         {
             field: "Format",
             canonical: book.binding,
             perShop: (s) => s.shopFormat,
+            match: (v) => hfSameFormat(book.binding, v),
         },
         { field: "Language", canonical: book.language, perShop: () => null },
         {
@@ -1543,8 +1549,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                             </span>
                                         );
                                     }
-                                    const matches = c.v === row.canonical;
-                                    if (c.conflict || !matches) {
+                                    if (c.conflict) {
                                         return (
                                             <span
                                                 key={name}
@@ -1627,6 +1632,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                                 </svg>
                                             </span>
                                             <span
+                                                title={c.v}
                                                 style={{
                                                     color: HF.ink2,
                                                     overflow: "hidden",
@@ -1634,7 +1640,9 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                                     whiteSpace: "nowrap",
                                                 }}
                                             >
-                                                match
+                                                {c.v === row.canonical
+                                                    ? "match"
+                                                    : c.v}
                                             </span>
                                         </span>
                                     );
