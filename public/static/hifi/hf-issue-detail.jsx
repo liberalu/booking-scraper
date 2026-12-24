@@ -460,7 +460,7 @@ function HFIssueDetail({ nav, goto, params }) {
                 <span
                     style={{
                         fontFamily: HF.mono,
-                        fontSize: 12.5,
+                        fontSize: 13,
                         color: HF.ink3,
                         display: "flex",
                         flexWrap: "wrap",
@@ -760,7 +760,7 @@ function HFIssueDetail({ nav, goto, params }) {
                     <div
                         style={{
                             padding: `14px ${HF.cardP}px`,
-                            fontSize: 13.5,
+                            fontSize: 14,
                             color: HF.ink,
                             lineHeight: 1.6,
                             textWrap: "pretty",
@@ -773,8 +773,8 @@ function HFIssueDetail({ nav, goto, params }) {
                             <>
                                 <div
                                     style={{
-                                        fontSize: 10.5,
-                                        color: HF.ink4,
+                                        fontSize: 11,
+                                        color: HF.ink3,
                                         textTransform: "uppercase",
                                         letterSpacing: 0.5,
                                         fontWeight: 600,
@@ -788,7 +788,7 @@ function HFIssueDetail({ nav, goto, params }) {
                                         border: `1px solid ${HF.border}`,
                                         borderRadius: 6,
                                         overflow: "hidden",
-                                        fontSize: 12.5,
+                                        fontSize: 13,
                                         lineHeight: 1.5,
                                     }}
                                 >
@@ -804,7 +804,7 @@ function HFIssueDetail({ nav, goto, params }) {
                                         <span
                                             style={{
                                                 color: HF.ink3,
-                                                fontSize: 11.5,
+                                                fontSize: 12,
                                             }}
                                         >
                                             Shop ISBN
@@ -830,7 +830,7 @@ function HFIssueDetail({ nav, goto, params }) {
                                                 <span
                                                     style={{
                                                         color: HF.ink2,
-                                                        fontSize: 11.5,
+                                                        fontSize: 12,
                                                     }}
                                                 >
                                                     "{book}"
@@ -848,7 +848,7 @@ function HFIssueDetail({ nav, goto, params }) {
                                         <span
                                             style={{
                                                 color: HF.ink3,
-                                                fontSize: 11.5,
+                                                fontSize: 12,
                                             }}
                                         >
                                             Canonical ISBN
@@ -877,7 +877,7 @@ function HFIssueDetail({ nav, goto, params }) {
                                                                 color: HF.ink3,
                                                                 fontWeight: 400,
                                                                 marginLeft: 6,
-                                                                fontSize: 11.5,
+                                                                fontSize: 12,
                                                             }}
                                                         >
                                                             (+
@@ -908,7 +908,7 @@ function HFIssueDetail({ nav, goto, params }) {
                                                     }}
                                                     style={{
                                                         color: HF.accentInk,
-                                                        fontSize: 11.5,
+                                                        fontSize: 12,
                                                         textDecoration: "none",
                                                     }}
                                                 >
@@ -927,8 +927,8 @@ function HFIssueDetail({ nav, goto, params }) {
                             <>
                                 <div
                                     style={{
-                                        fontSize: 10.5,
-                                        color: HF.ink4,
+                                        fontSize: 11,
+                                        color: HF.ink3,
                                         textTransform: "uppercase",
                                         letterSpacing: 0.5,
                                         fontWeight: 600,
@@ -945,7 +945,7 @@ function HFIssueDetail({ nav, goto, params }) {
                                         color: "#D9E0E6",
                                         borderRadius: 6,
                                         fontFamily: HF.mono,
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                         lineHeight: 1.55,
                                         overflow: "auto",
                                         whiteSpace: "pre",
@@ -1007,7 +1007,7 @@ function HFIssueDetail({ nav, goto, params }) {
                                                   style={{
                                                       color: HF.accentInk,
                                                       fontFamily: HF.sans,
-                                                      fontSize: 11.5,
+                                                      fontSize: 12,
                                                       textDecoration: "none",
                                                       whiteSpace: "nowrap",
                                                   }}
@@ -1030,12 +1030,10 @@ function HFIssueDetail({ nav, goto, params }) {
                                         i < arr.length - 1
                                             ? `1px solid ${HF.borderFaint}`
                                             : "none",
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                 }}
                             >
-                                <span
-                                    style={{ color: HF.ink3, fontSize: 11.5 }}
-                                >
+                                <span style={{ color: HF.ink3, fontSize: 12 }}>
                                     {row.k}
                                 </span>
                                 <span
@@ -1245,7 +1243,7 @@ function HFIssueDetail({ nav, goto, params }) {
                             <span
                                 style={{
                                     fontFamily: HF.mono,
-                                    fontSize: 11.5,
+                                    fontSize: 12,
                                     color: HF.ink3,
                                 }}
                             >
@@ -1339,7 +1337,7 @@ function HFIssueDetail({ nav, goto, params }) {
                             <span
                                 style={{
                                     fontFamily: HF.mono,
-                                    fontSize: 11.5,
+                                    fontSize: 12,
                                     color: HF.ink3,
                                 }}
                             >
@@ -1355,7 +1353,7 @@ function HFIssueDetail({ nav, goto, params }) {
                         <span
                             style={{
                                 fontFamily: HF.mono,
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 color: HF.ink3,
                                 whiteSpace: "nowrap",
                             }}

@@ -8,6 +8,8 @@ function HFBook({ nav, goto, params }) {
     const [tab, setTab] = React.useState("overview");
     const [history, setHistory] = React.useState(null);
     const [rescrapingAll, setRescrapingAll] = React.useState(false);
+    const [dialog, setDialog] = React.useState(null);
+    const [version, setVersion] = React.useState(0);
 
     React.useEffect(() => {
         if (!bookId) {
@@ -38,7 +40,12 @@ function HFBook({ nav, goto, params }) {
                 if (d) setHistory(d.series || []);
             })
             .catch(() => {});
-    }, [bookId]);
+    }, [bookId, version]);
+
+    const closeDialog = (saved) => {
+        setDialog(null);
+        if (saved === true) setVersion((v) => v + 1);
+    };
 
     if (loading)
         return (
@@ -67,6 +74,12 @@ function HFBook({ nav, goto, params }) {
         year: data.year,
         pages: data.pages,
         language: data.language,
+        languages: data.languages || (data.language ? [data.language] : []),
+        translatedFrom: data.translated_from || [],
+        edition: data.edition,
+        workCode: data.work_code,
+        workTitle: data.work_title,
+        duration: data.duration,
         binding: data.format,
         cover_url: data.cover_url,
         description: data.description,
@@ -192,7 +205,7 @@ function HFBook({ nav, goto, params }) {
     return (
         <HFShell
             {...nav}
-            activePage="shop-books"
+            activePage="books"
             title={
                 <span
                     style={{
@@ -239,7 +252,7 @@ function HFBook({ nav, goto, params }) {
                                                   color:
                                                       i.type === "isbn13"
                                                           ? HF.ink3
-                                                          : HF.ink4,
+                                                          : HF.ink3,
                                               }}
                                           >
                                               {i.isbn}
@@ -307,7 +320,7 @@ function HFBook({ nav, goto, params }) {
                         href="#"
                         onClick={(e) => {
                             e.preventDefault();
-                            goto("shop-books");
+                            goto("books");
                         }}
                         style={{ color: HF.ink3, textDecoration: "none" }}
                     >
@@ -318,7 +331,7 @@ function HFBook({ nav, goto, params }) {
                         href="#"
                         onClick={(e) => {
                             e.preventDefault();
-                            goto("shop-books");
+                            goto("books");
                         }}
                         style={{ color: HF.ink3, textDecoration: "none" }}
                     >
@@ -361,8 +374,8 @@ function HFBook({ nav, goto, params }) {
                                         const msg = `Failed to re-scrape ${s.shop} (HTTP ${r.status})`;
                                         if (window.HF_APP?.toast)
                                             window.HF_APP.toast({
-                                                kind: "err",
-                                                text: msg,
+                                                tone: "err",
+                                                message: msg,
                                             });
                                         setRescrapingAll(false);
                                         return;
@@ -372,8 +385,8 @@ function HFBook({ nav, goto, params }) {
                             } catch (e) {
                                 if (window.HF_APP?.toast)
                                     window.HF_APP.toast({
-                                        kind: "err",
-                                        text: `Re-scrape failed: ${e.message}`,
+                                        tone: "err",
+                                        message: `Re-scrape failed: ${e.message}`,
                                     });
                                 setRescrapingAll(false);
                             }
@@ -384,31 +397,25 @@ function HFBook({ nav, goto, params }) {
                         </span>{" "}
                         Re-scrape all{rescrapingAll ? "…" : ""}
                     </HFButton>
-                    <HFButton
-                        onClick={() =>
-                            window.HF_APP?.toast?.({
-                                kind: "info",
-                                text: "Add shop listing — dialog coming soon",
-                            })
-                        }
-                    >
+                    <HFButton onClick={() => setDialog("listing")}>
                         <span style={{ display: "flex" }}>{HF_ICONS.plus}</span>{" "}
                         Add shop listing
                     </HFButton>
                     <HFButton
                         variant="primary"
-                        onClick={() =>
-                            window.HF_APP?.toast?.({
-                                kind: "info",
-                                text: "Edit book — dialog coming soon",
-                            })
-                        }
+                        onClick={() => setDialog("edit")}
                     >
                         Edit book
                     </HFButton>
                 </>
             }
         >
+            {dialog === "edit" && (
+                <HFEditBookDialog book={data} onClose={closeDialog} />
+            )}
+            {dialog === "listing" && (
+                <HFAddListingDialog book={data} onClose={closeDialog} />
+            )}
             <HFKpiStrip
                 items={[
                     {
@@ -557,7 +564,7 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                                         style={{
                                             fontFamily: HF.mono,
                                             fontSize: 11,
-                                            color: HF.ink4,
+                                            color: HF.ink3,
                                             overflow: "hidden",
                                             textOverflow: "ellipsis",
                                             whiteSpace: "nowrap",
@@ -585,7 +592,7 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                         sortVal: (r) => r.price ?? 999,
                         cell: (v) =>
                             v == null ? (
-                                <span style={{ color: HF.ink4 }}>—</span>
+                                <span style={{ color: HF.ink3 }}>—</span>
                             ) : (
                                 <span
                                     style={{
@@ -610,7 +617,7 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                                     {v === lowest && (
                                         <span
                                             style={{
-                                                fontSize: 10,
+                                                fontSize: 11,
                                                 color: HF.okInk,
                                                 fontWeight: 600,
                                                 letterSpacing: 0.4,
@@ -631,12 +638,12 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                         cell: (_, r) => {
                             if (r.price == null || r.prev == null)
                                 return (
-                                    <span style={{ color: HF.ink4 }}>—</span>
+                                    <span style={{ color: HF.ink3 }}>—</span>
                                 );
                             const d = r.price - r.prev;
                             if (Math.abs(d) < 0.01)
                                 return (
-                                    <span style={{ color: HF.ink4 }}>0.00</span>
+                                    <span style={{ color: HF.ink3 }}>0.00</span>
                                 );
                             return (
                                 <span
@@ -675,7 +682,7 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                         mono: true,
                         sortable: true,
                         cell: (v) => (
-                            <span style={{ color: HF.ink3, fontSize: 11.5 }}>
+                            <span style={{ color: HF.ink3, fontSize: 12 }}>
                                 {v}
                             </span>
                         ),
@@ -735,7 +742,7 @@ function HFBookPrices({ HF, shops, lowest, history }) {
         return (
             <HFCard>
                 <div
-                    style={{ padding: 40, textAlign: "center", color: HF.ink4 }}
+                    style={{ padding: 40, textAlign: "center", color: HF.ink3 }}
                 >
                     No price data available.
                 </div>
@@ -983,6 +990,7 @@ function HFBookMetadata({ HF, book, shops }) {
     const order = shops.map((s) => s.shop);
     return (
         <>
+            <HFLibraryRecordCard HF={HF} book={book} />
             <HFIdentifiersCard
                 HF={HF}
                 book={book}
@@ -997,6 +1005,66 @@ function HFBookMetadata({ HF, book, shops }) {
             />
             <HFMetadataMatrix HF={HF} book={book} shops={shops} order={order} />
         </>
+    );
+}
+
+function HFLibraryRecordCard({ HF, book }) {
+    const rows = [
+        ["Work", book.workTitle, book.workCode],
+        ["Edition", book.edition],
+        ["Languages", book.languages.join(", ")],
+        ["Translated from", book.translatedFrom.join(", ")],
+        ["Duration", book.duration],
+        ["Description", book.description],
+    ].filter(([, value]) => value);
+    if (!rows.length) return null;
+    return (
+        <HFCard
+            title="Library record"
+            sub="what the catalogue says about this edition"
+            style={{ marginBottom: HF.gap }}
+        >
+            <dl
+                style={{
+                    display: "grid",
+                    gridTemplateColumns: "minmax(90px, 140px) minmax(0, 1fr)",
+                    gap: "10px 16px",
+                    margin: 0,
+                    padding: HF.cardP,
+                    fontSize: 13,
+                    lineHeight: 1.5,
+                }}
+            >
+                {rows.map(([label, value, code]) => (
+                    <React.Fragment key={label}>
+                        <dt style={{ color: HF.ink3 }}>{label}</dt>
+                        <dd
+                            style={{
+                                margin: 0,
+                                color: HF.ink,
+                                maxWidth: "75ch",
+                                whiteSpace: "pre-line",
+                                overflowWrap: "anywhere",
+                            }}
+                        >
+                            {value}
+                            {code && (
+                                <span
+                                    style={{
+                                        marginLeft: 8,
+                                        fontFamily: HF.mono,
+                                        fontSize: 11,
+                                        color: HF.ink3,
+                                    }}
+                                >
+                                    {code}
+                                </span>
+                            )}
+                        </dd>
+                    </React.Fragment>
+                ))}
+            </dl>
+        </HFCard>
     );
 }
 
@@ -1033,7 +1101,7 @@ function HFFieldGrid({ HF, rows, order, shops, labelHeader }) {
                                 letterSpacing: 0,
                                 fontWeight: 600,
                                 color: HF.ink2,
-                                fontSize: 11.5,
+                                fontSize: 12,
                             }}
                         >
                             <ShopMark name={n} HF={HF} />
@@ -1068,7 +1136,7 @@ function HFFieldGrid({ HF, rows, order, shops, labelHeader }) {
                             style={{
                                 color: HF.ink,
                                 fontWeight: 600,
-                                fontSize: 12.5,
+                                fontSize: 13,
                             }}
                         >
                             {c.role}
@@ -1093,8 +1161,8 @@ function HFFieldGrid({ HF, rows, order, shops, labelHeader }) {
                                     <span
                                         key={n}
                                         style={{
-                                            color: HF.ink4,
-                                            fontSize: 11.5,
+                                            color: HF.ink3,
+                                            fontSize: 12,
                                             fontFamily: HF.mono,
                                         }}
                                     >
@@ -1112,7 +1180,7 @@ function HFFieldGrid({ HF, rows, order, shops, labelHeader }) {
                                             alignItems: "center",
                                             gap: 6,
                                             color: HF.warnInk,
-                                            fontSize: 11.5,
+                                            fontSize: 12,
                                             minWidth: 0,
                                             fontFamily: c.mono
                                                 ? HF.mono
@@ -1148,13 +1216,13 @@ function HFFieldGrid({ HF, rows, order, shops, labelHeader }) {
                                     </span>
                                 );
                             }
-                            const color = match === "exact" ? HF.ink2 : HF.ink4;
+                            const color = match === "exact" ? HF.ink2 : HF.ink3;
                             return (
                                 <span
                                     key={n}
                                     style={{
                                         color,
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                         overflow: "hidden",
                                         textOverflow: "ellipsis",
                                         whiteSpace: "nowrap",
@@ -1221,7 +1289,7 @@ function HFContributorsCard({ HF, book, shops, order }) {
         role: c.role,
         canonical: c.name,
         mono: false,
-        matchFn: (v) => (v === c.name ? "exact" : "conflict"),
+        matchFn: (v) => (hfSameAuthor(c.name, v) ? "exact" : "conflict"),
         cells: order.reduce((acc, shopName) => {
             const shopObj = shops.find((s) => s.shop === shopName);
             acc[shopName] =
@@ -1266,6 +1334,10 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
             field: "Author",
             canonical: book.author,
             perShop: (s) => s.shopAuthor,
+            match: (v) =>
+                book.contributors.some(
+                    (c) => c.role === "Author" && hfSameAuthor(c.name, v),
+                ),
         },
         {
             field: "Year",
@@ -1276,11 +1348,13 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
             field: "Publisher",
             canonical: book.publisher,
             perShop: (s) => s.shopPublisher,
+            match: (v) => hfSamePublisher(book.publisher, v),
         },
         {
             field: "Format",
             canonical: book.binding,
             perShop: (s) => s.shopFormat,
+            match: (v) => hfSameFormat(book.binding, v),
         },
         { field: "Language", canonical: book.language, perShop: () => null },
         {
@@ -1370,7 +1444,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                         letterSpacing: 0,
                                         fontWeight: 600,
                                         color: HF.ink2,
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                     }}
                                 >
                                     <ShopMark name={name} HF={HF} />
@@ -1413,7 +1487,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                         style={{
                                             color: HF.ink,
                                             fontWeight: 600,
-                                            fontSize: 12.5,
+                                            fontSize: 13,
                                         }}
                                     >
                                         {row.field}
@@ -1424,8 +1498,8 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                                 "conflict",
                                             )
                                                 ? HF.warnInk
-                                                : HF.ink4,
-                                            fontSize: 10.5,
+                                                : HF.ink3,
+                                            fontSize: 11,
                                             fontFamily: HF.mono,
                                         }}
                                     >
@@ -1436,7 +1510,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                     style={{
                                         color: HF.ink,
                                         fontWeight: 500,
-                                        fontSize: 12.5,
+                                        fontSize: 13,
                                         paddingRight: 12,
                                         overflow: "hidden",
                                         textOverflow: "ellipsis",
@@ -1457,8 +1531,8 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                                     display: "flex",
                                                     alignItems: "center",
                                                     gap: 6,
-                                                    color: HF.ink4,
-                                                    fontSize: 11.5,
+                                                    color: HF.ink3,
+                                                    fontSize: 12,
                                                     fontFamily: HF.mono,
                                                 }}
                                             >
@@ -1476,8 +1550,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                             </span>
                                         );
                                     }
-                                    const matches = c.v === row.canonical;
-                                    if (c.conflict || !matches) {
+                                    if (c.conflict) {
                                         return (
                                             <span
                                                 key={name}
@@ -1487,7 +1560,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                                     alignItems: "center",
                                                     gap: 6,
                                                     color: HF.warnInk,
-                                                    fontSize: 11.5,
+                                                    fontSize: 12,
                                                     minWidth: 0,
                                                 }}
                                             >
@@ -1529,7 +1602,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                                 alignItems: "center",
                                                 gap: 6,
                                                 color: HF.okInk,
-                                                fontSize: 11.5,
+                                                fontSize: 12,
                                             }}
                                         >
                                             <span
@@ -1560,6 +1633,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                                 </svg>
                                             </span>
                                             <span
+                                                title={c.v}
                                                 style={{
                                                     color: HF.ink2,
                                                     overflow: "hidden",
@@ -1567,7 +1641,9 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                                     whiteSpace: "nowrap",
                                                 }}
                                             >
-                                                match
+                                                {c.v === row.canonical
+                                                    ? "match"
+                                                    : c.v}
                                             </span>
                                         </span>
                                     );
@@ -1608,7 +1684,7 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                     gridTemplateColumns: "1fr 1fr 1fr auto",
                                     gap: 16,
                                     alignItems: "center",
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                 }}
                             >
                                 <div
@@ -1637,14 +1713,14 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                         display: "flex",
                                         flexDirection: "column",
                                         gap: 2,
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                     }}
                                 >
                                     <span
                                         style={{
-                                            color: HF.ink4,
+                                            color: HF.ink3,
                                             fontFamily: HF.mono,
-                                            fontSize: 10.5,
+                                            fontSize: 11,
                                             textTransform: "uppercase",
                                             letterSpacing: 0.4,
                                         }}
@@ -1665,14 +1741,14 @@ function HFMetadataMatrix({ HF, book, shops, order }) {
                                         display: "flex",
                                         flexDirection: "column",
                                         gap: 2,
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                     }}
                                 >
                                     <span
                                         style={{
                                             color: HF.warnInk,
                                             fontFamily: HF.mono,
-                                            fontSize: 10.5,
+                                            fontSize: 11,
                                             textTransform: "uppercase",
                                             letterSpacing: 0.4,
                                         }}
@@ -1744,7 +1820,7 @@ function ShopMark({ name, HF }) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: 700,
                 letterSpacing: -0.3,
                 fontFamily: HF.sans,
@@ -1816,7 +1892,7 @@ function PriceBars({ HF, shops, lowest }) {
                             gridTemplateColumns: "90px 1fr 70px",
                             alignItems: "center",
                             gap: 10,
-                            fontSize: 12.5,
+                            fontSize: 13,
                         }}
                     >
                         <span
@@ -1848,7 +1924,7 @@ function PriceBars({ HF, shops, lowest }) {
                                         alignItems: "center",
                                         paddingLeft: 8,
                                         fontSize: 11,
-                                        color: HF.ink4,
+                                        color: HF.ink3,
                                         fontFamily: HF.mono,
                                     }}
                                 >
@@ -1872,7 +1948,7 @@ function PriceBars({ HF, shops, lowest }) {
                                 fontFamily: HF.mono,
                                 color:
                                     p == null
-                                        ? HF.ink4
+                                        ? HF.ink3
                                         : isMin
                                           ? HF.okInk
                                           : HF.ink,
@@ -1953,7 +2029,7 @@ function MatchTimeline({ HF, shops, methodTone }) {
                                 display: "flex",
                                 alignItems: "center",
                                 gap: 8,
-                                fontSize: 12.5,
+                                fontSize: 13,
                                 flexWrap: "wrap",
                             }}
                         >
@@ -1980,7 +2056,7 @@ function MatchTimeline({ HF, shops, methodTone }) {
                         </div>
                         <div
                             style={{
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 color: HF.ink3,
                                 display: "flex",
                                 gap: 10,
@@ -1990,7 +2066,7 @@ function MatchTimeline({ HF, shops, methodTone }) {
                             <span style={{ fontFamily: HF.mono }}>
                                 {s.matchedAt}
                             </span>
-                            <span style={{ color: HF.ink4 }}>·</span>
+                            <span style={{ color: HF.ink3 }}>·</span>
                             <span>{s.by}</span>
                         </div>
                     </div>
@@ -2057,7 +2133,7 @@ function MatchStrategy({ HF, shops }) {
                                     style={{
                                         color: HF.ink,
                                         fontWeight: 600,
-                                        fontSize: 12.5,
+                                        fontSize: 13,
                                     }}
                                 >
                                     {labels[k][0]}
@@ -2092,7 +2168,7 @@ function MatchStrategy({ HF, shops }) {
                             </div>
                             <span
                                 style={{
-                                    fontSize: 11.5,
+                                    fontSize: 12,
                                     color: HF.ink3,
                                     lineHeight: 1.5,
                                 }}
@@ -2145,8 +2221,8 @@ function MultiLineChart({ HF, series, h }) {
                         x={padL - 8}
                         y={ys(t) + 3}
                         textAnchor="end"
-                        fontSize="10"
-                        fill={HF.ink4}
+                        fontSize="11"
+                        fill={HF.ink3}
                         fontFamily={HF.mono}
                     >
                         €{t.toFixed(0)}
@@ -2159,8 +2235,8 @@ function MultiLineChart({ HF, series, h }) {
                     x={xs(i)}
                     y={h - 6}
                     textAnchor="middle"
-                    fontSize="10"
-                    fill={HF.ink4}
+                    fontSize="11"
+                    fill={HF.ink3}
                     fontFamily={HF.mono}
                 >
                     D-{n - 1 - i}
@@ -2199,7 +2275,7 @@ function MultiLineChart({ HF, series, h }) {
 function btnSm(HF) {
     return {
         padding: "3px 8px",
-        fontSize: 11.5,
+        fontSize: 12,
         height: 24,
         background: HF.surface,
         border: `1px solid ${HF.borderStrong}`,
@@ -2208,6 +2284,215 @@ function btnSm(HF) {
         cursor: "pointer",
         fontFamily: HF.sans,
     };
+}
+
+async function hfSendBook(url, method, body) {
+    const resp = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+    const json = await resp.json().catch(() => ({}));
+    if (resp.ok) return json;
+    const detail = json.detail;
+    const error = new Error(
+        detail?.message ||
+            (typeof detail === "string" && detail) ||
+            json.message ||
+            `Error ${resp.status}`,
+    );
+    error.bookId = detail?.existing_book_id;
+    throw error;
+}
+
+const hfSplitList = (value, separator) =>
+    value
+        .split(separator)
+        .map((item) => item.trim())
+        .filter(Boolean);
+
+function HFBookDialog({
+    title,
+    sub,
+    icon,
+    submitLabel,
+    canSubmit,
+    onSubmit,
+    onClose,
+    children,
+}) {
+    const [saving, setSaving] = React.useState(false);
+    const [error, setError] = React.useState(null);
+
+    const submit = async (e) => {
+        e.preventDefault();
+        if (!canSubmit || saving) return;
+        setSaving(true);
+        setError(null);
+        try {
+            const message = await onSubmit();
+            window.HF_APP?.toast?.({ tone: "ok", message });
+            onClose(true);
+        } catch (err) {
+            setError(err);
+            setSaving(false);
+        }
+    };
+
+    return (
+        <HFModal open onClose={onClose} width={520}>
+            <form onSubmit={submit}>
+                <HFModalHead
+                    title={title}
+                    sub={sub}
+                    onClose={onClose}
+                    icon={icon}
+                />
+                <HFModalBody>
+                    {children}
+                    {error && (
+                        <div
+                            role="alert"
+                            style={{
+                                marginTop: 8,
+                                padding: "8px 12px",
+                                borderRadius: 6,
+                                background: "var(--hf-err-soft)",
+                                border: "1px solid var(--hf-err-border)",
+                                fontSize: 13,
+                                color: "var(--hf-err-ink)",
+                            }}
+                        >
+                            {error.message}{" "}
+                            {error.bookId && (
+                                <a
+                                    href={`/books/${error.bookId}`}
+                                    style={{ fontWeight: 600 }}
+                                >
+                                    View book →
+                                </a>
+                            )}
+                        </div>
+                    )}
+                </HFModalBody>
+                <HFModalFoot>
+                    <HFButton type="button" onClick={onClose}>
+                        Cancel
+                    </HFButton>
+                    <HFButton
+                        type="submit"
+                        variant="primary"
+                        disabled={!canSubmit || saving}
+                    >
+                        {saving ? "Saving…" : submitLabel}
+                    </HFButton>
+                </HFModalFoot>
+            </form>
+        </HFModal>
+    );
+}
+
+function HFEditBookDialog({ book, onClose }) {
+    const [title, setTitle] = React.useState(book.title || "");
+    const [isbns, setIsbns] = React.useState(
+        (book.isbns || []).map((i) => i.isbn).join(", "),
+    );
+    const [authors, setAuthors] = React.useState(
+        (book.authors || [])
+            .filter((a) => a.role === "author")
+            .map((a) => a.name)
+            .join("; "),
+    );
+    const [publisher, setPublisher] = React.useState(book.publisher || "");
+    const [year, setYear] = React.useState(String(book.year ?? ""));
+
+    const save = async () => {
+        await hfSendBook(`/api/books/${book.id}`, "PUT", {
+            title: title.trim(),
+            isbns: hfSplitList(isbns, ","),
+            authors: hfSplitList(authors, ";"),
+            publisher: publisher.trim() || null,
+            year: year.trim() || null,
+        });
+        return "Book saved";
+    };
+
+    return (
+        <HFBookDialog
+            title="Edit book"
+            sub={
+                book.data_source === "ibiblioteka"
+                    ? "The next ibiblioteka import can overwrite title, year, authors and ISBNs"
+                    : undefined
+            }
+            icon={HF_ICONS.books}
+            submitLabel="Save"
+            canSubmit={title.trim() !== ""}
+            onSubmit={save}
+            onClose={onClose}
+        >
+            <HFField label="Title" required>
+                <HFInput value={title} onChange={setTitle} autoFocus />
+            </HFField>
+            <HFField label="ISBNs" hint="Separate with commas">
+                <HFInput value={isbns} onChange={setIsbns} mono />
+            </HFField>
+            <HFField label="Authors" hint="Separate with semicolons">
+                <HFInput value={authors} onChange={setAuthors} />
+            </HFField>
+            <div
+                style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 100px",
+                    gap: 12,
+                }}
+            >
+                <HFField label="Publisher">
+                    <HFInput value={publisher} onChange={setPublisher} />
+                </HFField>
+                <HFField label="Year">
+                    <HFInput value={year} onChange={setYear} mono />
+                </HFField>
+            </div>
+        </HFBookDialog>
+    );
+}
+
+function HFAddListingDialog({ book, onClose }) {
+    const [url, setUrl] = React.useState("");
+
+    const link = async () => {
+        const result = await hfSendBook(
+            `/api/books/${book.id}/listings`,
+            "POST",
+            { url: url.trim() },
+        );
+        return result.changed
+            ? `${result.shop} listing added`
+            : `This ${result.shop} listing was already on the book`;
+    };
+
+    return (
+        <HFBookDialog
+            title="Add shop listing"
+            sub={`Link an already scraped shop page to “${book.title}”`}
+            icon={HF_ICONS.plus}
+            submitLabel="Add listing"
+            canSubmit={url.trim() !== ""}
+            onSubmit={link}
+            onClose={onClose}
+        >
+            <HFField label="Product page URL" required>
+                <HFInput
+                    value={url}
+                    onChange={setUrl}
+                    placeholder="https://vaga.lt/…"
+                    mono
+                    autoFocus
+                />
+            </HFField>
+        </HFBookDialog>
+    );
 }
 
 Object.assign(window, { HFBook });

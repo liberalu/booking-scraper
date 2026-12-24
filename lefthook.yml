@@ -6,11 +6,11 @@ pre-commit:
       run: ${PHP:-/opt/homebrew/opt/php@8.4/bin/php} vendor/bin/ecs check --fix {staged_files}
       stage_fixed: true
     prettier:
-      glob: '{public/static/hifi/*,tools/build-frontend.mjs,eslint.config.js,package.json}'
+      glob: '{public/static/hifi/*,bin/build-frontend.mjs,eslint.config.js,package.json}'
       run: npx prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
     eslint:
-      glob: '{public/static/hifi/*.jsx,tools/*.mjs}'
+      glob: '{public/static/hifi/*.jsx,bin/*.mjs}'
       run: npx eslint {staged_files}
 
 pre-push:

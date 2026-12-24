@@ -234,7 +234,6 @@ function HFOverview({ nav, goto }) {
         c.field.charAt(0).toUpperCase() + c.field.slice(1),
         c.pct,
     ]);
-    const statusTone = { running: "ok", completed: "neutral", failed: "err" };
     const runs = data.recent_runs;
     const clusters = data.issue_clusters.map((c) => ({
         type: c.issue_type,
@@ -414,7 +413,7 @@ function HFOverview({ nav, goto }) {
                                                 display: "flex",
                                                 justifyContent: "space-between",
                                                 fontSize: 11,
-                                                color: "var(--hf-ink4)",
+                                                color: "var(--hf-ink3)",
                                                 fontFamily: "var(--hf-mono)",
                                                 marginTop: 8,
                                                 fontVariantNumeric:
@@ -582,32 +581,7 @@ function HFOverview({ nav, goto }) {
                             key: "status",
                             label: "Status",
                             w: "1fr",
-                            cell: (v) => (
-                                <span
-                                    style={{
-                                        display: "inline-flex",
-                                        alignItems: "center",
-                                        gap: 7,
-                                    }}
-                                >
-                                    <HFDot
-                                        tone={statusTone[v]}
-                                        pulse={v === "running"}
-                                    />{" "}
-                                    <span
-                                        style={{
-                                            color:
-                                                v === "failed"
-                                                    ? "var(--hf-err-ink)"
-                                                    : "var(--hf-ink)",
-                                            fontWeight:
-                                                v === "running" ? 500 : 400,
-                                        }}
-                                    >
-                                        {v}
-                                    </span>
-                                </span>
-                            ),
+                            cell: (v, r) => <HFRunStatus run={r} />,
                         },
                         {
                             key: "progress",
@@ -638,7 +612,7 @@ function HFOverview({ nav, goto }) {
                                                 width: `${v}%`,
                                                 height: "100%",
                                                 background:
-                                                    r.status === "failed"
+                                                    runOutcome(r) === "failed"
                                                         ? "var(--hf-err)"
                                                         : r.status === "running"
                                                           ? "var(--hf-accent)"
@@ -847,7 +821,7 @@ function HFOverview({ nav, goto }) {
                                         />
                                         <span
                                             style={{
-                                                fontSize: 15,
+                                                fontSize: 14,
                                                 fontWeight: 600,
                                                 color: "var(--hf-ink)",
                                             }}
@@ -907,7 +881,7 @@ function HFOverview({ nav, goto }) {
                                                 <div
                                                     style={{
                                                         fontSize: 11,
-                                                        color: "var(--hf-ink4)",
+                                                        color: "var(--hf-ink3)",
                                                         textTransform:
                                                             "uppercase",
                                                         letterSpacing: 0.5,
@@ -920,7 +894,7 @@ function HFOverview({ nav, goto }) {
                                                     style={{
                                                         fontFamily:
                                                             "var(--hf-mono)",
-                                                        fontSize: 16,
+                                                        fontSize: 18,
                                                         color: "var(--hf-ink)",
                                                         marginTop: 3,
                                                         fontWeight: 600,

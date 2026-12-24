@@ -15,6 +15,16 @@ final class Isbn
         return strtoupper(preg_replace('/[\s-]+/u', '', $raw ?? '') ?? '');
     }
 
+    /**
+     * Operator input to its stored form, or null when it is not shaped like an ISBN.
+     */
+    public static function parse(string $raw): ?string
+    {
+        $cleaned = self::normalize($raw);
+
+        return preg_match('/^(?:\d{9}[\dX]|\d{13})$/D', $cleaned) === 1 ? $cleaned : null;
+    }
+
     public static function isValid(?string $raw): bool
     {
         $cleaned = self::normalize($raw);

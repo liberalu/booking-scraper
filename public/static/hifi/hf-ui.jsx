@@ -350,6 +350,55 @@ function HFPill({ children, tone = "neutral", soft = true, style }) {
     );
 }
 
+// The database has no "stopped" status: a run someone stopped is saved as
+// "failed" with one of these reasons. RunPresenter::outcome() is the same rule.
+const STOP_REASONS = ["stopped", "stopped_by_operator", "stop_timeout"];
+const RUN_STATUS_TONE = {
+    running: "ok",
+    paused: "warn",
+    stopping: "warn",
+    stopped: "warn",
+    completed: "neutral",
+    failed: "err",
+    queued: "warn",
+};
+
+function runOutcome(run) {
+    return run.status === "failed" && STOP_REASONS.includes(run.close_reason)
+        ? "stopped"
+        : run.status;
+}
+
+function HFRunStatus({ run }) {
+    const outcome = runOutcome(run);
+    return (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+            <HFDot
+                tone={RUN_STATUS_TONE[outcome]}
+                pulse={outcome === "running"}
+            />
+            <span
+                style={{
+                    color:
+                        outcome === "failed"
+                            ? "var(--hf-err-ink)"
+                            : "var(--hf-ink)",
+                    fontWeight: outcome === "running" ? 500 : 400,
+                }}
+            >
+                {outcome}
+            </span>
+        </span>
+    );
+}
+
+function HFRunStatusPill({ run }) {
+    const outcome = runOutcome(run);
+    return (
+        <HFPill tone={RUN_STATUS_TONE[outcome] || "neutral"}>{outcome}</HFPill>
+    );
+}
+
 function HFDot({ tone = "ok", pulse = false, size = 8 }) {
     const HF = getHF();
     const c =
@@ -433,6 +482,8 @@ function HFFilter({
     const HF = getHF();
     const [open, setOpen] = React.useState(false);
     const ref = React.useRef(null);
+    const triggerRef = React.useRef(null);
+    const listRef = React.useRef(null);
     const isActive =
         active !== undefined
             ? active
@@ -447,9 +498,47 @@ function HFFilter({
         return () => document.removeEventListener("mousedown", onDoc);
     }, [open]);
 
+    React.useEffect(() => {
+        if (!open || !listRef.current) return;
+        const list = listRef.current;
+        const target =
+            list.querySelector('[aria-selected="true"]') ||
+            list.firstElementChild;
+        if (target) target.focus();
+    }, [open]);
+
+    const close = () => {
+        setOpen(false);
+        if (triggerRef.current) triggerRef.current.focus();
+    };
+
     const handlePick = (v) => {
         onChange && onChange(v);
-        setOpen(false);
+        close();
+    };
+
+    const onListKey = (e) => {
+        if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+            return;
+        }
+        if (e.key === "Tab") {
+            close();
+            return;
+        }
+        const items = Array.from(listRef.current.children);
+        const at = items.indexOf(document.activeElement);
+        const next = {
+            ArrowDown: Math.min(at + 1, items.length - 1),
+            ArrowUp: Math.max(at - 1, 0),
+            Home: 0,
+            End: items.length - 1,
+        }[e.key];
+        if (next === undefined) return;
+        e.preventDefault();
+        items[next].focus();
     };
 
     return (
@@ -458,8 +547,18 @@ function HFFilter({
             style={{ position: "relative", display: "inline-block" }}
         >
             <button
+                ref={triggerRef}
+                type="button"
                 className="hf-btn"
+                aria-haspopup={options ? "listbox" : undefined}
+                aria-expanded={options ? open : undefined}
                 onClick={() => options && setOpen(!open)}
+                onKeyDown={(e) => {
+                    if (options && !open && e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setOpen(true);
+                    }
+                }}
                 style={{
                     padding: "5px 10px",
                     height: 30,
@@ -504,6 +603,10 @@ function HFFilter({
             </button>
             {open && options && (
                 <div
+                    ref={listRef}
+                    role="listbox"
+                    aria-label={label || "Options"}
+                    onKeyDown={onListKey}
                     style={{
                         position: "absolute",
                         top: "calc(100% + 4px)",
@@ -527,10 +630,19 @@ function HFFilter({
                                 : opt.label || opt.value;
                         const sel = v === value;
                         return (
-                            <div
+                            <button
                                 key={v}
+                                type="button"
+                                role="option"
+                                aria-selected={sel}
+                                tabIndex={-1}
+                                className="hf-focus"
                                 onClick={() => handlePick(v)}
                                 style={{
+                                    width: "100%",
+                                    border: "none",
+                                    textAlign: "left",
+                                    fontFamily: "var(--hf-sans)",
                                     padding: "6px 10px",
                                     fontSize: 13,
                                     borderRadius: 4,
@@ -568,7 +680,7 @@ function HFFilter({
                                         {HF_ICONS.check}
                                     </span>
                                 )}
-                            </div>
+                            </button>
                         );
                     })}
                 </div>
@@ -591,7 +703,7 @@ function HFSearch({ placeholder = "Search…", width = 260, value, onChange }) {
                 background: "var(--hf-surface)",
                 border: `1px solid ${"var(--hf-border-strong)"}`,
                 borderRadius: 6,
-                color: "var(--hf-ink4)",
+                color: "var(--hf-ink3)",
                 fontSize: 13,
                 width,
                 boxShadow: "0 1px 2px rgba(16,24,40,.03)",
@@ -625,7 +737,7 @@ function HFSearch({ placeholder = "Search…", width = 260, value, onChange }) {
                         onChange("");
                     }}
                     style={{
-                        color: "var(--hf-ink4)",
+                        color: "var(--hf-ink3)",
                         fontSize: 14,
                         cursor: "pointer",
                         padding: "0 2px",
@@ -996,7 +1108,7 @@ function HFAreaChart({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "var(--hf-ink4)",
+                    color: "var(--hf-ink3)",
                     fontSize: 12,
                 }}
             >
@@ -1086,7 +1198,7 @@ function HFBarChart({ data, h = 140, colorFn, label = "Bar chart" }) {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "var(--hf-ink4)",
+                    color: "var(--hf-ink3)",
                     fontSize: 12,
                 }}
             >
@@ -1151,7 +1263,7 @@ function HFSparkBars({ data, h = 80, label = "Activity" }) {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "var(--hf-ink4)",
+                    color: "var(--hf-ink3)",
                     fontSize: 12,
                 }}
             >
@@ -1414,4 +1526,9 @@ Object.assign(window, {
     HFTableSkeleton,
     HFKpiStripSkeleton,
     HFBreadcrumbLink,
+    STOP_REASONS,
+    RUN_STATUS_TONE,
+    runOutcome,
+    HFRunStatus,
+    HFRunStatusPill,
 });

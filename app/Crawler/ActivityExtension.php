@@ -25,9 +25,19 @@ final class ActivityExtension implements ExtensionInterface
         return [
             ResponseReceived::NAME => ['onActivity', 0],
             ItemScraped::NAME => ['onActivity', 0],
-            RequestSending::NAME => ['onActivity', 0],
+            RequestSending::NAME => ['onRequestSending', 0],
             RequestDropped::NAME => ['onActivity', 0],
         ];
+    }
+
+    public function onRequestSending(RequestSending $event): void
+    {
+        $this->context->recordActivity();
+
+        $queueUrl = $event->request->getOptions()[ScanSpider::QUEUE_URL_OPTION] ?? null;
+        if (is_string($queueUrl)) {
+            $this->context->markSending($queueUrl);
+        }
     }
 
     public function onActivity(object $event): void

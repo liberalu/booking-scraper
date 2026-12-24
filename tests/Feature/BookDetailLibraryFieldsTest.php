@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\Book;
+use App\Repositories\BookDetailReadRepository;
+use App\Repositories\CanonicalBookRepository;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
+use Tests\Support\FixtureDatabase;
+use Tests\Support\TestDatabase;
+use Tests\TestCase;
+use Tests\UsesTestDatabase;
+
+final class BookDetailLibraryFieldsTest extends TestCase
+{
+    use UsesTestDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->useTestDatabase(FixtureDatabase::ensure(
+            TestDatabase::dsn(),
+        ));
+    }
+
+    #[Group('db')]
+    public function testTheBookPageGetsTheWorkTheEditionAndEveryLanguage(): void
+    {
+        DB::beginTransaction();
+
+        try {
+            $id = (new CanonicalBookRepository())->upsert([
+                'title' => 'Eragonas',
+                'libis_code' => 'TEST-DETAIL-1',
+                'languages' => ['prancūzų', 'anglų'],
+                'edition' => '8-asis leid.',
+                'work_code' => 'LNB:DD+q;=BZ',
+                'work_title' => 'Eragon (Eragonas)',
+            ]);
+
+            $detail = (new BookDetailReadRepository())->show(Book::query()->findOrFail($id));
+
+            self::assertSame(['prancūzų', 'anglų'], $detail['languages']);
+            self::assertSame('8-asis leid.', $detail['edition']);
+            self::assertSame('LNB:DD+q;=BZ', $detail['work_code']);
+            self::assertSame('Eragon (Eragonas)', $detail['work_title']);
+        } finally {
+            DB::rollBack();
+        }
+    }
+}

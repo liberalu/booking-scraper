@@ -7,6 +7,7 @@ namespace App\Services\Books;
 use App\DTO\Request\BookStoreInput;
 use App\Exceptions\ActionFailed;
 use App\Repositories\BookRepository;
+use App\Support\Isbn;
 
 final readonly class CreateBookService
 {
@@ -30,7 +31,7 @@ final readonly class CreateBookService
         $isbn = null;
         $rawIsbn = trim($input->isbn);
         if ($rawIsbn !== '') {
-            $isbn = $this->normaliseIsbn($rawIsbn);
+            $isbn = Isbn::parse($rawIsbn);
             if ($isbn === null) {
                 throw ActionFailed::unprocessable([
                     'detail' => 'Invalid ISBN format (expected 10 or 13 digits)',
@@ -62,17 +63,5 @@ final readonly class CreateBookService
             'id' => $bookId,
             'title' => $title,
         ];
-    }
-
-    private function normaliseIsbn(string $value): ?string
-    {
-        $normalised = strtoupper(str_replace(['-', ' '], '', $value));
-        if ($normalised === '') {
-            return null;
-        }
-
-        return preg_match('/^(?:\d{9}[\dX]|\d{13})$/', $normalised) === 1
-            ? $normalised
-            : null;
     }
 }

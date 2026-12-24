@@ -807,7 +807,7 @@ function HFIssues({ nav, goto }) {
                     <span
                         title={HF_LIFECYCLE_HELP[tab]}
                         style={{
-                            fontSize: 11.5,
+                            fontSize: 12,
                             color: HF.ink3,
                             fontStyle: "italic",
                             cursor: "help",
@@ -848,7 +848,7 @@ function HFIssues({ nav, goto }) {
                                 background: HF.accentInk,
                                 color: "#fff",
                                 fontFamily: HF.mono,
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 fontWeight: 600,
                                 fontVariantNumeric: "tabular-nums",
                             }}
@@ -901,7 +901,7 @@ function HFIssues({ nav, goto }) {
                             <>
                                 <span
                                     style={{
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                         color: HF.ink3,
                                         fontFamily: HF.mono,
                                         fontVariantNumeric: "tabular-nums",
@@ -952,7 +952,7 @@ function HFIssues({ nav, goto }) {
                                 gap: 6,
                             }}
                         >
-                            <span style={{ fontSize: 12.5, color: HF.ink3 }}>
+                            <span style={{ fontSize: 13, color: HF.ink3 }}>
                                 Run
                             </span>
                             <input
@@ -968,7 +968,7 @@ function HFIssues({ nav, goto }) {
                                     padding: "4px 8px",
                                     border: `1px solid ${HF.borderStrong}`,
                                     borderRadius: 6,
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                     fontFamily: HF.mono,
                                     color: HF.ink,
                                     background: HF.surface,
@@ -1012,7 +1012,7 @@ function HFIssues({ nav, goto }) {
                                     cursor: "pointer",
                                     padding: "5px 14px",
                                     minWidth: 88,
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                     fontWeight: active ? 600 : 500,
                                     fontFamily: HF.sans,
                                     color: active ? HF.ink : HF.ink3,
@@ -1166,7 +1166,7 @@ function HFIssues({ nav, goto }) {
                                                     </span>
                                                     <span
                                                         style={{
-                                                            fontSize: 12.5,
+                                                            fontSize: 13,
                                                             color: HF.ink2,
                                                         }}
                                                     >
@@ -1215,7 +1215,7 @@ function HFIssues({ nav, goto }) {
                                             {w.sample && (
                                                 <span
                                                     style={{
-                                                        color: HF.ink4,
+                                                        color: HF.ink3,
                                                         fontFamily: HF.mono,
                                                         marginLeft: 8,
                                                     }}
@@ -1254,8 +1254,8 @@ function HFIssues({ nav, goto }) {
                                         <span
                                             style={{
                                                 fontFamily: HF.mono,
-                                                fontSize: 10.5,
-                                                color: HF.ink4,
+                                                fontSize: 11,
+                                                color: HF.ink3,
                                                 textTransform: "uppercase",
                                                 letterSpacing: 0.4,
                                             }}
@@ -1430,19 +1430,19 @@ function HFIssues({ nav, goto }) {
                                     textAlign: "right",
                                     fontFamily: HF.mono,
                                     fontVariantNumeric: "tabular-nums",
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                 }}
                             >
                                 {r.total.toLocaleString()} total
                             </span>
                             <span
                                 style={{
-                                    color: HF.ink4,
+                                    color: HF.ink3,
                                     minWidth: 60,
                                     textAlign: "right",
                                     fontFamily: HF.mono,
                                     fontVariantNumeric: "tabular-nums",
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                 }}
                             >
                                 Ack ({r.ack.toLocaleString()})
@@ -1542,7 +1542,7 @@ function HFIssues({ nav, goto }) {
                                 <span
                                     style={{
                                         fontFamily: HF.mono,
-                                        fontSize: 12.5,
+                                        fontSize: 13,
                                         color: HF.ink,
                                         fontWeight: 500,
                                     }}
@@ -1550,7 +1550,7 @@ function HFIssues({ nav, goto }) {
                                     {r.type}
                                 </span>
                             </div>
-                            <span style={{ fontSize: 12.5, color: HF.ink2 }}>
+                            <span style={{ fontSize: 13, color: HF.ink2 }}>
                                 {r.shop}
                             </span>
                             <span
@@ -1583,7 +1583,7 @@ function HFIssues({ nav, goto }) {
                                 style={{
                                     fontFamily: HF.mono,
                                     fontSize: 12,
-                                    color: HF.ink4,
+                                    color: HF.ink3,
                                     fontVariantNumeric: "tabular-nums",
                                     textAlign: "right",
                                 }}
@@ -1672,7 +1672,7 @@ function HFIssues({ nav, goto }) {
                                     </HFButton>
                                     <span
                                         style={{
-                                            fontSize: 12.5,
+                                            fontSize: 13,
                                             color: HF.ink3,
                                             fontFamily: HF.mono,
                                         }}
@@ -1929,7 +1929,7 @@ function ListRows({
                             <span
                                 style={{
                                     fontFamily: HF.mono,
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                     color: HF.ink2,
                                     paddingRight: 8,
                                     overflow: "hidden",
@@ -1942,8 +1942,8 @@ function ListRows({
                             <span
                                 style={{
                                     fontFamily: HF.mono,
-                                    fontSize: 12.5,
-                                    color: r.shop ? HF.ink3 : HF.ink4,
+                                    fontSize: 13,
+                                    color: r.shop ? HF.ink3 : HF.ink3,
                                     paddingRight: 8,
                                 }}
                             >
@@ -1955,8 +1955,8 @@ function ListRows({
                                     overflow: "hidden",
                                     textOverflow: "ellipsis",
                                     whiteSpace: "nowrap",
-                                    color: r.book ? HF.ink : HF.ink4,
-                                    fontSize: 12.5,
+                                    color: r.book ? HF.ink : HF.ink3,
+                                    fontSize: 13,
                                 }}
                             >
                                 {r.book || "—"}
@@ -1995,13 +1995,13 @@ function ListRows({
                                         {r.run}
                                     </span>
                                 ) : (
-                                    <span style={{ color: HF.ink4 }}>—</span>
+                                    <span style={{ color: HF.ink3 }}>—</span>
                                 )}
                             </span>
                             <span
                                 style={{
                                     color: HF.ink2,
-                                    fontSize: 12.5,
+                                    fontSize: 13,
                                     paddingRight: 8,
                                     overflow: "hidden",
                                     textOverflow: "ellipsis",
@@ -2059,8 +2059,8 @@ function ListRows({
                                 >
                                     <div
                                         style={{
-                                            fontSize: 10.5,
-                                            color: HF.ink4,
+                                            fontSize: 11,
+                                            color: HF.ink3,
                                             textTransform: "uppercase",
                                             letterSpacing: 0.6,
                                             fontWeight: 600,
@@ -2094,8 +2094,8 @@ function ListRows({
                                 >
                                     <div
                                         style={{
-                                            fontSize: 10.5,
-                                            color: HF.ink4,
+                                            fontSize: 11,
+                                            color: HF.ink3,
                                             textTransform: "uppercase",
                                             letterSpacing: 0.6,
                                             fontWeight: 600,
@@ -2130,7 +2130,7 @@ function ListRows({
                                     </div>
                                     <div
                                         style={{
-                                            fontSize: 11.5,
+                                            fontSize: 12,
                                             color: HF.ink3,
                                             lineHeight: 1.5,
                                             marginTop: 4,

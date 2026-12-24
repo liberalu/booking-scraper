@@ -26,12 +26,12 @@ use RuntimeException;
 
 final class ScanSpider extends BasicSpider
 {
+    public const string QUEUE_URL_OPTION = 'queue_url';
+
     /**
      * Statuses that mean "this page is gone", as opposed to a transient failure.
      */
     private const array GONE_STATUSES = [404, 410];
-
-    private const string QUEUE_URL_OPTION = 'queue_url';
 
     public array $itemProcessors = [PersistItemProcessor::class];
 

@@ -91,6 +91,7 @@ services:
 
   scheduler:
     image: book-scraper-php
+    profiles: ["crawl"]  # a plain `docker compose up -d` must not start crawling live shops
     build:
       context: .
     depends_on:

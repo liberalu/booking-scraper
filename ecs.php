@@ -44,7 +44,7 @@ return ECSConfig::configure()->withPaths([
     __DIR__ . '/config',
     __DIR__ . '/routes',
     __DIR__ . '/tests',
-    __DIR__ . '/tools/check_coverage.php',
+    __DIR__ . '/bin/check-coverage',
     __DIR__ . '/artisan',
     __DIR__ . '/public/index.php',
     __DIR__ . '/ecs.php',

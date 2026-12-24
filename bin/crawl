@@ -771,7 +771,6 @@ Roach::useContainer(new RoachContainer(
 
 try {
     foreach ($urlBatches as $urlBatch) {
-        $queue->claim($run->id, $urlBatch);
         Roach::startSpider(
             ScanSpider::class,
             new Overrides(concurrency: $config->concurrency()),

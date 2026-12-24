@@ -3,10 +3,10 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "node tools/build-frontend.mjs",
-        "lint": "eslint public/static/hifi tools/build-frontend.mjs",
-        "format": "prettier --write public/static/hifi tools/build-frontend.mjs eslint.config.js package.json",
-        "format:check": "prettier --check public/static/hifi tools/build-frontend.mjs eslint.config.js package.json",
+        "build": "node bin/build-frontend.mjs",
+        "lint": "eslint public/static/hifi bin/build-frontend.mjs",
+        "format": "prettier --write public/static/hifi bin/build-frontend.mjs eslint.config.js package.json",
+        "format:check": "prettier --check public/static/hifi bin/build-frontend.mjs eslint.config.js package.json",
         "test": "npm run build && node --test tests/Frontend/*.mjs"
     },
     "dependencies": {

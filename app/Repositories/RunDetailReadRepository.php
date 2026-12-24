@@ -138,6 +138,9 @@ final readonly class RunDetailReadRepository
         if ($run->status !== 'failed') {
             return null;
         }
+        if ($run->close_reason !== null && $run->close_reason !== '') {
+            return $run->close_reason;
+        }
         $reason = DB::table('validation_issues')->where('last_seen_run_id', $run->id)
             ->where('issue', 'scrape_run_failed')->orderByDesc('id')->value('raw_value');
         $value = DatabaseRow::from([

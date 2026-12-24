@@ -368,6 +368,46 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         self::assertSame(['lietuvių'], $parsed['translated_from']);
     }
 
+    public function testEveryLanguageTheEditionAndTheWorkAreKept(): void
+    {
+        $parsed = Parser::parseProductPage(json_encode([
+            'title' => 'Eragonas',
+            'languages' => [[
+                'nameLt' => 'prancūzų',
+            ], [
+                'nameLt' => 'anglų',
+            ]],
+            'editionInfoView' => '8-asis leid.',
+            'workAuthority' => [[
+                'code' => 'LNB:DD+q;=BZ',
+                'titleLt' => 'Eragon (Eragonas). Jaunimo literatūra',
+            ]],
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertSame('prancūzų', $parsed['language']);
+        self::assertSame(['prancūzų', 'anglų'], $parsed['languages']);
+        self::assertSame('8-asis leid.', $parsed['edition']);
+        self::assertSame('LNB:DD+q;=BZ', $parsed['work_code']);
+        self::assertSame('Eragon (Eragonas). Jaunimo literatūra', $parsed['work_title']);
+    }
+
+    public function testACollectionOfSeveralWorksIsAnEditionOfNone(): void
+    {
+        $parsed = Parser::parseProductPage(json_encode([
+            'title' => 'Rinkinys',
+            'workAuthority' => [[
+                'code' => 'A',
+                'titleLt' => 'Pirmas',
+            ], [
+                'code' => 'B',
+                'titleLt' => 'Antras',
+            ]],
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertNull($parsed['work_code']);
+        self::assertNull($parsed['work_title']);
+    }
+
     public function testASoundRecordingIsAnAudiobookWithADuration(): void
     {
         $parsed = Parser::parseProductPage(json_encode([
@@ -435,6 +475,10 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         foreach ($corrected as $field => $value) {
             self::assertNull($golden[$field]);
             $golden[$field] = $value;
+        }
+        if (is_array($actual)) {
+            // Added after the goldens were frozen.
+            $actual = array_diff_key($actual, array_flip(['languages', 'edition', 'work_code', 'work_title']));
         }
 
         self::assertSame(self::sorted($golden), self::sorted($actual));

@@ -1,0 +1,142 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Builds a scratch database from database/schema and diffs its schema against
+ * a reference database, which is only ever read.
+ *
+ * REFERENCE_DATABASE_URL  what to compare with (default: DATABASE_URL, then the live one)
+ * SCRATCH_CLUSTER_URL     where the scratch database is created (default: the test cluster)
+ * SCHEMA_MIGRATIONS_DIR   migrations to apply (default: database/schema)
+ *
+ * Exit codes: 0 identical, 1 different, 2 could not compare.
+ */
+
+use App\Schema\Migrator;
+use App\Schema\SchemaDump;
+use App\Support\Database;
+use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Process;
+
+require __DIR__.'/../vendor/autoload.php';
+
+const PG_IMAGE = 'postgres:16';
+const PG_CONTAINER = 'book-scraper-postgres-test-1';
+
+/** @return list<string> the command prefix that runs a pg_dump, borrowed from docker if the host has none */
+function pgDumpCommand(): array
+{
+    $finder = new ExecutableFinder;
+    if ($finder->find('pg_dump') !== null) {
+        return ['pg_dump'];
+    }
+    if ($finder->find('docker') === null) {
+        throw new RuntimeException('no pg_dump on PATH and no docker to borrow one from');
+    }
+
+    $names = new Process(['docker', 'ps', '--format', '{{.Names}}']);
+    $names->run();
+
+    return in_array(PG_CONTAINER, explode("\n", $names->getOutput()), true)
+        ? ['docker', 'exec', '-e', 'PGPASSWORD', PG_CONTAINER, 'pg_dump']
+        : ['docker', 'run', '--rm', '--add-host=host.docker.internal:host-gateway', '-e', 'PGPASSWORD', PG_IMAGE, 'pg_dump'];
+}
+
+/** @param list<string> $pgDump */
+function dumpSchema(array $pgDump, string $dsn): string
+{
+    $c = Database::connectionConfig($dsn);
+    $host = $c['host'];
+    if ($pgDump[0] === 'docker' && in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
+        $host = 'host.docker.internal';
+    }
+
+    $process = new Process([
+        ...$pgDump,
+        '-h', $host, '-p', (string) $c['port'], '-U', $c['username'], '-d', $c['database'],
+        '--schema-only', '--no-owner', '--no-privileges', '--no-tablespaces',
+        '--exclude-table='.Migrator::LEDGER,
+    ], env: ['PGPASSWORD' => $c['password']], timeout: 300);
+
+    return SchemaDump::normalize($process->mustRun()->getOutput());
+}
+
+function gate(): int
+{
+    $env = static fn (string $name, string $default): string => getenv($name) ?: $default;
+    $reference = $env('REFERENCE_DATABASE_URL', $env('DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/book_scraper'));
+    $cluster = $env('SCRATCH_CLUSTER_URL', 'postgresql://postgres:postgres@localhost:5433/postgres');
+    $migrations = $env('SCHEMA_MIGRATIONS_DIR', Migrator::defaultDir());
+
+    if ((int) Database::connectionConfig($cluster)['port'] === 5432) {
+        throw new RuntimeException('refusing to create a scratch database on port 5432 (production); point SCRATCH_CLUSTER_URL at the test cluster (5433)');
+    }
+
+    $scratchName = 'bs_schema_gate_'.getmypid();
+    $scratch = (string) preg_replace('#^([^:]+://[^/]+)/[^?]*#', '$1/'.$scratchName, $cluster);
+    $redact = static fn (string $dsn): string => (string) preg_replace('#://([^:/@]+):[^@]*@#', '://$1:***@', $dsn);
+    $pgDump = pgDumpCommand();
+
+    echo "reference:  {$redact($reference)}  (read-only)\n";
+    echo "scratch:    {$redact($scratch)}\n";
+    echo "migrations: {$migrations}\n";
+    echo 'client:     '.implode(' ', $pgDump)."\n\n";
+
+    $admin = Migrator::connect($cluster);
+    $admin->exec("CREATE DATABASE {$scratchName}");
+    // A shutdown function rather than `finally`, so Ctrl-C cleans up too.
+    register_shutdown_function(static function () use ($admin, $scratchName): void {
+        $admin->exec("DROP DATABASE IF EXISTS {$scratchName} WITH (FORCE)");
+    });
+
+    foreach ((new Migrator(Migrator::connect($scratch), $migrations))->apply() as $version) {
+        echo "applied {$version}\n";
+    }
+
+    $expected = dumpSchema($pgDump, $reference);
+    $actual = dumpSchema($pgDump, $scratch);
+    $tables = preg_match_all('/^CREATE TABLE/m', $expected);
+    if ($tables === 0) {
+        throw new RuntimeException('the reference database has no tables, so there is nothing to compare');
+    }
+
+    if ($expected === $actual) {
+        printf(
+            "\nschema-gate: PASS — %d lines identical (%d tables, %d enums, %d unique indexes, %d check constraints)\n",
+            substr_count($expected, "\n"),
+            $tables,
+            preg_match_all('/^CREATE TYPE/m', $expected),
+            preg_match_all('/^CREATE UNIQUE INDEX/m', $expected),
+            preg_match_all('/CONSTRAINT ck_/', $expected),
+        );
+
+        return 0;
+    }
+
+    $file = (string) tempnam(sys_get_temp_dir(), 'schema-gate');
+    file_put_contents($file, $expected);
+    $diff = new Process(['diff', '-u', '--label', 'reference', '--label', 'database/schema', $file, '-'], input: $actual);
+    $diff->run();
+    unlink($file);
+
+    echo "\n{$diff->getOutput()}{$diff->getErrorOutput()}\n";
+    echo "schema-gate: FAIL — database/schema does not reproduce the reference schema.\n";
+
+    return 1;
+}
+
+if (function_exists('pcntl_signal')) {
+    pcntl_async_signals(true);
+    foreach ([SIGINT, SIGTERM] as $signal) {
+        pcntl_signal($signal, static fn (): never => exit(128 + $signal));
+    }
+}
+
+try {
+    exit(gate());
+} catch (Throwable $e) {
+    fwrite(STDERR, "schema-gate: {$e->getMessage()}\n");
+    exit(2);
+}

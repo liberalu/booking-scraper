@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property int $id
+ */
 #[Table(name: 'books')]
 #[WithoutTimestamps]
 final class Book extends Model

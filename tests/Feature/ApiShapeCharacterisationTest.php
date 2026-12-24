@@ -136,6 +136,10 @@ final class ApiShapeCharacterisationTest extends TestCase
         }
 
         $payload = json_decode($body);
+        if ($endpoint === '/api/books/{book}' && $payload instanceof stdClass) {
+            // Added after the shapes were frozen; BookDetailLibraryFieldsTest covers them.
+            unset($payload->languages, $payload->edition, $payload->work_code, $payload->work_title);
+        }
 
         if ($status >= 300) {
             $payload = $payload instanceof stdClass

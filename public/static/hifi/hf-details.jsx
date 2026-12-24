@@ -85,7 +85,7 @@ function HFUrlDetail({ nav, goto, params }) {
                     <span
                         style={{
                             fontFamily: "var(--hf-mono)",
-                            fontSize: 15,
+                            fontSize: 14,
                             color: "var(--hf-ink)",
                             fontWeight: 500,
                             overflow: "hidden",
@@ -249,7 +249,7 @@ function HFUrlDetail({ nav, goto, params }) {
                                     display: "flex",
                                     alignItems: "center",
                                     justifyContent: "center",
-                                    color: "var(--hf-ink4)",
+                                    color: "var(--hf-ink3)",
                                     fontSize: 13,
                                 }}
                             >
@@ -293,7 +293,7 @@ function HFUrlDetail({ nav, goto, params }) {
                                         display: "flex",
                                         justifyContent: "space-between",
                                         fontSize: 11,
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         fontFamily: "var(--hf-mono)",
                                         marginTop: 8,
                                     }}
@@ -375,7 +375,7 @@ function HFUrlDetail({ nav, goto, params }) {
                             >
                                 <span
                                     style={{
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         minWidth: 100,
                                         flexShrink: 0,
                                     }}
@@ -386,14 +386,14 @@ function HFUrlDetail({ nav, goto, params }) {
                                     style={{
                                         color:
                                             v === "—"
-                                                ? "var(--hf-ink4)"
+                                                ? "var(--hf-ink3)"
                                                 : "var(--hf-ink)",
                                         flex: 1,
                                         minWidth: 0,
                                         fontFamily: mono
                                             ? "var(--hf-mono)"
                                             : "var(--hf-sans)",
-                                        fontSize: mono ? 11 : 12.5,
+                                        fontSize: mono ? 12 : 13,
                                         overflow: "hidden",
                                         textOverflow: "ellipsis",
                                         whiteSpace: "nowrap",
@@ -416,7 +416,7 @@ function HFUrlDetail({ nav, goto, params }) {
                             >
                                 <span
                                     style={{
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         minWidth: 100,
                                     }}
                                 >
@@ -523,7 +523,7 @@ function HFUrlDetail({ nav, goto, params }) {
                                         </span>
                                     ) : (
                                         <span
-                                            style={{ color: "var(--hf-ink4)" }}
+                                            style={{ color: "var(--hf-ink3)" }}
                                         >
                                             —
                                         </span>
@@ -657,10 +657,10 @@ function HFIssueRelated({ issue, shop, currentId, goto }) {
                                 flexShrink: 0,
                                 background:
                                     i.severity === "critical"
-                                        ? "#e53e3e"
+                                        ? "var(--hf-err)"
                                         : i.severity === "warning"
-                                          ? "#d69e2e"
-                                          : "#718096",
+                                          ? "var(--hf-warn)"
+                                          : "var(--hf-ink4)",
                             }}
                         />
                         <div style={{ flex: 1, minWidth: 0 }}>
@@ -679,7 +679,7 @@ function HFIssueRelated({ issue, shop, currentId, goto }) {
                             <div
                                 style={{
                                     fontSize: 11,
-                                    color: "var(--hf-ink4)",
+                                    color: "var(--hf-ink3)",
                                     fontFamily: "var(--hf-mono)",
                                     marginTop: 2,
                                 }}
@@ -690,7 +690,7 @@ function HFIssueRelated({ issue, shop, currentId, goto }) {
                         <span
                             style={{
                                 fontSize: 11,
-                                color: "var(--hf-ink4)",
+                                color: "var(--hf-ink3)",
                                 flexShrink: 0,
                             }}
                         >
@@ -981,7 +981,7 @@ function HFIssueDetail({ nav, goto, params }) {
                                 <div
                                     style={{
                                         fontSize: 11,
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         textTransform: "uppercase",
                                         letterSpacing: 0.5,
                                         fontWeight: 600,
@@ -1046,7 +1046,7 @@ function HFIssueDetail({ nav, goto, params }) {
                             >
                                 <span
                                     style={{
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         minWidth: 80,
                                         flexShrink: 0,
                                         fontSize: 12,
@@ -1077,7 +1077,7 @@ function HFIssueDetail({ nav, goto, params }) {
                                         style={{
                                             color:
                                                 v === "—"
-                                                    ? "var(--hf-ink4)"
+                                                    ? "var(--hf-ink3)"
                                                     : "var(--hf-ink)",
                                             fontFamily: mono
                                                 ? "var(--hf-mono)"
@@ -1104,7 +1104,7 @@ function HFIssueDetail({ nav, goto, params }) {
                             >
                                 <span
                                     style={{
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         minWidth: 80,
                                         flexShrink: 0,
                                         fontSize: 12,
@@ -1202,7 +1202,7 @@ function HFIssueDetail({ nav, goto, params }) {
                             <div
                                 style={{
                                     fontSize: 12,
-                                    color: "var(--hf-ink4)",
+                                    color: "var(--hf-ink3)",
                                     fontFamily: "var(--hf-mono)",
                                     marginTop: 3,
                                 }}

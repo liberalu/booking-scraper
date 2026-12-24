@@ -141,7 +141,7 @@ function HFCron({ nav, goto }) {
                                     fontSize: 12,
                                     color: filters.activeCount
                                         ? "var(--hf-accent-ink)"
-                                        : "var(--hf-ink4)",
+                                        : "var(--hf-ink3)",
                                     fontFamily: "var(--hf-mono)",
                                     fontVariantNumeric: "tabular-nums",
                                     fontWeight: filters.activeCount ? 500 : 400,
@@ -253,7 +253,7 @@ function HFCron({ nav, goto }) {
                                                 style={{
                                                     color: r.enabled
                                                         ? "var(--hf-ink)"
-                                                        : "var(--hf-ink4)",
+                                                        : "var(--hf-ink3)",
                                                     fontWeight: 500,
                                                     overflow: "hidden",
                                                     textOverflow: "ellipsis",
@@ -455,7 +455,7 @@ function HFCron({ nav, goto }) {
                                         return (
                                             <span
                                                 style={{
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                     fontWeight: 500,
                                                 }}
                                             >
@@ -466,7 +466,7 @@ function HFCron({ nav, goto }) {
                                         return (
                                             <span
                                                 style={{
-                                                    color: "var(--hf-ink5)",
+                                                    color: "var(--hf-ink3)",
                                                 }}
                                             >
                                                 —
@@ -1257,7 +1257,7 @@ function HFIssues({ nav, goto }) {
                                     tone={SEV_TONE[r.sev]}
                                     style={{
                                         flexShrink: 0,
-                                        fontSize: 10,
+                                        fontSize: 11,
                                         width: 60,
                                         textAlign: "center",
                                     }}
@@ -1278,7 +1278,7 @@ function HFIssues({ nav, goto }) {
                                 <span
                                     style={{
                                         fontSize: 12,
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                     }}
                                 >
                                     {r.desc}
@@ -1387,7 +1387,7 @@ function HFIssues({ nav, goto }) {
                                 <span
                                     style={{
                                         fontSize: 12,
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         fontFamily: "var(--hf-mono)",
                                         fontVariantNumeric: "tabular-nums",
                                     }}
@@ -1477,7 +1477,7 @@ function HFIssues({ nav, goto }) {
                             <span
                                 style={{
                                     fontSize: 12,
-                                    color: "var(--hf-ink4)",
+                                    color: "var(--hf-ink3)",
                                     whiteSpace: "nowrap",
                                 }}
                             >
@@ -1736,7 +1736,7 @@ function HFIssues({ nav, goto }) {
                                             padding: "4px 12px",
                                             border: "none",
                                             cursor: "pointer",
-                                            fontSize: 12.5,
+                                            fontSize: 13,
                                             fontWeight:
                                                 viewMode === m.id ? 500 : 400,
                                             borderRadius: "6px",
@@ -1919,7 +1919,7 @@ function HFIssues({ nav, goto }) {
                                                 v === "—" ? (
                                                     <span
                                                         style={{
-                                                            color: "var(--hf-ink4)",
+                                                            color: "var(--hf-ink3)",
                                                         }}
                                                     >
                                                         —
@@ -1971,7 +1971,7 @@ function HFIssues({ nav, goto }) {
                                                 v === "—" ? (
                                                     <span
                                                         style={{
-                                                            color: "var(--hf-ink4)",
+                                                            color: "var(--hf-ink3)",
                                                         }}
                                                     >
                                                         —
@@ -2069,7 +2069,7 @@ function HFIssues({ nav, goto }) {
                                                         aria-label="Snooze issue"
                                                         style={{
                                                             padding: "8px 10px",
-                                                            fontSize: "0.8em",
+                                                            fontSize: 11,
                                                             borderRadius: "4px",
                                                             border: "1px solid var(--pico-muted-border-color)",
                                                             cursor: "pointer",
@@ -2201,10 +2201,10 @@ function HFIssues({ nav, goto }) {
                                     : g.issue_type;
                             const sevColor =
                                 g.severity === "critical"
-                                    ? "#e53e3e"
+                                    ? "var(--hf-err)"
                                     : g.severity === "warning"
-                                      ? "#d69e2e"
-                                      : "#718096";
+                                      ? "var(--hf-warn)"
+                                      : "var(--hf-ink4)";
                             return (
                                 <div
                                     key={key}
@@ -2233,7 +2233,7 @@ function HFIssues({ nav, goto }) {
                                             style={{
                                                 fontWeight: 500,
                                                 color: "var(--hf-ink3)",
-                                                fontSize: "0.85em",
+                                                fontSize: 12,
                                                 fontFamily: "var(--hf-mono)",
                                             }}
                                         >
@@ -2245,40 +2245,28 @@ function HFIssues({ nav, goto }) {
                                             flex: 1,
                                             fontWeight: 500,
                                             fontFamily: "var(--hf-mono)",
-                                            fontSize: "0.9em",
+                                            fontSize: 12,
                                         }}
                                     >
                                         {g.issue_type}
                                     </span>
-                                    {g.by_state &&
-                                        g.by_state.new > 0 &&
-                                        (() => {
-                                            const badgeColor =
+                                    {g.by_state && g.by_state.new > 0 && (
+                                        <HFPill
+                                            tone={
                                                 g.severity === "critical"
-                                                    ? "#e53e3e"
+                                                    ? "err"
                                                     : g.severity === "warning"
-                                                      ? "#d97706"
-                                                      : "#718096";
-                                            return (
-                                                <span
-                                                    style={{
-                                                        background: badgeColor,
-                                                        color: "#fff",
-                                                        borderRadius: "12px",
-                                                        padding: "1px 8px",
-                                                        fontSize: "0.8em",
-                                                        fontWeight: 600,
-                                                        flexShrink: 0,
-                                                    }}
-                                                >
-                                                    {g.by_state.new} new
-                                                </span>
-                                            );
-                                        })()}
+                                                      ? "warn"
+                                                      : "neutral"
+                                            }
+                                        >
+                                            {g.by_state.new} new
+                                        </HFPill>
+                                    )}
                                     <span
                                         style={{
                                             color: "var(--hf-ink3)",
-                                            fontSize: "0.85em",
+                                            fontSize: 12,
                                         }}
                                     >
                                         {g.total} total
@@ -2349,7 +2337,7 @@ function HFIssues({ nav, goto }) {
                                             borderRadius: "5px",
                                             border: "1px solid var(--pico-muted-border-color)",
                                             cursor: "pointer",
-                                            fontSize: "0.8em",
+                                            fontSize: 11,
                                             background: "transparent",
                                             color: "var(--hf-ink3)",
                                         }}
@@ -2368,7 +2356,7 @@ function HFIssues({ nav, goto }) {
                                             borderRadius: "5px",
                                             border: "1px solid var(--hf-accent)",
                                             cursor: "pointer",
-                                            fontSize: "0.8em",
+                                            fontSize: 11,
                                             background: "var(--hf-accent)",
                                             color: "#fff",
                                             fontWeight: 500,
@@ -2467,7 +2455,7 @@ function HFIssues({ nav, goto }) {
                                             key={k}
                                             style={{
                                                 padding: "6px 4px",
-                                                color: "var(--hf-ink4)",
+                                                color: "var(--hf-ink3)",
                                             }}
                                         >
                                             …
@@ -2730,7 +2718,7 @@ function HFPrices({ nav, goto }) {
                                 <span
                                     style={{
                                         fontSize: 12,
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         fontFamily: "var(--hf-mono)",
                                         fontVariantNumeric: "tabular-nums",
                                     }}
@@ -2804,7 +2792,7 @@ function HFPrices({ nav, goto }) {
                                 cell: (v) => (
                                     <span
                                         style={{
-                                            color: "var(--hf-ink4)",
+                                            color: "var(--hf-ink3)",
                                             fontVariantNumeric: "tabular-nums",
                                         }}
                                     >
@@ -2839,7 +2827,7 @@ function HFPrices({ nav, goto }) {
                                         <span
                                             style={{
                                                 fontSize: 11,
-                                                color: "var(--hf-ink4)",
+                                                color: "var(--hf-ink3)",
                                                 fontFamily: "var(--hf-mono)",
                                             }}
                                         >

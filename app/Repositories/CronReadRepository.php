@@ -142,7 +142,7 @@ final class CronReadRepository
                 'dur_s' => $duration,
                 'items' => $run->int('items_added') + $run->int('items_updated'),
                 'errors' => $run->int('error_count'),
-                'status' => $run->string('status'),
+                'status' => RunPresenter::outcome($run->string('status'), $run->nullableString('close_reason')),
             ];
         }
 

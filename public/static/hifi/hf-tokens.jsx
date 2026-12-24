@@ -281,8 +281,9 @@ function getHF() {
     .hf-scroll::-webkit-scrollbar-thumb:hover { background: #b8bdc7; background-clip: padding-box; border: 2px solid transparent }
     .hf-row:hover { background: #f5f6f9 !important }
     .hf-navlink:hover { background: #f1f2f5 !important }
-    .hf-btn:hover { border-color: #c7cbd3 !important }
-    .hf-btn-primary:hover { filter: brightness(0.95) }
+    .hf-btn:hover:not(:disabled) { border-color: #c7cbd3 !important }
+    .hf-btn-primary:hover:not(:disabled) { filter: brightness(0.95) }
+    button:disabled { opacity: .5; cursor: not-allowed !important }
     .hf-link { color: inherit; text-decoration: none }
     .hf-link:hover { text-decoration: underline; text-underline-offset: 2px }
     .hf-focus:focus-visible,

@@ -1,13 +1,5 @@
 function HFRuns({ nav, goto }) {
     const HF = getHF();
-    const statusTone = {
-        running: "ok",
-        paused: "warn",
-        stopping: "warn",
-        completed: "neutral",
-        failed: "err",
-        queued: "warn",
-    };
     const typeTone = {
         full: "accent",
         sitemap: "neutral",
@@ -259,7 +251,7 @@ function HFRuns({ nav, goto }) {
                                     fontSize: 12,
                                     color: activeCount
                                         ? "var(--hf-accent-ink)"
-                                        : "var(--hf-ink4)",
+                                        : "var(--hf-ink3)",
                                     fontFamily: "var(--hf-mono)",
                                     fontVariantNumeric: "tabular-nums",
                                     fontWeight: activeCount ? 500 : 400,
@@ -414,7 +406,7 @@ function HFRuns({ nav, goto }) {
                             <div
                                 style={{
                                     fontSize: 12,
-                                    color: "var(--hf-ink4)",
+                                    color: "var(--hf-ink3)",
                                     fontFamily: "var(--hf-mono)",
                                     marginBottom: 14,
                                 }}
@@ -521,32 +513,7 @@ function HFRuns({ nav, goto }) {
                                 label: "Status",
                                 w: "0.8fr",
                                 sortable: true,
-                                cell: (v, r) => (
-                                    <span
-                                        style={{
-                                            display: "inline-flex",
-                                            alignItems: "center",
-                                            gap: 7,
-                                        }}
-                                    >
-                                        <HFDot
-                                            tone={statusTone[v]}
-                                            pulse={v === "running"}
-                                        />
-                                        <span
-                                            style={{
-                                                color:
-                                                    v === "failed"
-                                                        ? "var(--hf-err-ink)"
-                                                        : "var(--hf-ink)",
-                                                fontWeight:
-                                                    v === "running" ? 500 : 400,
-                                            }}
-                                        >
-                                            {v}
-                                        </span>
-                                    </span>
-                                ),
+                                cell: (v, r) => <HFRunStatus run={r} />,
                             },
                             {
                                 key: "progress",
@@ -579,7 +546,8 @@ function HFRuns({ nav, goto }) {
                                                     width: `${v}%`,
                                                     height: "100%",
                                                     background:
-                                                        r.status === "failed"
+                                                        runOutcome(r) ===
+                                                        "failed"
                                                             ? "var(--hf-err)"
                                                             : r.status ===
                                                                 "running"
@@ -631,7 +599,7 @@ function HFRuns({ nav, goto }) {
                                         </span>
                                     ) : (
                                         <span
-                                            style={{ color: "var(--hf-ink4)" }}
+                                            style={{ color: "var(--hf-ink3)" }}
                                         >
                                             —
                                         </span>
@@ -657,7 +625,7 @@ function HFRuns({ nav, goto }) {
                                         </span>
                                     ) : (
                                         <span
-                                            style={{ color: "var(--hf-ink4)" }}
+                                            style={{ color: "var(--hf-ink3)" }}
                                         >
                                             —
                                         </span>
@@ -680,7 +648,7 @@ function HFRuns({ nav, goto }) {
                                         return (
                                             <span
                                                 style={{
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                 }}
                                             >
                                                 —
@@ -706,7 +674,7 @@ function HFRuns({ nav, goto }) {
                                             {s > 0 && vi > 0 && (
                                                 <span
                                                     style={{
-                                                        color: "var(--hf-ink4)",
+                                                        color: "var(--hf-ink3)",
                                                     }}
                                                 >
                                                     /
@@ -788,7 +756,7 @@ function HFRuns({ nav, goto }) {
                         of {data.total.toLocaleString()} match
                         {data.total === 1 ? "" : "es"}
                         {data.kpis.all_time > data.total && (
-                            <span style={{ color: "var(--hf-ink4)" }}>
+                            <span style={{ color: "var(--hf-ink3)" }}>
                                 {" "}
                                 · {data.kpis.all_time.toLocaleString()} total in
                                 DB
@@ -846,7 +814,7 @@ function HFRuns({ nav, goto }) {
                                             key={k}
                                             style={{
                                                 padding: "6px 4px",
-                                                color: "var(--hf-ink4)",
+                                                color: "var(--hf-ink3)",
                                             }}
                                         >
                                             …
@@ -979,6 +947,7 @@ const CLOSE_REASON_LABELS = {
     stop_timeout: "Stop never completed",
     orphan_on_boot: "Killed by restart",
     stale_pre_scan: "Reaped before next run",
+    stopped: "Stopped",
     stopped_by_operator: "Stopped by operator",
     finished_failed: "Spider exited with errors",
 };
@@ -1021,8 +990,9 @@ function _eventSummary(eventType, payload) {
             return [processed, errors].filter(Boolean).join(" · ");
         }
         case "failed": {
+            const closeReason = p.close_reason || p.reason;
             const reason =
-                CLOSE_REASON_LABELS[p.close_reason] || p.close_reason || "";
+                CLOSE_REASON_LABELS[closeReason] || closeReason || "";
             const processed =
                 p.urls_processed != null
                     ? `${_nfmt(p.urls_processed)} URLs processed`
@@ -1094,8 +1064,8 @@ function _eventSummary(eventType, payload) {
 function _eventTone(ev) {
     if (ev.event_type === "completed") return "ok";
     if (ev.event_type === "failed") {
-        const reason = ev.payload && ev.payload.close_reason;
-        if (reason === "stopped_by_operator" || reason === "shutdown")
+        const reason = ev.payload?.close_reason || ev.payload?.reason;
+        if (STOP_REASONS.includes(reason) || reason === "shutdown")
             return "warn";
         return "err";
     }
@@ -1207,7 +1177,7 @@ function HFRunTimelineCard({ events, style }) {
                             <div key={ev.id}>
                                 <span
                                     style={{
-                                        color: "var(--hf-ink4)",
+                                        color: "var(--hf-ink3)",
                                         fontVariantNumeric: "tabular-nums",
                                     }}
                                     title={t.absolute}
@@ -1835,7 +1805,7 @@ function HFRunHistoryCard({
                                                             ? 11
                                                             : 12,
                                                         color: u.title
-                                                            ? "var(--hf-ink4)"
+                                                            ? "var(--hf-ink3)"
                                                             : "var(--hf-ink)",
                                                     }}
                                                     title={u.url}
@@ -1896,7 +1866,7 @@ function HFRunHistoryCard({
                                                         fontFamily:
                                                             "var(--hf-mono)",
                                                         fontSize: 11,
-                                                        color: "var(--hf-ink5)",
+                                                        color: "var(--hf-ink3)",
                                                     }}
                                                 >
                                                     —
@@ -1908,7 +1878,7 @@ function HFRunHistoryCard({
                                                     fontFamily:
                                                         "var(--hf-mono)",
                                                     fontSize: 11,
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                     fontVariantNumeric:
                                                         "tabular-nums",
                                                 }}
@@ -1924,7 +1894,7 @@ function HFRunHistoryCard({
                                                     fontFamily:
                                                         "var(--hf-mono)",
                                                     fontSize: 12,
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                 }}
                                             >
                                                 {u.url_type}
@@ -1934,7 +1904,7 @@ function HFRunHistoryCard({
                                                     fontFamily:
                                                         "var(--hf-mono)",
                                                     fontSize: 11,
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                     fontVariantNumeric:
                                                         "tabular-nums",
                                                 }}
@@ -1950,7 +1920,7 @@ function HFRunHistoryCard({
                                                                 fontFamily:
                                                                     "var(--hf-mono)",
                                                                 fontSize: 11,
-                                                                color: "var(--hf-ink5)",
+                                                                color: "var(--hf-ink3)",
                                                                 fontVariantNumeric:
                                                                     "tabular-nums",
                                                             }}
@@ -1984,7 +1954,7 @@ function HFRunHistoryCard({
                                                             fontSize: 11,
                                                             color: tiny
                                                                 ? "var(--hf-warn-ink)"
-                                                                : "var(--hf-ink4)",
+                                                                : "var(--hf-ink3)",
                                                             fontVariantNumeric:
                                                                 "tabular-nums",
                                                         }}
@@ -2005,7 +1975,7 @@ function HFRunHistoryCard({
                                                                 fontFamily:
                                                                     "var(--hf-mono)",
                                                                 fontSize: 11,
-                                                                color: "var(--hf-ink4)",
+                                                                color: "var(--hf-ink3)",
                                                                 fontVariantNumeric:
                                                                     "tabular-nums",
                                                                 whiteSpace:
@@ -2024,7 +1994,7 @@ function HFRunHistoryCard({
                                                                 fontFamily:
                                                                     "var(--hf-mono)",
                                                                 fontSize: 11,
-                                                                color: "var(--hf-ink5)",
+                                                                color: "var(--hf-ink3)",
                                                                 whiteSpace:
                                                                     "nowrap",
                                                                 overflow:
@@ -2063,7 +2033,7 @@ function HFRunHistoryCard({
                                                             fontSize: 11,
                                                             color: capped
                                                                 ? "var(--hf-err-ink)"
-                                                                : "var(--hf-ink4)",
+                                                                : "var(--hf-ink3)",
                                                             fontVariantNumeric:
                                                                 "tabular-nums",
                                                             whiteSpace:
@@ -2089,7 +2059,7 @@ function HFRunHistoryCard({
                                                     fontFamily:
                                                         "var(--hf-mono)",
                                                     fontSize: 12,
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                 }}
                                             >
                                                 {u.url_type}
@@ -2099,7 +2069,7 @@ function HFRunHistoryCard({
                                                     fontFamily:
                                                         "var(--hf-mono)",
                                                     fontSize: 11,
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                     fontVariantNumeric:
                                                         "tabular-nums",
                                                 }}
@@ -2134,7 +2104,7 @@ function HFRunHistoryCard({
                     <span
                         style={{
                             fontFamily: "var(--hf-mono)",
-                            color: "var(--hf-ink4)",
+                            color: "var(--hf-ink3)",
                         }}
                     >
                         {urlData.total.toLocaleString()} URLs
@@ -2165,7 +2135,7 @@ function HFRunHistoryCard({
                         )}
                         <span
                             style={{
-                                color: "var(--hf-ink4)",
+                                color: "var(--hf-ink3)",
                                 fontSize: 12,
                                 marginRight: 2,
                             }}
@@ -2232,7 +2202,7 @@ function HFRunHistoryCard({
                                         key={k}
                                         style={{
                                             padding: "0 2px",
-                                            color: "var(--hf-ink4)",
+                                            color: "var(--hf-ink3)",
                                         }}
                                     >
                                         …
@@ -2938,7 +2908,7 @@ function HFRunInFlightCard({
                                             {lbl.suffix ? (
                                                 <span
                                                     style={{
-                                                        color: "var(--hf-ink4)",
+                                                        color: "var(--hf-ink3)",
                                                     }}
                                                 >
                                                     {" "}
@@ -3006,7 +2976,7 @@ function HFRunInFlightCard({
                                 alignItems: "center",
                                 justifyContent: "center",
                                 flex: 1,
-                                color: "var(--hf-ink4)",
+                                color: "var(--hf-ink3)",
                                 fontFamily: "var(--hf-mono)",
                                 fontSize: 13,
                             }}
@@ -3029,7 +2999,7 @@ function HFRunInFlightCard({
                         style={{
                             fontSize: 11,
                             fontWeight: 600,
-                            color: "var(--hf-ink4)",
+                            color: "var(--hf-ink3)",
                             letterSpacing: 0.6,
                             textTransform: "uppercase",
                         }}
@@ -4244,26 +4214,22 @@ function HFRunDetail({ nav, goto, params }) {
     }
 
     const runStatus = data.status || "completed";
-    const runStatusTone = {
-        running: "ok",
-        stopping: "warn",
-        paused: "warn",
-        completed: "neutral",
-        failed: "err",
-    };
+    const outcome = runOutcome({ ...data, status: runStatus });
     const isTerminal = runStatus === "completed" || runStatus === "failed";
     const closeReason = data.close_reason || null;
     const pendingCount = data.pending_count ?? urlData?.breakdown?.pending ?? 0;
     const canContinue = runStatus === "failed" && pendingCount > 0;
     const closeReasonTone =
-        runStatus === "failed"
-            ? "err"
-            : runStatus === "completed" &&
-                closeReason === "completed_with_errors"
-              ? "warn"
-              : runStatus === "completed"
-                ? "ok"
-                : "neutral";
+        outcome === "stopped"
+            ? "warn"
+            : runStatus === "failed"
+              ? "err"
+              : runStatus === "completed" &&
+                  closeReason === "completed_with_errors"
+                ? "warn"
+                : runStatus === "completed"
+                  ? "ok"
+                  : "neutral";
 
     const isTerminalForLive =
         runStatus === "completed" || runStatus === "failed";
@@ -4338,13 +4304,13 @@ function HFRunDetail({ nav, goto, params }) {
                     >
                         Run #{id}
                     </span>
-                    <HFPill tone={runStatusTone[runStatus] || "neutral"}>
+                    <HFPill tone={RUN_STATUS_TONE[outcome] || "neutral"}>
                         <HFDot
-                            tone={runStatusTone[runStatus] || "neutral"}
+                            tone={RUN_STATUS_TONE[outcome] || "neutral"}
                             pulse={runStatus === "running"}
                             size={6}
                         />{" "}
-                        {runStatus}
+                        {outcome}
                     </HFPill>
 
                     {(runStatus === "running" ||
@@ -4795,7 +4761,7 @@ function HFRunDetail({ nav, goto, params }) {
                                                     fontFamily:
                                                         "var(--hf-mono)",
                                                     fontSize: 11,
-                                                    color: "var(--hf-ink4)",
+                                                    color: "var(--hf-ink3)",
                                                     fontVariantNumeric:
                                                         "tabular-nums",
                                                     height: 140,
@@ -4823,7 +4789,7 @@ function HFRunDetail({ nav, goto, params }) {
                                                                 "center",
                                                             justifyContent:
                                                                 "center",
-                                                            color: "var(--hf-ink4)",
+                                                            color: "var(--hf-ink3)",
                                                             fontSize: 12,
                                                         }}
                                                     >
@@ -4841,7 +4807,7 @@ function HFRunDetail({ nav, goto, params }) {
                                                         fontFamily:
                                                             "var(--hf-mono)",
                                                         fontSize: 11,
-                                                        color: "var(--hf-ink4)",
+                                                        color: "var(--hf-ink3)",
                                                         fontVariantNumeric:
                                                             "tabular-nums",
                                                         marginTop: 6,

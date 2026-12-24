@@ -164,20 +164,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             ];
         }
 
-        $languages = is_array($raw['languages'] ?? null) ? $raw['languages'] : [];
-        $language = isset($languages[0]) && is_array($languages[0])
-            ? self::languageName($languages[0])
-            : null;
-
-        $translatedFrom = [];
-        foreach (is_array($raw['translatedFromLanguages'] ?? null) ? $raw['translatedFromLanguages'] : [] as $lang) {
-            if (is_array($lang)) {
-                $name = self::languageName($lang);
-                if ($name !== null) {
-                    $translatedFrom[] = $name;
-                }
-            }
-        }
+        $languages = self::languageNames($raw['languages'] ?? null);
+        $translatedFrom = self::languageNames($raw['translatedFromLanguages'] ?? null);
+        [$workCode, $workTitle] = self::work($raw['workAuthority'] ?? null);
 
         $audienceRaw = is_array($raw['audience'] ?? null) ? $raw['audience'] : [];
         $audience = isset($audienceRaw[0]) && is_array($audienceRaw[0])
@@ -210,7 +199,8 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             'pages' => $pages,
             'duration' => $duration,
             'dimensions' => self::parseDimensions($physical),
-            'language' => $language,
+            'language' => $languages[0] ?? null,
+            'languages' => $languages === [] ? null : $languages,
             'translated_from' => $translatedFrom === [] ? null : $translatedFrom,
             'description' => self::summary($raw['summary'] ?? null),
             'cover_url' => $cover,
@@ -220,6 +210,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             'audience' => $audience,
             'libis_rating' => $rateAverage,
             'libis_review_count' => $rateNumber,
+            'edition' => self::nonEmptyString($raw['editionInfoView'] ?? null),
+            'work_code' => $workCode,
+            'work_title' => $workTitle,
             'isbns' => $isbns,
             'authors' => self::extractAuthors($raw),
         ];
@@ -241,12 +234,39 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
     /**
      * The API stopped sending `code` and gives only the names.
      *
-     * @param  array<mixed>  $language
+     * @return list<string>
      */
-    private static function languageName(array $language): ?string
+    private static function languageNames(mixed $languages): array
     {
-        return self::nonEmptyString($language['code'] ?? null)
-            ?? self::nonEmptyString($language['nameLt'] ?? null);
+        $names = [];
+        foreach (is_array($languages) ? $languages : [] as $language) {
+            $name = is_array($language)
+                ? self::nonEmptyString($language['code'] ?? null) ?? self::nonEmptyString($language['nameLt'] ?? null)
+                : null;
+            if ($name !== null) {
+                $names[] = $name;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * A collection lists every work in it and is an edition of none of them.
+     *
+     * @return array{?string, ?string}
+     */
+    private static function work(mixed $works): array
+    {
+        $found = [];
+        foreach (is_array($works) ? $works : [] as $work) {
+            $code = is_array($work) ? self::nonEmptyString($work['code'] ?? null) : null;
+            if ($code !== null) {
+                $found[$code] = [$code, self::nonEmptyString($work['titleLt'] ?? null)];
+            }
+        }
+
+        return count($found) === 1 ? reset($found) : [null, null];
     }
 
     /**

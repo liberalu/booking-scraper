@@ -290,10 +290,10 @@ function HFBooks({ nav, goto }) {
                                 <>
                                     <span
                                         style={{
-                                            fontSize: 11.5,
+                                            fontSize: 12,
                                             color: activeCount
                                                 ? HF.accentInk
-                                                : HF.ink4,
+                                                : HF.ink3,
                                             fontFamily: HF.mono,
                                             fontVariantNumeric: "tabular-nums",
                                             fontWeight: activeCount ? 500 : 400,
@@ -466,7 +466,7 @@ function HFBooks({ nav, goto }) {
                                                     title="Enriched from ISBN DB"
                                                     style={{
                                                         fontFamily: HF.mono,
-                                                        fontSize: 9.5,
+                                                        fontSize: 11,
                                                         fontWeight: 600,
                                                         letterSpacing: 0.4,
                                                         color: HF.accentInk,
@@ -486,7 +486,7 @@ function HFBooks({ nav, goto }) {
                                         <span
                                             style={{
                                                 color: HF.ink3,
-                                                fontSize: 11.5,
+                                                fontSize: 12,
                                                 overflow: "hidden",
                                                 textOverflow: "ellipsis",
                                                 whiteSpace: "nowrap",
@@ -525,7 +525,7 @@ function HFBooks({ nav, goto }) {
                                             {v}
                                         </span>
                                     ) : (
-                                        <span style={{ color: HF.ink4 }}>
+                                        <span style={{ color: HF.ink3 }}>
                                             —
                                         </span>
                                     ),
@@ -562,7 +562,7 @@ function HFBooks({ nav, goto }) {
                                         </span>
                                         <span
                                             style={{
-                                                color: HF.ink4,
+                                                color: HF.ink3,
                                                 fontSize: 11,
                                             }}
                                         >
@@ -581,7 +581,7 @@ function HFBooks({ nav, goto }) {
                                 sortVal: (r) => r.priceMin,
                                 cell: (_, r) =>
                                     r.priceMin == null ? (
-                                        <span style={{ color: HF.ink4 }}>
+                                        <span style={{ color: HF.ink3 }}>
                                             —
                                         </span>
                                     ) : (
@@ -602,7 +602,7 @@ function HFBooks({ nav, goto }) {
                                             >
                                                 €{r.priceMin.toFixed(2)}
                                             </span>
-                                            <span style={{ color: HF.ink4 }}>
+                                            <span style={{ color: HF.ink3 }}>
                                                 —
                                             </span>
                                             <span style={{ color: HF.ink2 }}>
@@ -611,7 +611,7 @@ function HFBooks({ nav, goto }) {
                                             {r.priceMax > r.priceMin && (
                                                 <span
                                                     style={{
-                                                        color: HF.ink4,
+                                                        color: HF.ink3,
                                                         fontSize: 11,
                                                     }}
                                                 >
@@ -649,7 +649,7 @@ function HFBooks({ nav, goto }) {
                                             {v}
                                         </span>
                                     ) : (
-                                        <span style={{ color: HF.ink4 }}>
+                                        <span style={{ color: HF.ink3 }}>
                                             —
                                         </span>
                                     ),
@@ -713,7 +713,7 @@ function HFBooks({ nav, goto }) {
                             justifyContent: "space-between",
                             alignItems: "center",
                             marginTop: 14,
-                            fontSize: 12.5,
+                            fontSize: 13,
                             color: HF.ink3,
                         }}
                     >
@@ -739,7 +739,7 @@ function HFBooks({ nav, goto }) {
                                         key={`ellipsis-${i}`}
                                         style={{
                                             padding: "6px 4px",
-                                            color: HF.ink4,
+                                            color: HF.ink3,
                                         }}
                                     >
                                         …

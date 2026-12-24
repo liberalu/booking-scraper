@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\Schema\SchemaDump;
 use PHPUnit\Framework\TestCase;
 
 final class SchemaNormalizeTest extends TestCase
@@ -70,27 +71,24 @@ final class SchemaNormalizeTest extends TestCase
         self::assertSame('CREATE TABLE public.t (id integer);', $this->normalize($dump));
     }
 
+    public function testADumpThatCannotBeNormalisedIsAnError(): void
+    {
+        $limit = ini_set('pcre.backtrack_limit', '1');
+        $jit = ini_set('pcre.jit', '0');
+        self::assertIsString($limit);
+        self::assertIsString($jit);
+
+        try {
+            $this->expectExceptionMessage('Could not normalise the schema dump: Backtrack limit exhausted');
+            SchemaDump::normalize(self::AS_EMITTED);
+        } finally {
+            ini_set('pcre.backtrack_limit', $limit);
+            ini_set('pcre.jit', $jit);
+        }
+    }
+
     private function normalize(string $input): string
     {
-        $script = dirname(__DIR__, 2) . '/tools/schema_normalize.sh';
-        $descriptors = [
-            0 => ['pipe', 'r'],
-            1 => ['pipe', 'w'],
-            2 => ['pipe', 'w'],
-        ];
-        $process = proc_open(['/bin/bash', $script], $descriptors, $pipes);
-        self::assertIsResource($process);
-
-        fwrite($pipes[0], $input);
-        fclose($pipes[0]);
-        $stdout = (string) stream_get_contents($pipes[1]);
-        $stderr = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $status = proc_close($process);
-
-        self::assertSame(0, $status, "schema_normalize.sh failed: {$stderr}");
-
-        return trim($stdout);
+        return trim(SchemaDump::normalize($input));
     }
 }

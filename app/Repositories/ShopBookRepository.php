@@ -50,6 +50,29 @@ final readonly class ShopBookRepository
         ]);
     }
 
+    public function linkCanonical(ShopBook $shopBook, int $bookId): void
+    {
+        ShopBook::whereKey($shopBook->getKey())->update([
+            'book_id' => $bookId,
+            'match_status' => 'matched',
+            'match_method' => 'manual',
+        ]);
+    }
+
+    /**
+     * A listing by its own URL, or by any discovered URL that is an alias of it.
+     */
+    public function findByAnyUrl(string $url): ?ShopBook
+    {
+        $normalized = UrlUtils::normalize($url);
+
+        return ShopBook::where('url', $normalized)->first()
+            ?? ShopBook::whereIn('id', DB::table('discovered_urls')
+                ->select('shop_book_id')
+                ->where('normalized_url', $normalized)
+                ->whereNotNull('shop_book_id'))->first();
+    }
+
     /**
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>|null  $properties
