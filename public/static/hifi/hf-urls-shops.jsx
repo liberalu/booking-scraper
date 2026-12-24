@@ -792,6 +792,26 @@ function HFShopDetail({ nav, goto, params }) {
             .catch(() => setLoading(false));
     }, [shopName]);
 
+    const name = data?.name || shopName;
+    const [urlsData, setUrlsData] = React.useState({ urls: [] });
+    const [booksData, setBooksData] = React.useState({ shop_books: [] });
+    React.useEffect(() => {
+        if (tab === "urls")
+            fetch(
+                `/api/urls?shop=${encodeURIComponent(name)}&per_page=8&sort_by=discovered&sort_order=desc`,
+            )
+                .then((r) => r.json())
+                .then(setUrlsData)
+                .catch(() => {});
+    }, [tab, name]);
+    React.useEffect(() => {
+        if (tab === "books")
+            fetch(`/api/shop-books?shop=${encodeURIComponent(name)}&per_page=6`)
+                .then((r) => r.json())
+                .then(setBooksData)
+                .catch(() => {});
+    }, [tab, name]);
+
     if (loading || !data) {
         return (
             <HFShell
@@ -816,7 +836,6 @@ function HFShopDetail({ nav, goto, params }) {
         );
     }
 
-    const name = data.name || shopName;
     const dTone =
         data.last_run_status === "completed"
             ? "ok"
@@ -829,25 +848,6 @@ function HFShopDetail({ nav, goto, params }) {
             : data.last_run_status === "failed"
               ? "failing"
               : data.last_run_status || "unknown";
-
-    const [urlsData, setUrlsData] = React.useState({ urls: [] });
-    const [booksData, setBooksData] = React.useState({ shop_books: [] });
-    React.useEffect(() => {
-        if (tab === "urls")
-            fetch(
-                `/api/urls?shop=${encodeURIComponent(name)}&per_page=8&sort_by=discovered&sort_order=desc`,
-            )
-                .then((r) => r.json())
-                .then(setUrlsData)
-                .catch(() => {});
-    }, [tab, name]);
-    React.useEffect(() => {
-        if (tab === "books")
-            fetch(`/api/shop-books?shop=${encodeURIComponent(name)}&per_page=6`)
-                .then((r) => r.json())
-                .then(setBooksData)
-                .catch(() => {});
-    }, [tab, name]);
 
     return (
         <HFShell
