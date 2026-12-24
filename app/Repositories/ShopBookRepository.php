@@ -416,7 +416,7 @@ final readonly class ShopBookRepository
         if (is_string($value) && is_numeric($value)) {
             return $value;
         }
-        if (is_int($value) || is_float($value)) {
+        if (is_int($value) || (is_float($value) && is_finite($value))) {
             return (string) $value;
         }
 

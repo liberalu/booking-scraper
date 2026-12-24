@@ -48,12 +48,10 @@ final class ValidateBooks extends Command
         $runId = is_string($runIdOption) && ctype_digit($runIdOption)
             ? (int) $runIdOption
             : null;
-        $lifecycle = $runId === null ? new RunLifecycle($shop->id, 'validate') : null;
-        $runId ??= $lifecycle?->start()->id;
+        $lifecycle = null;
         if ($runId === null) {
-            $this->error('Could not create a validation run');
-
-            return self::FAILURE;
+            $lifecycle = new RunLifecycle($shop->id, 'validate');
+            $runId = $lifecycle->start()->id;
         }
 
         $this->line(sprintf('validate %s (run %d)', $shopName, $runId));
