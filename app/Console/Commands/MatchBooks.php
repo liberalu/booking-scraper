@@ -43,12 +43,10 @@ final class MatchBooks extends Command
         $runId = is_string($runIdOption) && ctype_digit($runIdOption)
             ? (int) $runIdOption
             : null;
-        $lifecycle = $runId === null ? new RunLifecycle($shop->id, 'match') : null;
-        $runId ??= $lifecycle?->start()->id;
+        $lifecycle = null;
         if ($runId === null) {
-            $this->error('Could not create a match run');
-
-            return self::FAILURE;
+            $lifecycle = new RunLifecycle($shop->id, 'match');
+            $runId = $lifecycle->start()->id;
         }
 
         $synthesis = $this->option('synthesis') ? true : null;

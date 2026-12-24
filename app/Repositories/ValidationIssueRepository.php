@@ -81,8 +81,8 @@ final readonly class ValidationIssueRepository
         if ($leftover !== []) {
 
             $normalised = [];
-            foreach ($leftover as $url) {
-                $normalised[UrlUtils::normalize($url)] = $url;
+            foreach ($leftover as $leftoverUrl) {
+                $normalised[UrlUtils::normalize($leftoverUrl)] = $leftoverUrl;
             }
             $rows = $this->connection()->table('discovered_urls')
                 ->where('shop_id', $shopId)
@@ -97,8 +97,8 @@ final readonly class ValidationIssueRepository
             }
         }
 
-        foreach ($issues as $index => $issue) {
-            $row = DatabaseRow::from($issue);
+        foreach ($issues as $index => $unlinkedIssue) {
+            $row = DatabaseRow::from($unlinkedIssue);
             if ($row->nullableInt('shop_book_id') !== null
                 || $row->nullableInt('discovered_url_id') !== null) {
                 continue;

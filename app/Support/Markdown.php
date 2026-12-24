@@ -52,7 +52,7 @@ final class Markdown
         libxml_use_internal_errors($previous);
 
         $root = $document->getElementById('__root');
-        if ($root === null) {
+        if (! $root instanceof DOMElement) {
             $trimmed = trim(strip_tags($html));
 
             return $trimmed !== '' ? $trimmed : null;
