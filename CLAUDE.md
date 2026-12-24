@@ -110,7 +110,7 @@ curl -s 'http://localhost:12345/-/ready'                             # Alloy rea
 
 **Schema ownership.** Alembic owned the schema until the Python stack was
 removed; `database/schema/0001_baseline.sql` is a dump of what it produced, and
-`tools/schema_gate.sh` is what proves the baseline still reproduces the
+`bin/schema-gate` is what proves the baseline still reproduces the
 live catalogue's schema — enums, partial unique indexes, CHECK expressions and
 FK actions included. `bin/migrate` refuses a database that has an
 `alembic_version` table and no PHP ledger unless `--adopt` is passed.

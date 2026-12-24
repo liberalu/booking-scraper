@@ -2,7 +2,7 @@ import globals from "globals";
 
 export default [
     {
-        files: ["public/static/hifi/**/*.jsx", "tools/**/*.mjs"],
+        files: ["public/static/hifi/**/*.jsx", "bin/**/*.mjs"],
         languageOptions: {
             ecmaVersion: "latest",
             sourceType: "module",

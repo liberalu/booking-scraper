@@ -17,7 +17,7 @@
 >   differentials to run over. The suite now plants every fixture itself, from
 >   code, and passes against an empty database with only the schema applied.
 >
-> The schema section is the exception that is still live: `tools/schema_gate.sh`
+> The schema section is the exception that is still live: `bin/schema-gate`
 > compares PHP's baseline against the real catalogue's schema, which needs no
 > Python and remains the gate on schema changes.
 
@@ -51,7 +51,7 @@ frozen goldens preserve that evidence.
 Alembic produced, and `bin/migrate` applies it. The guard survives the
 handover: `apply()` refuses a database that has an `alembic_version` table and
 no PHP ledger unless `--adopt` is passed, so the live catalogue cannot be
-migrated by accident. `tools/schema_gate.sh` is what proves the baseline still
+migrated by accident. `bin/schema-gate` is what proves the baseline still
 reproduces that catalogue's schema.
 
 **One config source.** `Config` reads the same `config/default.toml` and
@@ -219,15 +219,15 @@ Laravel migrations are not used.
 
 ### The gate
 
-`tools/schema_gate.sh` creates a scratch database on the test cluster, applies
+`bin/schema-gate` creates a scratch database on the test cluster, applies
 the baseline into it with `bin/migrate`, dumps both it and the reference,
 normalises, and diffs. Exit code is non-zero on any difference, so it is a gate
 rather than a report. Currently **2,143 lines identical — 25 tables, 12 enums,
 5 unique indexes, 3 check constraints.**
 
 `REFERENCE_DATABASE_URL` defaults to production (read-only) and
-`SCRATCH_CLUSTER_URL` to the test cluster. Neither `psql` nor `pg_dump` is on
-this machine's PATH — both clusters are containers — so `tools/pg_client.sh`
+`SCRATCH_CLUSTER_URL` to the test cluster. `pg_dump` is not on
+this machine's PATH — both clusters are containers — so it
 borrows one, preferring a host binary, then `docker exec` into the test
 cluster's container, then `docker run --rm postgres:16`.
 

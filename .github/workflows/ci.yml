@@ -72,12 +72,12 @@ jobs:
         run: |
           mkdir -p build
           vendor/bin/phpunit --coverage-clover build/coverage.xml
-          php tools/check_coverage.php build/coverage.xml 50
+          php bin/check-coverage build/coverage.xml 50
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/book_scraper_php_test
 
       - name: Schema parity
-        run: make schema-gate
+        run: make schema-gate PHP=php
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5433/book_scraper_php_test
 

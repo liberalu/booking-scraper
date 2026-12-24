@@ -82,7 +82,7 @@ migrate-status:
 	$(PHP) bin/migrate status --database="$(or $(MIGRATE_DATABASE_URL),$(error set MIGRATE_DATABASE_URL))"
 
 schema-gate:
-	./tools/schema_gate.sh
+	$(PHP) bin/schema-gate
 
 
 compose-build:

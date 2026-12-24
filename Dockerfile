@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY public/static/hifi public/static/hifi
-COPY tools/build-frontend.mjs tools/build-frontend.mjs
+COPY bin/build-frontend.mjs bin/build-frontend.mjs
 RUN npm run build
 
 FROM php@sha256:59fa733c9af643a122f8a9976119460e35ce76dd0a3f2b9c8f75af8e361a54e2 AS base
