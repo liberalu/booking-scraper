@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\Models\ScrapeRun;
 use App\Support\Database;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Events\Dispatcher;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Facade;
@@ -67,6 +69,17 @@ final class DatabaseTest extends TestCase
         self::assertSame($capsule->getDatabaseManager(), DB::getFacadeRoot());
         self::assertSame($capsule->getConnection(), Capsule::connection());
         self::assertSame($capsule->getDatabaseManager(), Model::getConnectionResolver());
+    }
+
+    public function testAModelAnotherApplicationBootedKeepsItsListeners(): void
+    {
+        Model::setEventDispatcher(new Dispatcher());
+        new ScrapeRun();
+
+        Database::boot(TestDatabase::dsn());
+
+        new ScrapeRun();
+        self::assertTrue(DB::connection()->getEventDispatcher()?->hasListeners('eloquent.creating: ' . ScrapeRun::class));
     }
 
     public function testReadingTheManagerDoesNotRebindTheFacades(): void

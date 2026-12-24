@@ -6,6 +6,7 @@ namespace App\Support;
 
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Facade;
 use PhpCollective\Toml\Toml;
@@ -35,8 +36,7 @@ final class Database
         $container = new Application(dirname(__DIR__, 2));
         $capsule = new Capsule($container);
         $capsule->addConnection(self::parseDsn($resolved));
-        $capsule->setAsGlobal();
-        $capsule->bootEloquent();
+        self::bootEloquent($capsule);
 
         $container->instance('db', $capsule->getDatabaseManager());
 
@@ -83,9 +83,17 @@ final class Database
         Facade::setFacadeApplication($container);
 
         Facade::clearResolvedInstances();
-        $capsule->setAsGlobal();
+        self::bootEloquent($capsule);
+    }
 
+    /**
+     * A model registers its listeners once, with the dispatcher of that moment, so it has to boot again under this one.
+     */
+    private static function bootEloquent(Capsule $capsule): void
+    {
+        $capsule->setAsGlobal();
         $capsule->bootEloquent();
+        Model::clearBootedModels();
     }
 
     private static function dsnFromEnv(): string

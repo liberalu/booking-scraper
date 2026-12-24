@@ -35,7 +35,8 @@ jobs:
         run: make lint PHP=php COMPOSER=composer
       - name: Dependency security
         run: |
-          composer audit --locked
+          # Abandoned packages are only reported: rector-laravel needs one that has no replacement.
+          composer audit --locked --abandoned=report
           npm audit --audit-level=high
 
   test:
