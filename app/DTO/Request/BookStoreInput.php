@@ -12,5 +12,6 @@ final readonly class BookStoreInput
         public ?int $year,
         public string $author,
         public string $publisher,
-    ) {}
+    ) {
+    }
 }

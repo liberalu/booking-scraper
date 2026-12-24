@@ -8,10 +8,14 @@ use App\Repositories\ValidationIssueRepository;
 use App\Support\Database;
 use Throwable;
 
-/** @phpstan-import-type BufferedIssue from CrawlerTypes */
+/**
+ * @phpstan-import-type BufferedIssue from CrawlerTypes
+ */
 final class IssueBuffer
 {
-    /** @var list<BufferedIssue> */
+    /**
+     * @var list<BufferedIssue>
+     */
     private array $issues = [];
 
     public function reset(): void
@@ -36,11 +40,13 @@ final class IssueBuffer
             $issue,
             $field,
             $url,
-            $rawValue
+            $rawValue,
         ));
     }
 
-    /** @return list<BufferedIssue> */
+    /**
+     * @return list<BufferedIssue>
+     */
     public function drain(): array
     {
         $issues = $this->issues;
@@ -60,12 +66,13 @@ final class IssueBuffer
         if ($issues === []) {
             return 0;
         }
+
         try {
             (new ValidationIssueRepository(Database::manager()))->upsert($issues, $shopId, $runId);
 
             return count($issues);
-        } catch (Throwable $e) {
-            fwrite(STDERR, "  could not write validation issues: {$e->getMessage()}\n");
+        } catch (Throwable $throwable) {
+            fwrite(STDERR, "  could not write validation issues: {$throwable->getMessage()}\n");
 
             return 0;
         }

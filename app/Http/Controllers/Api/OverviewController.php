@@ -10,7 +10,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class OverviewController
 {
-    public function __construct(private OverviewQuery $query) {}
+    public function __construct(
+        private OverviewQuery $query,
+    ) {
+    }
 
     public function __invoke(): JsonResponse
     {

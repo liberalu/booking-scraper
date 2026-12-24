@@ -17,27 +17,40 @@ final readonly class CronMutationsService
 {
     private const array PHASES = ['discover', 'scan'];
 
-    public function __construct(private CronJobRepository $jobs) {}
+    public function __construct(
+        private CronJobRepository $jobs,
+    ) {
+    }
 
-    /** @return array{id: int, name: string} */
+    /**
+     * @return array{id: int, name: string}
+     */
     public function store(CronMutationInput $input): array
     {
         $shop = $this->jobs->shopByName($input->shop);
-        if (! $shop instanceof Shop) {
-            throw ActionFailed::notFound(['detail' => 'Shop not found']);
+        if (!$shop instanceof Shop) {
+            throw ActionFailed::notFound([
+                'detail' => 'Shop not found',
+            ]);
         }
         $phase = $input->phase ?? '';
-        if (! in_array($phase, self::PHASES, true)) {
-            throw ActionFailed::unprocessable(['detail' => "phase must be 'discover' or 'scan'"]);
+        if (!in_array($phase, self::PHASES, true)) {
+            throw ActionFailed::unprocessable([
+                'detail' => "phase must be 'discover' or 'scan'",
+            ]);
         }
         $expression = $input->cronExpression ?? '';
         if (($bad = $this->cronError($expression)) !== null) {
-            throw ActionFailed::unprocessable(['detail' => $bad]);
+            throw ActionFailed::unprocessable([
+                'detail' => $bad,
+            ]);
         }
 
         $chainToId = $input->chainToId;
-        if ($chainToId !== null && ! $this->jobs->find($chainToId) instanceof CronJob) {
-            throw ActionFailed::notFound(['detail' => 'Chain target job not found']);
+        if ($chainToId !== null && !$this->jobs->find($chainToId) instanceof CronJob) {
+            throw ActionFailed::notFound([
+                'detail' => 'Chain target job not found',
+            ]);
         }
 
         $trimmedStrategy = trim($input->strategy ?? '');
@@ -47,18 +60,22 @@ final readonly class CronMutationsService
 
         return [
             'id' => $job->id,
-            'name' => "{$shop->name}.{$job->phase}.".($strategy ?? 'default'),
+            'name' => "{$shop->name}.{$job->phase}." . ($strategy ?? 'default'),
         ];
     }
 
-    /** @return array{id: int} */
+    /**
+     * @return array{id: int}
+     */
     public function update(CronMutationInput $input, CronJob $job): array
     {
         $jobId = $job->id;
 
         $expression = $input->cronExpression;
         if ($expression !== null && ($bad = $this->cronError($expression)) !== null) {
-            throw ActionFailed::unprocessable(['detail' => $bad]);
+            throw ActionFailed::unprocessable([
+                'detail' => $bad,
+            ]);
         }
 
         $fields = [];
@@ -68,8 +85,10 @@ final readonly class CronMutationsService
 
         $phase = $input->phase;
         if ($phase !== null) {
-            if (! in_array($phase, self::PHASES, true)) {
-                throw ActionFailed::unprocessable(['detail' => "phase must be 'discover' or 'scan'"]);
+            if (!in_array($phase, self::PHASES, true)) {
+                throw ActionFailed::unprocessable([
+                    'detail' => "phase must be 'discover' or 'scan'",
+                ]);
             }
             $fields['phase'] = $phase;
         }
@@ -102,13 +121,19 @@ final readonly class CronMutationsService
         }
         if ($chainToId !== null) {
             if ($chainToId === $jobId) {
-                throw ActionFailed::unprocessable(['detail' => 'A job cannot chain to itself']);
+                throw ActionFailed::unprocessable([
+                    'detail' => 'A job cannot chain to itself',
+                ]);
             }
-            if (! $this->jobs->find($chainToId) instanceof CronJob) {
-                throw ActionFailed::notFound(['detail' => 'Chain target job not found']);
+            if (!$this->jobs->find($chainToId) instanceof CronJob) {
+                throw ActionFailed::notFound([
+                    'detail' => 'Chain target job not found',
+                ]);
             }
             if ($this->wouldCycle($jobId, $chainToId)) {
-                throw ActionFailed::unprocessable(['detail' => 'Chain would create a cycle']);
+                throw ActionFailed::unprocessable([
+                    'detail' => 'Chain would create a cycle',
+                ]);
             }
             $fields['chain_to_job_id'] = $chainToId;
         } elseif ($clearChain) {
@@ -119,10 +144,14 @@ final readonly class CronMutationsService
             $this->jobs->update($job, $fields);
         }
 
-        return ['id' => $jobId];
+        return [
+            'id' => $jobId,
+        ];
     }
 
-    /** @return array{id: int} */
+    /**
+     * @return array{id: int}
+     */
     public function destroy(CronJob $job): array
     {
         $jobId = $job->id;
@@ -139,17 +168,26 @@ final readonly class CronMutationsService
 
         $this->jobs->delete($job);
 
-        return ['id' => $jobId];
+        return [
+            'id' => $jobId,
+        ];
     }
 
-    /** @return array{id: int, enabled: bool} */
+    /**
+     * @return array{id: int, enabled: bool}
+     */
     public function toggle(CronJob $job): array
     {
         $jobId = $job->id;
-        $enabled = ! $job->enabled;
-        $this->jobs->update($job, ['enabled' => $enabled]);
+        $enabled = !$job->enabled;
+        $this->jobs->update($job, [
+            'enabled' => $enabled,
+        ]);
 
-        return ['id' => $jobId, 'enabled' => $enabled];
+        return [
+            'id' => $jobId,
+            'enabled' => $enabled,
+        ];
     }
 
     private function cronError(string $expression): ?string
@@ -157,9 +195,9 @@ final readonly class CronMutationsService
         $trimmed = trim($expression);
         $parsedFields = preg_split('/\s+/', $trimmed, -1, PREG_SPLIT_NO_EMPTY);
         $fields = $parsedFields !== false ? $parsedFields : [];
-        if (count($fields) !== 5 || ! CronExpression::isValidExpression($trimmed)) {
-            return 'Invalid cron expression: '.$this->pyRepr($expression)
-                .' (expected 5 fields)';
+        if (count($fields) !== 5 || !CronExpression::isValidExpression($trimmed)) {
+            return 'Invalid cron expression: ' . $this->pyRepr($expression)
+                . ' (expected 5 fields)';
         }
 
         return null;
@@ -169,7 +207,9 @@ final readonly class CronMutationsService
     {
         if ($phase === 'scan') {
             if ($strategy !== null) {
-                throw ActionFailed::unprocessable(['detail' => 'Scan schedules cannot have a strategy']);
+                throw ActionFailed::unprocessable([
+                    'detail' => 'Scan schedules cannot have a strategy',
+                ]);
             }
 
             return;
@@ -183,9 +223,9 @@ final readonly class CronMutationsService
             ]);
         }
 
-        if (! $configured) {
+        if (!$configured) {
             throw ActionFailed::unprocessable([
-                'detail' => "Unknown discover strategy for {$shop}: ".($strategy ?? '(missing)'),
+                'detail' => "Unknown discover strategy for {$shop}: " . ($strategy ?? '(missing)'),
             ]);
         }
     }
@@ -203,7 +243,7 @@ final readonly class CronMutationsService
             }
             $visited[$next] = true;
             $job = $this->jobs->find($next);
-            if (! $job instanceof CronJob) {
+            if (!$job instanceof CronJob) {
                 break;
             }
             $next = $job->chain_to_job_id;
@@ -214,13 +254,13 @@ final readonly class CronMutationsService
 
     private function pyRepr(string $value): string
     {
-        if (! str_contains($value, "'")) {
-            return "'".str_replace('\\', '\\\\', $value)."'";
+        if (!str_contains($value, "'")) {
+            return "'" . str_replace('\\', '\\\\', $value) . "'";
         }
-        if (! str_contains($value, '"')) {
-            return '"'.str_replace('\\', '\\\\', $value).'"';
+        if (!str_contains($value, '"')) {
+            return '"' . str_replace('\\', '\\\\', $value) . '"';
         }
 
-        return "'".str_replace(['\\', "'"], ['\\\\', "\\'"], $value)."'";
+        return "'" . str_replace(['\\', "'"], ['\\\\', "\\'"], $value) . "'";
     }
 }

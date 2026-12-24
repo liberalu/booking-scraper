@@ -8,9 +8,14 @@ use App\Repositories\MatchingRepository;
 
 final readonly class MatchService
 {
-    public function __construct(private MatchingRepository $matching) {}
+    public function __construct(
+        private MatchingRepository $matching,
+    ) {
+    }
 
-    /** @return array{books_linked: int, authors_linked: int, books_synthesized: int} */
+    /**
+     * @return array{books_linked: int, authors_linked: int, books_synthesized: int}
+     */
     public function run(string $shopName, ?bool $synthesis = null): array
     {
         return $this->matching->run($shopName, $synthesis);

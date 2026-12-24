@@ -13,30 +13,33 @@ use App\Support\Database;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\TestDatabase;
 
 final class ShopBookRepositoryTest extends TestCase
 {
     private static ?Capsule $capsule = null;
-
     private ShopBookRepository $repo;
-
     private int $shopId;
 
     protected function setUp(): void
     {
         self::$capsule ??= Database::boot(
-            getenv('TEST_DATABASE_URL')
-                ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test'
+            TestDatabase::dsn(),
         );
 
         DB::beginTransaction();
 
-        $this->repo = new ShopBookRepository;
+        $this->repo = new ShopBookRepository();
         $this->shopId = Shop::firstOrCreate(
-            ['name' => 'testshop'],
-            ['base_url' => 'https://testshop.test']
+            [
+                'name' => 'testshop',
+            ],
+            [
+                'base_url' => 'https://testshop.test',
+            ],
         )->id;
     }
 
@@ -45,7 +48,7 @@ final class ShopBookRepositoryTest extends TestCase
         DB::rollBack();
     }
 
-    public function test_creates_a_new_row(): void
+    public function testCreatesANewRow(): void
     {
         $result = $this->repo->upsert($this->shopId, 'https://testshop.test/a', 'Book A', [
             'author' => 'Jane Doe',
@@ -62,14 +65,14 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertTrue($result->shopBook->is_active);
     }
 
-    public function test_normalizes_the_url_before_writing(): void
+    public function testNormalizesTheUrlBeforeWriting(): void
     {
 
         $first = $this->repo->upsert($this->shopId, 'https://testshop.test/b/', 'B');
         $second = $this->repo->upsert(
             $this->shopId,
             'https://testshop.test/b?utm_source=x',
-            'B'
+            'B',
         );
 
         self::assertTrue($first->created);
@@ -77,7 +80,7 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertSame($first->shopBook->id, $second->shopBook->id);
     }
 
-    public function test_tracks_changed_fields_and_returns_old_price(): void
+    public function testTracksChangedFieldsAndReturnsOldPrice(): void
     {
         $this->repo->upsert($this->shopId, 'https://testshop.test/c', 'Old Title', [
             'price' => '10.00',
@@ -94,14 +97,24 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertSame('updated', $result->shopBook->last_run_action);
 
         $byField = array_column($result->changes, null, 'field');
-        self::assertSame(['old' => 'Old Title', 'new' => 'New Title', 'field' => 'title'],
-            ['old' => $byField['title']['old'], 'new' => $byField['title']['new'], 'field' => 'title']);
+        self::assertSame(
+            [
+                'old' => 'Old Title',
+                'new' => 'New Title',
+                'field' => 'title',
+            ],
+            [
+                'old' => $byField['title']['old'],
+                'new' => $byField['title']['new'],
+                'field' => 'title',
+            ],
+        );
         self::assertSame('Old Pub', $byField['publisher']['old']);
         self::assertSame('New Pub', $byField['publisher']['new']);
     }
 
     #[DataProvider('incomingTitles')]
-    public function test_a_truncated_title_does_not_clobber_the_full_one(
+    public function testATruncatedTitleDoesNotClobberTheFullOne(
         string $stored,
         string $incoming,
         string $expected,
@@ -113,7 +126,9 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertSame($stored !== $expected, in_array('title', array_column($result->changes, 'field'), true));
     }
 
-    /** @return iterable<string, array{string, string, string}> */
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
     public static function incomingTitles(): iterable
     {
         $full = 'Šizofrenijos prodrominio periodo psichopatologija';
@@ -127,33 +142,36 @@ final class ShopBookRepositoryTest extends TestCase
     }
 
     #[DataProvider('conditionalFields')]
-    public function test_null_does_not_clobber_an_existing_value(string $field, mixed $value): void
+    public function testNullDoesNotClobberAnExistingValue(string $field, mixed $value): void
     {
 
-        $this->repo->upsert($this->shopId, 'https://testshop.test/d', 'D', [$field => $value]);
+        $this->repo->upsert($this->shopId, 'https://testshop.test/d', 'D', [
+            $field => $value,
+        ]);
         $result = $this->repo->upsert($this->shopId, 'https://testshop.test/d', 'D', []);
 
-        self::assertEquals($value, $result->shopBook->{$field});
+        self::assertEquals($value, $result->shopBook->getAttribute($field));
         self::assertSame([], $result->changes);
     }
 
-    public static function conditionalFields(): array
+    public static function conditionalFields(): Iterator
     {
-        return [
-            ['author', 'Kept Author'],
-            ['isbn', '9786090901595'],
-            ['publisher', 'Kept Publisher'],
-            ['year', 2024],
-            ['format', 'paperback'],
-            ['description', 'Kept description'],
-        ];
+        yield ['author', 'Kept Author'];
+        yield ['isbn', '9786090901595'];
+        yield ['publisher', 'Kept Publisher'];
+        yield ['year', 2024];
+        yield ['format', 'paperback'];
+        yield ['description', 'Kept description'];
     }
 
-    public function test_returning_book_clears_the_inactive_stamp(): void
+    public function testReturningBookClearsTheInactiveStamp(): void
     {
         $created = $this->repo->upsert($this->shopId, 'https://testshop.test/e', 'E');
         ShopBook::whereKey($created->shopBook->id)
-            ->update(['is_active' => false, 'inactive_since' => Date::now('UTC')]);
+            ->update([
+                'is_active' => false,
+                'inactive_since' => Date::now('UTC'),
+            ]);
 
         $result = $this->repo->upsert($this->shopId, 'https://testshop.test/e', 'E');
 
@@ -161,7 +179,7 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertNull($result->shopBook->inactive_since);
     }
 
-    public function test_sku_match_wins_over_url_so_a_slug_rename_updates_in_place(): void
+    public function testSkuMatchWinsOverUrlSoASlugRenameUpdatesInPlace(): void
     {
         $created = $this->repo->upsert($this->shopId, 'https://testshop.test/old-slug', 'F', [
             'sku' => 'SKU-1',
@@ -179,7 +197,7 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertSame('https://testshop.test/old-slug', $urlChange['old']);
     }
 
-    public function test_stale_sku_split_identity_detaches_rather_than_violating_the_url_constraint(): void
+    public function testStaleSkuSplitIdentityDetachesRatherThanViolatingTheUrlConstraint(): void
     {
 
         $stale = $this->repo->upsert($this->shopId, 'https://testshop.test/wrong', 'X', [
@@ -196,19 +214,29 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertNull(ShopBook::findOrFail($stale->id)->sku);
     }
 
-    public function test_isbn_drift_unlinks_a_stale_canonical_match(): void
+    public function testIsbnDriftUnlinksAStaleCanonicalMatch(): void
     {
         [$ownedIsbn, $otherIsbn] = [$this->uniqueIsbn(), $this->uniqueIsbn()];
         $bookId = DB::table('books')->insertGetId(
-            ['title' => 'Canonical', 'data_source' => 'shop_inferred'],
-            'id'
+            [
+                'title' => 'Canonical',
+                'data_source' => 'shop_inferred',
+            ],
+            'id',
         );
-        BookIsbn::create(['book_id' => $bookId, 'isbn' => $ownedIsbn, 'isbn_type' => 'isbn13']);
+        BookIsbn::create([
+            'book_id' => $bookId,
+            'isbn' => $ownedIsbn,
+            'isbn_type' => 'isbn13',
+        ]);
 
         $created = $this->repo->upsert($this->shopId, 'https://testshop.test/g', 'G', [
             'isbn' => $ownedIsbn,
         ])->shopBook;
-        ShopBook::whereKey($created->id)->update(['book_id' => $bookId, 'match_status' => 'matched']);
+        ShopBook::whereKey($created->id)->update([
+            'book_id' => $bookId,
+            'match_status' => 'matched',
+        ]);
 
         $result = $this->repo->upsert($this->shopId, 'https://testshop.test/g', 'G', [
             'isbn' => $otherIsbn,
@@ -222,21 +250,31 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertContains('match_status', $fields);
     }
 
-    public function test_isbn_change_keeps_the_link_when_the_canonical_owns_both(): void
+    public function testIsbnChangeKeepsTheLinkWhenTheCanonicalOwnsBoth(): void
     {
         [$ownedIsbn, $otherIsbn] = [$this->uniqueIsbn(), $this->uniqueIsbn()];
         $bookId = DB::table('books')->insertGetId(
-            ['title' => 'Canonical', 'data_source' => 'shop_inferred'],
-            'id'
+            [
+                'title' => 'Canonical',
+                'data_source' => 'shop_inferred',
+            ],
+            'id',
         );
         foreach ([$ownedIsbn, $otherIsbn] as $isbn) {
-            BookIsbn::create(['book_id' => $bookId, 'isbn' => $isbn, 'isbn_type' => 'isbn13']);
+            BookIsbn::create([
+                'book_id' => $bookId,
+                'isbn' => $isbn,
+                'isbn_type' => 'isbn13',
+            ]);
         }
 
         $created = $this->repo->upsert($this->shopId, 'https://testshop.test/h', 'H', [
             'isbn' => $ownedIsbn,
         ])->shopBook;
-        ShopBook::whereKey($created->id)->update(['book_id' => $bookId, 'match_status' => 'matched']);
+        ShopBook::whereKey($created->id)->update([
+            'book_id' => $bookId,
+            'match_status' => 'matched',
+        ]);
 
         $result = $this->repo->upsert($this->shopId, 'https://testshop.test/h', 'H', [
             'isbn' => $otherIsbn,
@@ -245,7 +283,7 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertSame($bookId, $result->shopBook->book_id);
     }
 
-    public function test_multi_author_string_becomes_ordered_rows(): void
+    public function testMultiAuthorStringBecomesOrderedRows(): void
     {
         $book = $this->repo->upsert($this->shopId, 'https://testshop.test/i', 'I', [
             'author' => 'Jolanta Skridailė, Vilija Vyšniauskienė',
@@ -261,7 +299,7 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertSame(['Jolanta Skridailė', 'Vilija Vyšniauskienė'], $rows);
     }
 
-    public function test_repeated_author_name_yields_one_row(): void
+    public function testRepeatedAuthorNameYieldsOneRow(): void
     {
         $book = $this->repo->upsert($this->shopId, 'https://testshop.test/j', 'J', [
             'author' => 'Same Name and Same Name',
@@ -269,17 +307,21 @@ final class ShopBookRepositoryTest extends TestCase
 
         self::assertSame(
             1,
-            DB::table('shop_book_authors')->where('shop_book_id', $book->id)->count()
+            DB::table('shop_book_authors')->where('shop_book_id', $book->id)->count(),
         );
     }
 
-    public function test_author_list_shrinks_when_the_shop_drops_one(): void
+    public function testAuthorListShrinksWhenTheShopDropsOne(): void
     {
         $url = 'https://testshop.test/k';
-        $book = $this->repo->upsert($this->shopId, $url, 'K', ['author' => 'A Author; B Author'])->shopBook;
+        $book = $this->repo->upsert($this->shopId, $url, 'K', [
+            'author' => 'A Author; B Author',
+        ])->shopBook;
         self::assertSame(2, DB::table('shop_book_authors')->where('shop_book_id', $book->id)->count());
 
-        $this->repo->upsert($this->shopId, $url, 'K', ['author' => 'B Author']);
+        $this->repo->upsert($this->shopId, $url, 'K', [
+            'author' => 'B Author',
+        ]);
 
         $remaining = DB::table('shop_book_authors')
             ->join('shop_authors', 'shop_authors.id', '=', 'shop_book_authors.author_id')
@@ -289,29 +331,28 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertSame(['B Author'], $remaining);
     }
 
+    /**
+     * @param array<mixed> $expected
+     */
     #[DataProvider('authorStrings')]
-    public function test_author_splitting(string $raw, array $expected): void
+    public function testAuthorSplitting(string $raw, array $expected): void
     {
         self::assertSame($expected, ShopBookRepository::splitAuthors($raw));
     }
 
-    public static function authorStrings(): array
+    public static function authorStrings(): Iterator
     {
-        return [
-            ['Solo Author', ['Solo Author']],
-            ['A, B', ['A', 'B']],
-            ['A; B', ['A', 'B']],
-            ['A & B', ['A', 'B']],
-            ['A / B', ['A', 'B']],
-            ['A and B', ['A', 'B']],
-
-            ['A ir B', ['A', 'B']],
-
-            ['Tolkien,J.R.R.', ['Tolkien,J.R.R.']],
-        ];
+        yield ['Solo Author', ['Solo Author']];
+        yield ['A, B', ['A', 'B']];
+        yield ['A; B', ['A', 'B']];
+        yield ['A & B', ['A', 'B']];
+        yield ['A / B', ['A', 'B']];
+        yield ['A and B', ['A', 'B']];
+        yield ['A ir B', ['A', 'B']];
+        yield ['Tolkien,J.R.R.', ['Tolkien,J.R.R.']];
     }
 
-    public function test_partial_properties_do_not_drop_earlier_attributes(): void
+    public function testPartialPropertiesDoNotDropEarlierAttributes(): void
     {
         $url = 'https://testshop.test/l';
         $book = $this->repo->upsert($this->shopId, $url, 'L', [], [
@@ -319,7 +360,9 @@ final class ShopBookRepositoryTest extends TestCase
             'cover_type' => 'Minkštas',
         ])->shopBook;
 
-        $this->repo->upsert($this->shopId, $url, 'L', [], ['pages' => 340]);
+        $this->repo->upsert($this->shopId, $url, 'L', [], [
+            'pages' => 340,
+        ]);
 
         $attrs = ShopBookAttribute::where('shop_book_id', $book->id)
             ->pluck('value', 'key')
@@ -329,7 +372,7 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertSame('Minkštas', $attrs['cover_type'], 'earlier attribute must survive');
     }
 
-    public function test_type_is_inferred_when_not_supplied(): void
+    public function testTypeIsInferredWhenNotSupplied(): void
     {
         $result = $this->repo->upsert($this->shopId, 'https://testshop.test/m', 'Some Novel', [
             'author' => 'An Author',
@@ -340,7 +383,7 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertSame('book', $result->shopBook->type);
     }
 
-    public function test_toy_title_without_book_signals_is_not_a_book(): void
+    public function testToyTitleWithoutBookSignalsIsNotABook(): void
     {
         $result = $this->repo->upsert($this->shopId, 'https://testshop.test/n', 'Stalo žaidimas Kataną');
 
@@ -351,12 +394,12 @@ final class ShopBookRepositoryTest extends TestCase
     {
         static $counter = 0;
 
-        $body = '978'.substr(str_pad((string) (getmypid() * 1000 + $counter++), 9, '0', STR_PAD_LEFT), -9);
+        $body = '978' . substr(str_pad((string) (getmypid() * 1000 + $counter++), 9, '0', STR_PAD_LEFT), -9);
         $total = 0;
         foreach (str_split($body) as $i => $digit) {
             $total += (int) $digit * ($i % 2 === 0 ? 1 : 3);
         }
 
-        return $body.((10 - $total % 10) % 10);
+        return $body . ((10 - $total % 10) % 10);
     }
 }

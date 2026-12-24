@@ -12,5 +12,6 @@ final readonly class ResumableRun
         public string $phase,
         public string $status,
         public bool $resumableAfterFailure,
-    ) {}
+    ) {
+    }
 }

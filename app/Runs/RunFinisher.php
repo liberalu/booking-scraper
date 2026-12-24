@@ -9,8 +9,9 @@ use App\Repositories\RunFinisherRepository;
 final readonly class RunFinisher
 {
     public function __construct(
-        private RunFinisherRepository $repository = new RunFinisherRepository,
-    ) {}
+        private RunFinisherRepository $repository = new RunFinisherRepository(),
+    ) {
+    }
 
     public function finish(
         int $runId,

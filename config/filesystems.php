@@ -6,11 +6,9 @@ $appUrl = env('APP_URL', 'http://localhost');
 $appUrl = is_string($appUrl) ? $appUrl : 'http://localhost';
 
 return [
-
     'default' => env('FILESYSTEM_DISK', 'local'),
 
     'disks' => [
-
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
@@ -22,7 +20,7 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim($appUrl, '/').'/storage',
+            'url' => rtrim($appUrl, '/') . '/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
@@ -40,11 +38,9 @@ return [
             'throw' => false,
             'report' => false,
         ],
-
     ],
 
     'links' => [
         public_path('storage') => storage_path('app/public'),
     ],
-
 ];

@@ -15,20 +15,16 @@ use Illuminate\Support\Facades\DB;
 final class RunLiveReadRepository
 {
     private const int DEAD_HEARTBEAT_S = 30;
-
     private const int RATE_WINDOW_S = 60;
-
     private const int IN_FLIGHT_CAP = 50;
-
     private const float HUNG_THRESHOLD_S = 30.0;
-
     private const int RECURRENCE_LOOKBACK_RUNS = 5;
-
     private const int ACTIVITY_LIMIT = 20;
-
     private const int FAILURE_EXAMPLES = 3;
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function __invoke(RunQueryInput $input, ScrapeRun $run): array
     {
         $runId = $run->id;
@@ -47,6 +43,7 @@ final class RunLiveReadRepository
             foreach ($inFlight as $row) {
                 if (($row['claimed_age_s'] ?? 0.0) > self::HUNG_THRESHOLD_S) {
                     $health = 'stuck';
+
                     break;
                 }
             }
@@ -88,7 +85,9 @@ final class RunLiveReadRepository
             : 'healthy';
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function inFlight(int $runId, Carbon $now): array
     {
         $rows = DB::table('scrape_url_items')
@@ -115,7 +114,9 @@ final class RunLiveReadRepository
         return $items;
     }
 
-    /** @return array{window_s: int, done: int, failed: int} */
+    /**
+     * @return array{window_s: int, done: int, failed: int}
+     */
     private function rateWindow(int $runId): array
     {
         $cutoff = Date::now('UTC')->subSeconds(self::RATE_WINDOW_S);
@@ -148,14 +149,16 @@ final class RunLiveReadRepository
         return $pending === 0 ? 0 : max(1, (int) round($pending / $requestsPerMinute));
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function failureGroups(ScrapeRun $run, bool $includeAcked): array
     {
         $latest = DB::table('scrape_failures')
             ->select('id', 'scrape_url_item_id', 'error_reason', 'http_status', 'lifecycle_state', 'error_detail')
             ->selectRaw(
                 'row_number() over (partition by scrape_url_item_id '
-                .'order by occurred_at desc, id desc) as rn'
+                . 'order by occurred_at desc, id desc) as rn',
             )
             ->where('run_id', $run->id);
 
@@ -171,7 +174,7 @@ final class RunLiveReadRepository
             ->where('sui.status', 'failed')
             ->groupBy('lf.error_reason', 'lf.http_status');
 
-        if (! $includeAcked) {
+        if (!$includeAcked) {
 
             $groups->havingRaw("sum(case when lf.lifecycle_state != 'acknowledged' then 1 else 0 end) > 0");
         }
@@ -195,7 +198,9 @@ final class RunLiveReadRepository
             ->all();
         $priorRunIds = [];
         foreach ($rawPriorRunIds as $rawId) {
-            $priorRunIds[] = DatabaseRow::from(['id' => $rawId])->int('id');
+            $priorRunIds[] = DatabaseRow::from([
+                'id' => $rawId,
+            ])->int('id');
         }
 
         $recurrences = [];
@@ -275,14 +280,16 @@ final class RunLiveReadRepository
         return $result;
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function recentActivity(int $runId, Carbon $now): array
     {
         $latest = DB::table('scrape_failures')
             ->select('scrape_url_item_id', 'error_reason')
             ->selectRaw(
                 'row_number() over (partition by scrape_url_item_id '
-                .'order by occurred_at desc, id desc) as rn'
+                . 'order by occurred_at desc, id desc) as rn',
             )
             ->where('run_id', $runId);
 
@@ -324,7 +331,9 @@ final class RunLiveReadRepository
         return $activity;
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function events(int $runId): array
     {
         $rows = DB::table('scrape_run_events')
@@ -359,7 +368,7 @@ final class RunLiveReadRepository
 
     private function iso(?Carbon $dt): ?string
     {
-        if (! $dt instanceof Carbon) {
+        if (!$dt instanceof Carbon) {
             return null;
         }
         $utc = $dt->utc();

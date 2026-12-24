@@ -39,57 +39,45 @@ use Normalizer;
 final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, ScanUrlRewriter
 {
     private const string BASE_URL = 'https://www.pegasas.lt';
-
     private const string SKU_FROM_SLUG = '/-(\d+)\/?$/';
-
     private const int MAGENTO_SKU_WIDTH = 18;
-
     private const string LABEL_PUBLISHER = 'Leidykla';
-
     private const string LABEL_TRANSLATOR = 'Vertėjas';
-
     private const string LABEL_YEAR = 'Leidimo metai';
-
     private const string LABEL_COVER = 'Viršelio tipas';
-
     private const string LABEL_PAGES = 'Puslapių skaičius';
-
     private const string LABEL_ISBN = 'ISBN kodas';
-
     private const string LABEL_EAN = 'EAN kodas';
-
     private const string LABEL_LANGUAGE = 'Leidinio kalba';
-
     private const string LABEL_DIMENSIONS = 'Matmenys';
-
     private const string LABEL_ORIGINAL_TITLE = 'Pav. originalo kalba';
-
     private const string LABEL_COLOR = 'Spalvingumas';
-
     private const string LANG_LITHUANIAN = 'Lietuvių';
-
     private const array ENGLISH_CATEGORY_IDS = [8128];
-
     private const array EBOOK_CATEGORY_IDS = [6122];
-
     private const string AUDIOBOOK_TITLE_MARKER = 'audioknyga';
-
     private const array BOOK_CATEGORY_SUBSTRINGS = ['knyg', 'groz', 'literat', 'vadovel', 'pratyb'];
-
     private const array EMPTY_MARKERS = ['-', '—'];
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function parseSitemapUrls(string $xml, ?callable $fetchChild = null): array
     {
         return [];
     }
 
-    /** @return array{products: list<ParsedItem>, total: int|null} */
+    /**
+     * @return array{products: list<ParsedItem>, total: int|null}
+     */
     public static function parseCategoryPage(string $body): array
     {
         $data = json_decode($body, true);
-        if (! is_array($data)) {
-            return ['products' => [], 'total' => null];
+        if (!is_array($data)) {
+            return [
+                'products' => [],
+                'total' => null,
+            ];
         }
 
         $dataNode = self::map($data['data'] ?? null);
@@ -99,7 +87,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
 
         $products = [];
         foreach ($items as $item) {
-            if (! is_string($item['url_key'] ?? null) || $item['url_key'] === '') {
+            if (!is_string($item['url_key'] ?? null) || $item['url_key'] === '') {
                 continue;
             }
             $product = self::graphqlItemToProduct($item);
@@ -108,15 +96,23 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
             }
         }
 
-        return ['products' => $products, 'total' => $total];
+        return [
+            'products' => $products,
+            'total' => $total,
+        ];
     }
 
-    /** @return array{products: list<ParsedItem>, total: int|null} */
+    /**
+     * @return array{products: list<ParsedItem>, total: int|null}
+     */
     public static function parseLupasearchResponse(string $body): array
     {
         $data = json_decode($body, true);
-        if (! is_array($data)) {
-            return ['products' => [], 'total' => 0];
+        if (!is_array($data)) {
+            return [
+                'products' => [],
+                'total' => 0,
+            ];
         }
 
         $products = [];
@@ -127,14 +123,19 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
             }
         }
 
-        return ['products' => $products, 'total' => self::integer($data['total'] ?? null) ?? 0];
+        return [
+            'products' => $products,
+            'total' => self::integer($data['total'] ?? null) ?? 0,
+        ];
     }
 
-    /** @return ParsedItem */
+    /**
+     * @return ParsedItem
+     */
     public static function parseProductPage(string $body): array
     {
         $data = json_decode($body, true);
-        if (! is_array($data)) {
+        if (!is_array($data)) {
             return self::emptyProductPage('pwa_shell_no_data');
         }
 
@@ -175,7 +176,10 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
             'schema_types' => [],
             'is_book_product' => in_array($product['type'], ['book', 'audio', 'ebook'], true),
             'book_score' => 100,
-            'book_score_reasons' => [['key' => 'graphql_sku_match', 'points' => 100]],
+            'book_score_reasons' => [[
+                'key' => 'graphql_sku_match',
+                'points' => 100,
+            ]],
             'type' => $product['type'] === '' ? 'non_book' : $product['type'],
             'planned_availability_date' => null,
             'rating' => null,
@@ -183,7 +187,9 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
         ];
     }
 
-    /** @return array{url: string, headers: array<string, string>}|null */
+    /**
+     * @return array{url: string, headers: array<string, string>}|null
+     */
     public static function rewriteScanUrl(string $url): ?array
     {
         $parts = parse_url($url);
@@ -194,15 +200,19 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
 
         $sku = str_pad($m[1], self::MAGENTO_SKU_WIDTH, '0', STR_PAD_LEFT);
         $query = '{products('
-            .sprintf('filter:{sku:{eq:"%s"}},', $sku)
-            .'pageSize:1,currentPage:1'
-            .'){items{'.GraphQl::PRODUCT_FIELDS.'}}}';
+            . sprintf('filter:{sku:{eq:"%s"}},', $sku)
+            . 'pageSize:1,currentPage:1'
+            . '){items{' . GraphQl::PRODUCT_FIELDS . '}}}';
 
-        $base = ($parts['scheme'] ?? 'https').'://'.($parts['host'] ?? '');
+        $base = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '');
 
         return [
-            'url' => $base.'/graphql?'.http_build_query(['query' => $query]),
-            'headers' => ['Accept' => 'application/json'],
+            'url' => $base . '/graphql?' . http_build_query([
+                'query' => $query,
+            ]),
+            'headers' => [
+                'Accept' => 'application/json',
+            ],
         ];
     }
 
@@ -226,16 +236,8 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
     }
 
     /**
-     * The shop flags podcasts and audio courses as audiobooks and files them in
-     * the same categories; only the title tells them apart.
+     * @param list<string>|null $categories
      */
-    private static function isAudioWithoutBook(string $bookType, mixed $name): bool
-    {
-        return $bookType === 'audio'
-            && mb_stripos(self::clean($name) ?? '', self::AUDIOBOOK_TITLE_MARKER) === false;
-    }
-
-    /** @param list<string>|null $categories */
     public static function categoriesIndicateBook(?array $categories): bool
     {
         foreach ($categories ?? [] as $category) {
@@ -250,6 +252,34 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
         return false;
     }
 
+    public static function coerceIsbn(mixed $value): ?string
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+        $digits = trim(str_replace(['-', ' '], '', $value));
+
+        if (Isbn::isValid($digits)) {
+            return Isbn::toIsbn13($digits);
+        }
+
+        if (strlen($digits) === 10 && ctype_digit(substr($digits, 0, 9))) {
+            return Isbn::toIsbn13($digits);
+        }
+
+        return null;
+    }
+
+    /**
+     * The shop flags podcasts and audio courses as audiobooks and files them in
+     * the same categories; only the title tells them apart.
+     */
+    private static function isAudioWithoutBook(string $bookType, mixed $name): bool
+    {
+        return $bookType === 'audio'
+            && mb_stripos(self::clean($name) ?? '', self::AUDIOBOOK_TITLE_MARKER) === false;
+    }
+
     /**
      * @param  array<string, mixed>  $item
      * @return ParsedProduct|null
@@ -257,10 +287,10 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
     private static function graphqlItemToProduct(array $item): ?array
     {
         $urlKey = $item['url_key'] ?? null;
-        if (! is_string($urlKey) || $urlKey === '') {
+        if (!is_string($urlKey) || $urlKey === '') {
             return null;
         }
-        $canonicalUrl = self::BASE_URL.'/'.$urlKey;
+        $canonicalUrl = self::BASE_URL . '/' . $urlKey;
 
         $priceRange = self::map($item['price_range'] ?? null);
         $minimum = self::map($priceRange['minimum_price'] ?? null);
@@ -283,22 +313,22 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
 
         $narrators = array_values(array_filter(
             is_array($item['narrator'] ?? null) ? $item['narrator'] : [],
-            static fn (mixed $n): bool => is_string($n) && $n !== ''
+            static fn (mixed $n): bool => is_string($n) && $n !== '',
         ));
         $narratorStr = $narrators === [] ? null : implode(', ', $narrators);
 
         $categoryNames = [];
         $categoryIds = [];
         foreach (is_array($item['categories'] ?? null) ? $item['categories'] : [] as $category) {
-            if (! is_array($category)) {
+            if (!is_array($category)) {
                 continue;
             }
             $name = $category['name'] ?? null;
-            if (is_string($name) && $name !== '' && ! in_array($name, $categoryNames, true)) {
+            if (is_string($name) && $name !== '' && !in_array($name, $categoryNames, true)) {
                 $categoryNames[] = $name;
             }
             $id = $category['id'] ?? null;
-            if (is_int($id) && ! in_array($id, $categoryIds, true)) {
+            if (is_int($id) && !in_array($id, $categoryIds, true)) {
                 $categoryIds[] = $id;
             }
         }
@@ -435,7 +465,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
 
         $authors = array_values(array_filter(
             is_array($item['autorius'] ?? null) ? $item['autorius'] : [],
-            static fn (mixed $a): bool => is_string($a) && $a !== ''
+            static fn (mixed $a): bool => is_string($a) && $a !== '',
         ));
         $authorStr = $authors === [] ? null : implode(', ', $authors);
 
@@ -496,7 +526,9 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
         ];
     }
 
-    /** @return array{string|null, string|null} */
+    /**
+     * @return array{string|null, string|null}
+     */
     private static function resolveIsbnAndEan(?string $rawIsbn, ?string $rawEan): array
     {
         $strict = static function (?string $value): ?string {
@@ -528,40 +560,24 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
         return [$isbn, $ean];
     }
 
-    public static function coerceIsbn(mixed $value): ?string
-    {
-        if (! is_string($value)) {
-            return null;
-        }
-        $digits = trim(str_replace(['-', ' '], '', $value));
-
-        if (Isbn::isValid($digits)) {
-            return Isbn::toIsbn13($digits);
-        }
-
-        if (strlen($digits) === 10 && ctype_digit(substr($digits, 0, 9))) {
-            return Isbn::toIsbn13($digits);
-        }
-
-        return null;
-    }
-
-    /** @return array<string, string> */
+    /**
+     * @return array<string, string>
+     */
     private static function attrsToLabels(mixed $node): array
     {
-        if (! is_array($node) || $node === []) {
+        if (!is_array($node) || $node === []) {
             return [];
         }
         $containers = array_is_list($node) ? $node : [$node];
 
         $labels = [];
         foreach ($containers as $container) {
-            if (! is_array($container)) {
+            if (!is_array($container)) {
                 continue;
             }
             foreach (['primary_attributes', 'secondary_attributes'] as $bucket) {
                 foreach (is_array($container[$bucket] ?? null) ? $container[$bucket] : [] as $attr) {
-                    if (! is_array($attr)) {
+                    if (!is_array($attr)) {
                         continue;
                     }
                     $label = $attr['label'] ?? null;
@@ -614,7 +630,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
 
     private static function clean(mixed $value): ?string
     {
-        if (! is_string($value)) {
+        if (!is_string($value)) {
             return null;
         }
         $trimmed = trim($value);
@@ -682,32 +698,55 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
     private static function foldAscii(string $value): string
     {
         $lower = mb_strtolower($value, 'UTF-8');
-        $nfd = Normalizer::normalize($lower, Normalizer::FORM_D);
+        $nfd = normalizer_normalize($lower, Normalizer::FORM_D);
 
         return preg_replace('/\p{Mn}/u', '', $nfd === false ? $lower : $nfd) ?? $lower;
     }
 
-    /** @return ParsedItem */
+    /**
+     * @return ParsedItem
+     */
     private static function emptyProductPage(string $reasonKey): array
     {
         return [
-            'title' => null, 'description' => null, 'price' => null,
-            'price_original' => null, 'in_stock' => null, 'isbn' => null,
-            'sku' => null, 'publisher' => null, 'image_url' => null,
-            'categories' => [], 'year' => null, 'pages' => null,
-            'author' => null, 'cover_type' => null, 'format' => null,
-            'duration' => null, 'narrator' => null, 'translator' => null,
-            'schema_types' => [], 'is_book_product' => false, 'book_score' => 0,
-            'book_score_reasons' => [['key' => $reasonKey, 'points' => 0]],
-            'type' => 'non_book', 'planned_availability_date' => null,
-            'rating' => null, 'review_count' => null,
+            'title' => null,
+            'description' => null,
+            'price' => null,
+            'price_original' => null,
+            'in_stock' => null,
+            'isbn' => null,
+            'sku' => null,
+            'publisher' => null,
+            'image_url' => null,
+            'categories' => [],
+            'year' => null,
+            'pages' => null,
+            'author' => null,
+            'cover_type' => null,
+            'format' => null,
+            'duration' => null,
+            'narrator' => null,
+            'translator' => null,
+            'schema_types' => [],
+            'is_book_product' => false,
+            'book_score' => 0,
+            'book_score_reasons' => [[
+                'key' => $reasonKey,
+                'points' => 0,
+            ]],
+            'type' => 'non_book',
+            'planned_availability_date' => null,
+            'rating' => null,
+            'review_count' => null,
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     private static function map(mixed $value): array
     {
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return [];
         }
 
@@ -721,10 +760,12 @@ final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, 
         return $map;
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * @return list<array<string, mixed>>
+     */
     private static function listOfMaps(mixed $value): array
     {
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return [];
         }
 

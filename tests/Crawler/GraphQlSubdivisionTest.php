@@ -13,58 +13,20 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use RoachPHP\Http\Request;
 use RoachPHP\Http\Response;
+use Tests\Support\TestDatabase;
 
 final class GraphQlSubdivisionTest extends TestCase
 {
     private const string BASE = 'https://www.pegasas.lt';
 
-    private function spider(array $context = []): DiscoverSpider
-    {
-        $spider = new DiscoverSpider;
-        $spider->withContext($context + [
-            'shop' => 'pegasas',
-            'strategy' => 'graphql',
-            'base_url' => self::BASE,
-            'category_ids' => ['5107', '5125'],
-            'page_size' => 50,
-            'subdivide_factor' => 5,
-            'subdivide_min_page_size' => 1,
-        ]);
-
-        return $spider;
-    }
-
-    private function requestsFor(
-        DiscoverSpider $spider,
-        int $page,
-        int $pageSize,
-        int $depth,
-        int $status = 503,
-        string $body = '',
-    ): array {
-        $url = GraphQlUrls::buildPageUrl(self::BASE, ['5107', '5125'], $pageSize, $page, $depth);
-        $request = new Request('GET', $url, $spider->parse(...), ['page' => $page]);
-        $response = new Response(new \Nyholm\Psr7\Response($status, [], $body), $request);
-
-        $out = [];
-        foreach ($spider->parseGraphQl($response) as $result) {
-            $value = $result->value();
-            if ($value instanceof Request) {
-                $out[] = GraphQlUrls::parsePageUrl($value->getUri());
-            }
-        }
-
-        return $out;
-    }
-
-    public function test_a_failed_page_is_refetched_as_five_smaller_ones(): void
+    public function testAFailedPageIsRefetchedAsFiveSmallerOnes(): void
     {
         $requests = $this->requestsFor($this->spider(), page: 3, pageSize: 50, depth: 0);
 
         self::assertCount(6, $requests);
         self::assertSame(
             [11, 12, 13, 14, 15],
-            array_map(static fn (array $r): int => $r['page'], array_slice($requests, 0, 5))
+            array_map(static fn (array $r): int => $r['page'], array_slice($requests, 0, 5)),
         );
         foreach (array_slice($requests, 0, 5) as $sub) {
             self::assertSame(10, $sub['page_size']);
@@ -76,7 +38,7 @@ final class GraphQlSubdivisionTest extends TestCase
         self::assertSame(0, $requests[5]['subdivision_depth']);
     }
 
-    public function test_the_sub_pages_cover_exactly_the_failed_range(): void
+    public function testTheSubPagesCoverExactlyTheFailedRange(): void
     {
         $requests = $this->requestsFor($this->spider(), page: 3, pageSize: 50, depth: 0);
         $subs = array_slice($requests, 0, 5);
@@ -87,16 +49,18 @@ final class GraphQlSubdivisionTest extends TestCase
         self::assertSame(150, $last);
     }
 
-    public function test_an_already_subdivided_page_is_not_split_again(): void
+    public function testAnAlreadySubdividedPageIsNotSplitAgain(): void
     {
 
         self::assertSame([], $this->requestsFor($this->spider(), page: 12, pageSize: 10, depth: 1));
     }
 
-    public function test_the_max_pages_cap_stops_the_follow_up_page(): void
+    public function testTheMaxPagesCapStopsTheFollowUpPage(): void
     {
         $requests = $this->requestsFor(
-            $this->spider(['max_pages' => 3]),
+            $this->spider([
+                'max_pages' => 3,
+            ]),
             page: 3,
             pageSize: 50,
             depth: 0,
@@ -105,10 +69,12 @@ final class GraphQlSubdivisionTest extends TestCase
         self::assertCount(5, $requests);
     }
 
-    public function test_a_coarse_factor_still_yields_at_least_two_sub_pages(): void
+    public function testACoarseFactorStillYieldsAtLeastTwoSubPages(): void
     {
         $requests = $this->requestsFor(
-            $this->spider(['subdivide_factor' => 1]),
+            $this->spider([
+                'subdivide_factor' => 1,
+            ]),
             page: 2,
             pageSize: 50,
             depth: 0,
@@ -119,10 +85,10 @@ final class GraphQlSubdivisionTest extends TestCase
         self::assertSame([3, 4], [$requests[0]['page'], $requests[1]['page']]);
     }
 
-    public function test_a_failure_after_the_upfront_enqueue_does_not_fetch_the_next_page_twice(): void
+    public function testAFailureAfterTheUpfrontEnqueueDoesNotFetchTheNextPageTwice(): void
     {
         $spider = $this->spider();
-        $fixture = (string) file_get_contents(__DIR__.'/../fixtures/pegasas_graphql_category.json');
+        $fixture = (string) file_get_contents(__DIR__ . '/../fixtures/pegasas_graphql_category.json');
 
         $upfront = $this->requestsFor($spider, page: 1, pageSize: 50, depth: 0, status: 200, body: $fixture);
         self::assertSame(2, $upfront[0]['page'], 'page 1 enqueues the remaining pages');
@@ -135,10 +101,10 @@ final class GraphQlSubdivisionTest extends TestCase
         }
     }
 
-    public function test_a_failing_first_page_still_learns_the_total_from_its_sub_pages(): void
+    public function testAFailingFirstPageStillLearnsTheTotalFromItsSubPages(): void
     {
         $spider = $this->spider();
-        $fixture = (string) file_get_contents(__DIR__.'/../fixtures/pegasas_graphql_category.json');
+        $fixture = (string) file_get_contents(__DIR__ . '/../fixtures/pegasas_graphql_category.json');
 
         $subdivided = $this->requestsFor($spider, page: 1, pageSize: 50, depth: 0);
         self::assertSame([1, 2, 3, 4, 5], array_map(static fn (array $r): int => $r['page'], $subdivided));
@@ -152,28 +118,31 @@ final class GraphQlSubdivisionTest extends TestCase
         self::assertSame([], $this->requestsFor($spider, page: 2, pageSize: 10, depth: 1, status: 200, body: $fixture), 'the total is learned once');
     }
 
-    public function test_a_2xx_response_is_parsed_rather_than_subdivided(): void
+    public function testA2xxResponseIsParsedRatherThanSubdivided(): void
     {
 
         self::assertSame(
             [],
-            $this->requestsFor($this->spider(), page: 3, pageSize: 50, depth: 0, status: 200)
+            $this->requestsFor($this->spider(), page: 3, pageSize: 50, depth: 0, status: 200),
         );
     }
 
     #[Group('db')]
-    public function test_each_subdivision_is_recorded_on_the_run_timeline(): void
+    public function testEachSubdivisionIsRecordedOnTheRunTimeline(): void
     {
-        Database::boot(getenv('TEST_DATABASE_URL')
-            ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test');
+        Database::boot(TestDatabase::dsn());
         DB::beginTransaction();
+
         try {
             $shopId = (int) (DB::table('shops')->where('name', 'subdivide-test')->value('id')
                 ?? DB::table('shops')->insertGetId(
-                    ['name' => 'subdivide-test', 'base_url' => 'https://subdivide.test'],
-                    'id'
+                    [
+                        'name' => 'subdivide-test',
+                        'base_url' => 'https://subdivide.test',
+                    ],
+                    'id',
                 ));
-            $runId = (int) DB::table('scrape_runs')->insertGetId([
+            $runId = DB::table('scrape_runs')->insertGetId([
                 'shop_id' => $shopId,
                 'phase' => 'discover_graphql',
                 'status' => 'running',
@@ -187,7 +156,9 @@ final class GraphQlSubdivisionTest extends TestCase
             ], 'id');
 
             $this->requestsFor(
-                $this->spider(['run_id' => $runId]),
+                $this->spider([
+                    'run_id' => $runId,
+                ]),
                 page: 3,
                 pageSize: 50,
                 depth: 0,
@@ -211,7 +182,9 @@ final class GraphQlSubdivisionTest extends TestCase
             ], $payload);
 
             $this->requestsFor(
-                $this->spider(['run_id' => $runId]),
+                $this->spider([
+                    'run_id' => $runId,
+                ]),
                 page: 12,
                 pageSize: 10,
                 depth: 1,
@@ -223,10 +196,57 @@ final class GraphQlSubdivisionTest extends TestCase
                 ->first();
             self::assertSame(
                 'micro_range_failed',
-                json_decode((string) $failed->payload, true)['outcome']
+                json_decode((string) $failed->payload, true)['outcome'],
             );
         } finally {
             DB::rollBack();
         }
+    }
+
+    /**
+     * @param array<string, int> $context
+     */
+    private function spider(array $context = []): DiscoverSpider
+    {
+        $spider = new DiscoverSpider();
+        $spider->withContext($context + [
+            'shop' => 'pegasas',
+            'strategy' => 'graphql',
+            'base_url' => self::BASE,
+            'category_ids' => ['5107', '5125'],
+            'page_size' => 50,
+            'subdivide_factor' => 5,
+            'subdivide_min_page_size' => 1,
+        ]);
+
+        return $spider;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function requestsFor(
+        DiscoverSpider $spider,
+        int $page,
+        int $pageSize,
+        int $depth,
+        int $status = 503,
+        string $body = '',
+    ): array {
+        $url = GraphQlUrls::buildPageUrl(self::BASE, ['5107', '5125'], $pageSize, $page, $depth);
+        $request = new Request('GET', $url, $spider->parse(...), [
+            'page' => $page,
+        ]);
+        $response = new Response(new \Nyholm\Psr7\Response($status, [], $body), $request);
+
+        $out = [];
+        foreach ($spider->parseGraphQl($response) as $result) {
+            $value = $result->value();
+            if ($value instanceof Request) {
+                $out[] = GraphQlUrls::parsePageUrl($value->getUri());
+            }
+        }
+
+        return $out;
     }
 }

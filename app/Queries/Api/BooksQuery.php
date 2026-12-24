@@ -11,36 +11,51 @@ use App\Models\Book;
 use App\Repositories\BookReadRepository;
 use RuntimeException;
 
-/** @phpstan-import-type BookListRow from BookPage */
+/**
+ * @phpstan-import-type BookListRow from BookPage
+ */
 final readonly class BooksQuery
 {
-    public function __construct(private BookReadRepository $books) {}
+    public function __construct(
+        private BookReadRepository $books,
+    ) {
+    }
 
-    /** @return array{books: list<BookListRow>, total: int, page: int, per_page: int, pages: int} */
+    /**
+     * @return array{books: list<BookListRow>, total: int, page: int, per_page: int, pages: int}
+     */
     public function index(BookQueryInput $input): array
     {
         return $this->books->index($input);
     }
 
-    /** @return array<string, int|float> */
+    /**
+     * @return array<string, int|float>
+     */
     public function stats(): array
     {
         return $this->books->stats();
     }
 
-    /** @return list<int> */
+    /**
+     * @return list<int>
+     */
     public function years(): array
     {
         return $this->books->years();
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function show(Book $book): array
     {
         return $this->books->show($book);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function prices(Book $book): array
     {
         return $this->books->prices($book);
@@ -85,7 +100,9 @@ final readonly class BooksQuery
             } while ($page <= $result['pages']);
 
             fclose($handle);
-        }, 'books.csv', ['Content-Type' => 'text/csv']);
+        }, 'books.csv', [
+            'Content-Type' => 'text/csv',
+        ]);
     }
 
     private function csvNumber(?float $value): string

@@ -9,8 +9,9 @@ use App\Repositories\RunFailsafeRepository;
 final readonly class RunFailsafe
 {
     public function __construct(
-        private RunFailsafeRepository $repository = new RunFailsafeRepository,
-    ) {}
+        private RunFailsafeRepository $repository = new RunFailsafeRepository(),
+    ) {
+    }
 
     public function finalize(
         int $runId,
@@ -28,7 +29,9 @@ final readonly class RunFailsafe
         );
     }
 
-    /** @param array<string, mixed>|null $payload */
+    /**
+     * @param array<string, mixed>|null $payload
+     */
     public function recordEvent(
         int $runId,
         string $eventType,

@@ -12,7 +12,9 @@ final class DashboardStatisticsRepository
 {
     private const array COMPLETENESS_FIELDS = ['author', 'isbn', 'publisher', 'year', 'format'];
 
-    /** @return array{total_shop_books: int, active_shop_books: int, with_isbn: int, total_prices: int} */
+    /**
+     * @return array{total_shop_books: int, active_shop_books: int, with_isbn: int, total_prices: int}
+     */
     public function overviewStats(): array
     {
         $row = DatabaseRow::from(DB::selectOne(
@@ -20,7 +22,7 @@ final class DashboardStatisticsRepository
                 (select count(*) from shop_books) as total_shop_books,
                 (select count(*) from shop_books where is_active = true) as active_shop_books,
                 (select count(*) from shop_books where isbn is not null) as with_isbn,
-                (select count(*) from prices) as total_prices'
+                (select count(*) from prices) as total_prices',
         ));
 
         return [
@@ -31,13 +33,15 @@ final class DashboardStatisticsRepository
         ];
     }
 
-    /** @return list<array{field: string, present: int, total: int, pct: float}> */
+    /**
+     * @return list<array{field: string, present: int, total: int, pct: float}>
+     */
     public function dataCompleteness(): array
     {
         $row = DatabaseRow::from(DB::selectOne(
             'select count(*) as total, count(author) as author, count(isbn) as isbn,
                     count(publisher) as publisher, count(year) as year, count(format) as format
-               from shop_books'
+               from shop_books',
         ));
         $total = $row->int('total');
         if ($total === 0) {
@@ -58,7 +62,9 @@ final class DashboardStatisticsRepository
         return $out;
     }
 
-    /** @return list<int> */
+    /**
+     * @return list<int>
+     */
     public function scrapeActivityByDay(int $days = 14): array
     {
         $cutoff = Date::now('UTC')->subDays($days);
@@ -70,7 +76,7 @@ final class DashboardStatisticsRepository
              where started_at >= ? and status = 'completed'
              group by day
              order by day",
-            [$cutoff]
+            [$cutoff],
         );
 
         $byDay = [];
@@ -88,7 +94,9 @@ final class DashboardStatisticsRepository
         return $out;
     }
 
-    /** @return array{shop_books: int, active: int, discovered_urls: int, prices: int} */
+    /**
+     * @return array{shop_books: int, active: int, discovered_urls: int, prices: int}
+     */
     public function shopStats(int $shopId): array
     {
         $stats = $this->shopStatsByShop()[$shopId] ?? [
@@ -107,7 +115,9 @@ final class DashboardStatisticsRepository
         ];
     }
 
-    /** @return array<int, array{shop_books: int, active: int, discovered_urls: int, prices: int, issues: int}> */
+    /**
+     * @return array<int, array{shop_books: int, active: int, discovered_urls: int, prices: int, issues: int}>
+     */
     public function shopStatsByShop(): array
     {
         $bookStats = DB::table('shop_books')
@@ -146,7 +156,9 @@ final class DashboardStatisticsRepository
         return $stats;
     }
 
-    /** @return list<array{issue_type: string, count: int}> */
+    /**
+     * @return list<array{issue_type: string, count: int}>
+     */
     public function validationSummary(?string $state = null): array
     {
         $query = DB::table('validation_issues')
@@ -225,7 +237,9 @@ final class DashboardStatisticsRepository
         return $out;
     }
 
-    /** @return list<ScrapeRun> */
+    /**
+     * @return list<ScrapeRun>
+     */
     public function recentRuns(int $limit = 20): array
     {
         $rawIds = DB::table('scrape_runs')
@@ -235,7 +249,9 @@ final class DashboardStatisticsRepository
             ->all();
         $ids = [];
         foreach ($rawIds as $rawId) {
-            $ids[] = DatabaseRow::from(['id' => $rawId])->int('id');
+            $ids[] = DatabaseRow::from([
+                'id' => $rawId,
+            ])->int('id');
         }
         $models = ScrapeRun::whereIn('id', $ids)->with('shop')->get()->keyBy('id');
         $runs = [];

@@ -9,26 +9,26 @@ use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\TestDatabase;
 
 final class ScanQueueStaleSweepTest extends TestCase
 {
     private static bool $booted = false;
-
     private int $shopId;
 
     protected function setUp(): void
     {
-        if (! self::$booted) {
-            $dsn = getenv('TEST_DATABASE_URL');
-            Database::boot(is_string($dsn) && $dsn !== ''
-                ? $dsn
-                : 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test');
+        if (!self::$booted) {
+            Database::boot(TestDatabase::dsn());
             self::$booted = true;
         }
         DB::beginTransaction();
         $this->shopId = DB::table('shops')->insertGetId(
-            ['name' => 'sweep-test', 'base_url' => 'https://sweep.test'],
-            'id'
+            [
+                'name' => 'sweep-test',
+                'base_url' => 'https://sweep.test',
+            ],
+            'id',
         );
     }
 
@@ -43,25 +43,25 @@ final class ScanQueueStaleSweepTest extends TestCase
      * sat in stale_active for seven weeks. Active books not seen for a fortnight
      * ride along with the delta scan.
      */
-    public function test_delta_scan_sweeps_active_products_not_seen_for_a_fortnight(): void
+    public function testDeltaScanSweepsActiveProductsNotSeenForAFortnight(): void
     {
         $this->product('https://sweep.test/fresh', seenDaysAgo: 2);
         $this->product('https://sweep.test/stale', seenDaysAgo: 20);
         $this->product('https://sweep.test/delisted', seenDaysAgo: 40, active: false);
         $this->url('https://sweep.test/never-scanned', 'unknown');
 
-        $urls = (new CrawlerQueueRepository)->scanUrls($this->shopId, 'delta', 100);
+        $urls = (new CrawlerQueueRepository())->scanUrls($this->shopId, 'delta', 100);
 
         sort($urls);
         self::assertSame(['https://sweep.test/never-scanned', 'https://sweep.test/stale'], $urls);
     }
 
-    public function test_full_scan_still_takes_everything(): void
+    public function testFullScanStillTakesEverything(): void
     {
         $this->product('https://sweep.test/fresh', seenDaysAgo: 2);
         $this->product('https://sweep.test/stale', seenDaysAgo: 20);
 
-        self::assertCount(2, (new CrawlerQueueRepository)->scanUrls($this->shopId, 'full', 100));
+        self::assertCount(2, (new CrawlerQueueRepository())->scanUrls($this->shopId, 'full', 100));
     }
 
     private function product(string $url, int $seenDaysAgo, bool $active = true): void

@@ -14,96 +14,133 @@ use Illuminate\Support\Facades\Date;
 final readonly class IssueMutationsService
 {
     private const array LIFECYCLE_STATES = ['new', 'acknowledged', 'snoozed', 'resolved'];
-
     private const array SNOOZE_DAYS = [7, 30, 90];
 
-    public function __construct(private IssueRepository $issues) {}
+    public function __construct(
+        private IssueRepository $issues,
+    ) {
+    }
 
-    /** @return array{id: int, lifecycle_state: string} */
+    /**
+     * @return array{id: int, lifecycle_state: string}
+     */
     public function lifecycle(IssueMutationInput $input, ValidationIssue $issue): array
     {
         $state = $input->state;
-        if (! in_array($state, self::LIFECYCLE_STATES, true)) {
+        if (!in_array($state, self::LIFECYCLE_STATES, true)) {
             throw ActionFailed::badRequest([
-                'detail' => "state must be one of {'".implode("', '", self::LIFECYCLE_STATES)."'}",
+                'detail' => "state must be one of {'" . implode("', '", self::LIFECYCLE_STATES) . "'}",
             ]);
         }
 
         $issueId = $issue->id;
         $this->issues->setLifecycle($issue, $state);
 
-        return ['id' => $issueId, 'lifecycle_state' => $state];
+        return [
+            'id' => $issueId,
+            'lifecycle_state' => $state,
+        ];
     }
 
-    /** @return array{snoozed_until: string, days: int} */
+    /**
+     * @return array{snoozed_until: string, days: int}
+     */
     public function snooze(IssueMutationInput $input, ValidationIssue $issue): array
     {
         $days = $input->days;
-        if (! in_array($days, self::SNOOZE_DAYS, true)) {
-            throw ActionFailed::unprocessable(['detail' => 'days must be 7, 30, or 90']);
+        if (!in_array($days, self::SNOOZE_DAYS, true)) {
+            throw ActionFailed::unprocessable([
+                'detail' => 'days must be 7, 30, or 90',
+            ]);
         }
 
         $until = Date::now('UTC')->addDays($days);
         $this->issues->snooze($issue, $until);
 
-        return ['snoozed_until' => $this->iso($until), 'days' => $days];
+        return [
+            'snoozed_until' => $this->iso($until),
+            'days' => $days,
+        ];
     }
 
-    /** @return array{acknowledged: int} */
+    /**
+     * @return array{acknowledged: int}
+     */
     public function bulkAcknowledge(IssueMutationInput $input): array
     {
         $issueType = $input->issueType;
         if ($issueType === '') {
-            throw ActionFailed::unprocessable(['detail' => 'issue_type is required']);
+            throw ActionFailed::unprocessable([
+                'detail' => 'issue_type is required',
+            ]);
         }
 
         $shopId = $this->shopId($input);
 
-        return ['acknowledged' => $this->issues->bulkSetLifecycle(
-            $issueType,
-            'new',
-            'acknowledged',
-            $shopId,
-        )];
+        return [
+            'acknowledged' => $this->issues->bulkSetLifecycle(
+                $issueType,
+                'new',
+                'acknowledged',
+                $shopId,
+            ),
+        ];
     }
 
-    /** @return array{unacknowledged: int} */
+    /**
+     * @return array{unacknowledged: int}
+     */
     public function bulkUnacknowledge(IssueMutationInput $input): array
     {
         $issueType = $input->issueType;
         if ($issueType === '') {
-            throw ActionFailed::unprocessable(['detail' => 'issue_type is required']);
+            throw ActionFailed::unprocessable([
+                'detail' => 'issue_type is required',
+            ]);
         }
 
         $shopId = $this->shopId($input);
 
-        return ['unacknowledged' => $this->issues->bulkSetLifecycle(
-            $issueType,
-            'acknowledged',
-            'new',
-            $shopId,
-        )];
+        return [
+            'unacknowledged' => $this->issues->bulkSetLifecycle(
+                $issueType,
+                'acknowledged',
+                'new',
+                $shopId,
+            ),
+        ];
     }
 
-    /** @return array{urls: string, count: int} */
+    /**
+     * @return array{urls: string, count: int}
+     */
     public function bulkRescrape(IssueMutationInput $input): array
     {
         $issueType = $input->issueType;
         if ($issueType === '') {
-            throw ActionFailed::unprocessable(['detail' => 'issue_type is required']);
+            throw ActionFailed::unprocessable([
+                'detail' => 'issue_type is required',
+            ]);
         }
         $shopName = $input->shop;
         if ($shopName === '') {
-            throw ActionFailed::unprocessable(['detail' => 'shop is required']);
+            throw ActionFailed::unprocessable([
+                'detail' => 'shop is required',
+            ]);
         }
         $shopId = $this->issues->shopIdByName($shopName);
         if ($shopId === null) {
-            throw ActionFailed::notFound(['detail' => "Unknown shop: {$shopName}"]);
+            throw ActionFailed::notFound([
+                'detail' => "Unknown shop: {$shopName}",
+            ]);
         }
 
         $urls = $this->issues->productUrls($issueType, $shopId);
 
-        return ['urls' => implode(',', $urls), 'count' => count($urls)];
+        return [
+            'urls' => implode(',', $urls),
+            'count' => count($urls),
+        ];
     }
 
     private function shopId(IssueMutationInput $input): ?int
@@ -115,7 +152,9 @@ final readonly class IssueMutationsService
         $id = $this->issues->shopIdByName($name);
 
         if ($id === null) {
-            throw ActionFailed::notFound(['detail' => "Unknown shop: {$name}"]);
+            throw ActionFailed::notFound([
+                'detail' => "Unknown shop: {$name}",
+            ]);
         }
 
         return $id;

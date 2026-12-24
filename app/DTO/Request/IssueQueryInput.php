@@ -22,5 +22,6 @@ final readonly class IssueQueryInput
         public ?string $kind,
         public ?string $groupBy,
         public ?int $days,
-    ) {}
+    ) {
+    }
 }

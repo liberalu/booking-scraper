@@ -11,15 +11,7 @@ use PHPUnit\Framework\TestCase;
 
 final class DiscoveryUrlsTest extends TestCase
 {
-    private function golden(): array
-    {
-        $path = __DIR__.'/../golden/discovery_urls.json';
-        self::assertFileExists($path, 'run `make discovery-golden` first');
-
-        return json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
-    }
-
-    public function test_graph_ql_urls_match_python(): void
+    public function testGraphQlUrlsMatchPython(): void
     {
         foreach ($this->golden()['graphql'] as $case) {
             $url = GraphQlUrls::buildPageUrl(
@@ -33,24 +25,24 @@ final class DiscoveryUrlsTest extends TestCase
             self::assertSame(
                 $case['parsed'],
                 GraphQlUrls::parsePageUrl($url),
-                "graphql parse: {$case['label']}"
+                "graphql parse: {$case['label']}",
             );
         }
     }
 
-    public function test_subdivision_depth_survives_the_round_trip(): void
+    public function testSubdivisionDepthSurvivesTheRoundTrip(): void
     {
         $url = GraphQlUrls::buildPageUrl('https://x.lt', ['1', '2'], 10, 4, 1);
         self::assertSame(1, GraphQlUrls::parsePageUrl($url)['subdivision_depth']);
         self::assertSame(
             0,
             GraphQlUrls::parsePageUrl(
-                GraphQlUrls::buildPageUrl('https://x.lt', ['1', '2'], 10, 4)
-            )['subdivision_depth']
+                GraphQlUrls::buildPageUrl('https://x.lt', ['1', '2'], 10, 4),
+            )['subdivision_depth'],
         );
     }
 
-    public function test_lupa_search_urls_match_python(): void
+    public function testLupaSearchUrlsMatchPython(): void
     {
         foreach ($this->golden()['lupasearch'] as $case) {
             $seed = LupaSearchUrls::buildSeedUrl(
@@ -63,42 +55,44 @@ final class DiscoveryUrlsTest extends TestCase
             self::assertSame(
                 $case['offsets'],
                 LupaSearchUrls::parseOffsets($seed),
-                "lupa offsets: {$case['label']}"
+                "lupa offsets: {$case['label']}",
             );
 
             $advanced = LupaSearchUrls::advance($seed, $case['page_size'] * 3);
             self::assertSame($case['advanced_url'], $advanced, "lupa advance: {$case['label']}");
             self::assertSame(
                 $case['advanced_offsets'],
-                LupaSearchUrls::parseOffsets($advanced)
+                LupaSearchUrls::parseOffsets($advanced),
             );
 
             self::assertSame(
                 $case['seed_request'],
                 LupaSearchUrls::postRequest($seed),
-                "lupa body: {$case['label']}"
+                "lupa body: {$case['label']}",
             );
             self::assertSame(
                 $case['advanced_request'],
                 LupaSearchUrls::postRequest($advanced),
-                "lupa advanced body: {$case['label']}"
+                "lupa advanced body: {$case['label']}",
             );
         }
     }
 
-    public function test_dotted_filter_keys_survive_parsing(): void
+    public function testDottedFilterKeysSurviveParsing(): void
     {
         $seed = LupaSearchUrls::buildSeedUrl(
             'https://api.lupasearch.com/v1/query/x',
             ['1'],
             42,
-            ['publisher' => ['Alma littera']],
+            [
+                'publisher' => ['Alma littera'],
+            ],
         );
         $body = json_decode(LupaSearchUrls::postRequest($seed)['body'], true);
         self::assertSame(['Alma littera'], $body['filters']['publisher']);
     }
 
-    public function test_ibiblioteka_urls_match_python(): void
+    public function testIbibliotekaUrlsMatchPython(): void
     {
         foreach ($this->golden()['ibiblioteka_api'] as $case) {
             // Python's monthly seeds are only an input here: the API filters by
@@ -107,40 +101,40 @@ final class DiscoveryUrlsTest extends TestCase
             self::assertSame(
                 $case['params'],
                 IbibliotekaApiUrls::parseParams($seeds[0]),
-                "ibib params: {$case['label']}"
+                "ibib params: {$case['label']}",
             );
 
             $advanced = IbibliotekaApiUrls::advance($seeds[0], $case['page_size'] * 2);
             self::assertSame($case['advanced_url'], $advanced, "ibib advance: {$case['label']}");
             self::assertSame(
                 $case['advanced_params'],
-                IbibliotekaApiUrls::parseParams($advanced)
+                IbibliotekaApiUrls::parseParams($advanced),
             );
             self::assertSame(
                 $case['seed_request'],
                 IbibliotekaApiUrls::postRequest($seeds[0]),
-                "ibib body: {$case['label']}"
+                "ibib body: {$case['label']}",
             );
 
             self::assertSame(
                 $case['legacy_params'],
                 IbibliotekaApiUrls::parseParams($case['legacy_url']),
-                "ibib legacy params: {$case['label']}"
+                "ibib legacy params: {$case['label']}",
             );
             self::assertSame(
                 $case['legacy_advanced'],
                 IbibliotekaApiUrls::advance($case['legacy_url'], 400),
-                "ibib legacy advance: {$case['label']}"
+                "ibib legacy advance: {$case['label']}",
             );
             self::assertSame(
                 $case['legacy_request'],
                 IbibliotekaApiUrls::postRequest($case['legacy_url']),
-                "ibib legacy body: {$case['label']}"
+                "ibib legacy body: {$case['label']}",
             );
         }
     }
 
-    public function test_ibiblioteka_seeds_one_stable_pass_per_year(): void
+    public function testIbibliotekaSeedsOneStablePassPerYear(): void
     {
         $seeds = IbibliotekaApiUrls::buildSeedUrls(2023, 2025, 500);
 
@@ -151,7 +145,7 @@ final class DiscoveryUrlsTest extends TestCase
         self::assertSame([], $this->body($seeds[0])['languages']);
     }
 
-    public function test_a_year_that_fits_the_result_window_only_needs_its_pages(): void
+    public function testAYearThatFitsTheResultWindowOnlyNeedsItsPages(): void
     {
         $more = IbibliotekaApiUrls::followUps(IbibliotekaApiUrls::buildSeedUrls(2027, 2028, 500)[0], 1200);
 
@@ -159,7 +153,7 @@ final class DiscoveryUrlsTest extends TestCase
         self::assertSame([], IbibliotekaApiUrls::followUps($more[0], 1200), 'only a first page fans out');
     }
 
-    public function test_a_year_beyond_the_window_is_also_read_from_the_other_end(): void
+    public function testAYearBeyondTheWindowIsAlsoReadFromTheOtherEnd(): void
     {
         $more = IbibliotekaApiUrls::followUps(IbibliotekaApiUrls::buildSeedUrls(2024, 2025, 500)[0], 14701);
 
@@ -171,7 +165,7 @@ final class DiscoveryUrlsTest extends TestCase
         self::assertSame([5000, 'TITLE_VIEW_DESC'], end($back), 'stops one page after the ends meet');
     }
 
-    public function test_a_year_beyond_both_ends_is_also_split_by_language(): void
+    public function testAYearBeyondBothEndsIsAlsoSplitByLanguage(): void
     {
         $more = IbibliotekaApiUrls::followUps(IbibliotekaApiUrls::buildSeedUrls(2012, 2013, 500)[0], 30630);
 
@@ -183,11 +177,26 @@ final class DiscoveryUrlsTest extends TestCase
 
         $lithuanian = IbibliotekaApiUrls::followUps($more[20], 19369);
         self::assertCount(20, $lithuanian, 'a language reads both ends too, but never splits again');
-        self::assertSame([['code' => 'lit']], $this->body($lithuanian[19])['languages']);
+        self::assertSame([[
+            'code' => 'lit',
+        ]], $this->body($lithuanian[19])['languages']);
         self::assertSame('TITLE_VIEW_DESC', $this->body($lithuanian[19])['sortBy']);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
+    private function golden(): array
+    {
+        $path = __DIR__ . '/../golden/discovery_urls.json';
+        self::assertFileExists($path, 'run `make discovery-golden` first');
+
+        return json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function body(string $url): array
     {
         return json_decode(IbibliotekaApiUrls::postRequest($url)['body'], true, 512, JSON_THROW_ON_ERROR);

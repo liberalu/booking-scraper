@@ -9,6 +9,7 @@ use App\Repositories\ShopReadRepository;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\FixtureDatabase;
+use Tests\Support\TestDatabase;
 use Tests\TestCase;
 use Tests\UsesTestDatabase;
 
@@ -26,16 +27,16 @@ final class ShopListShapeTest extends TestCase
     {
         parent::setUp();
         $this->useTestDatabase(FixtureDatabase::ensure(
-            getenv('TEST_DATABASE_URL')
-                ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test',
-            recreate: true
+            TestDatabase::dsn(),
+            recreate: true,
         ));
     }
 
     #[Group('db')]
-    public function test_shop_lists_stay_arrays_when_name_order_differs_from_id_order(): void
+    public function testShopListsStayArraysWhenNameOrderDiffersFromIdOrder(): void
     {
         DB::beginTransaction();
+
         try {
             // Highest id, first alphabetically: sortBy has to move it to the front.
             DB::table('shops')->insert([
@@ -43,14 +44,8 @@ final class ShopListShapeTest extends TestCase
                 'base_url' => 'https://aaa.example',
             ]);
 
-            $this->assertTrue(
-                array_is_list((new ShopReadRepository)->index()['shops']),
-                '/api/shops shops must serialise as a JSON array',
-            );
-            $this->assertTrue(
-                array_is_list((new OverviewReadRepository)()['shops']),
-                '/api/overview shops must serialise as a JSON array',
-            );
+            self::assertTrue(array_is_list((new ShopReadRepository())->index()['shops']), '/api/shops shops must serialise as a JSON array');
+            self::assertTrue(array_is_list((new OverviewReadRepository())()['shops']), '/api/overview shops must serialise as a JSON array');
         } finally {
             DB::rollBack();
         }

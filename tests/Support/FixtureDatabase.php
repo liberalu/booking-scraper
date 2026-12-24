@@ -13,7 +13,6 @@ use RuntimeException;
 final class FixtureDatabase
 {
     public const string NAME = 'book_scraper_php_test_fixture';
-
     private const int TEST_PORT = 5433;
 
     public static function ensure(string $template, bool $recreate = false): string
@@ -25,24 +24,26 @@ final class FixtureDatabase
             self::pdoDsn($dsn, 'postgres'),
             self::part($dsn, 'user') ?? 'postgres',
             self::part($dsn, 'pass') ?? 'postgres',
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+            [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            ],
         );
 
         if ($recreate) {
 
             $admin->exec(
                 'select pg_terminate_backend(pid) from pg_stat_activity '
-                .'where datname = '.$admin->quote(self::NAME).' and pid <> pg_backend_pid()'
+                . 'where datname = ' . $admin->quote(self::name()) . ' and pid <> pg_backend_pid()',
             );
-            $admin->exec('drop database if exists '.self::NAME);
+            $admin->exec('drop database if exists ' . self::name());
         }
 
         $exists = (bool) $admin->query(
-            'select 1 from pg_database where datname = '.$admin->quote(self::NAME)
+            'select 1 from pg_database where datname = ' . $admin->quote(self::name()),
         )->fetchColumn();
 
-        if (! $exists) {
-            $admin->exec('create database '.self::NAME);
+        if (!$exists) {
+            $admin->exec('create database ' . self::name());
         }
 
         (new Migrator(Migrator::connect($dsn), Migrator::defaultDir()))->apply();
@@ -54,7 +55,7 @@ final class FixtureDatabase
 
     public static function connection(string $dsn): Connection
     {
-        $capsule = new Capsule;
+        $capsule = new Capsule();
         $capsule->addConnection([
             'driver' => 'pgsql',
             'host' => self::part($dsn, 'host') ?? '127.0.0.1',
@@ -73,7 +74,12 @@ final class FixtureDatabase
     {
         $base = preg_replace('#\+[a-z0-9]+://#', '://', $template) ?? $template;
 
-        return substr($base, 0, (int) strrpos($base, '/')).'/'.self::NAME;
+        return substr($base, 0, (int) strrpos($base, '/')) . '/' . self::name();
+    }
+
+    private static function name(): string
+    {
+        return self::NAME . TestDatabase::processSuffix();
     }
 
     private static function pdoDsn(string $dsn, string $database): string
@@ -82,7 +88,7 @@ final class FixtureDatabase
             'pgsql:host=%s;port=%s;dbname=%s',
             self::part($dsn, 'host') ?? '127.0.0.1',
             self::part($dsn, 'port') ?? self::TEST_PORT,
-            $database
+            $database,
         );
     }
 
@@ -99,9 +105,9 @@ final class FixtureDatabase
         if ($port !== self::TEST_PORT) {
             throw new RuntimeException(sprintf(
                 'refusing to build the fixture database on port %d, not the test '
-                .'cluster (%d). This function drops databases.',
+                . 'cluster (%d). This function drops databases.',
                 $port,
-                self::TEST_PORT
+                self::TEST_PORT,
             ));
         }
     }

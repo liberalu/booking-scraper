@@ -21,12 +21,15 @@ final readonly class LegacyFormsService
     public function __construct(
         private LegacyFormsRepository $forms,
         private RunLauncher $launcher,
-    ) {}
+    ) {
+    }
 
     public function rateSettings(LegacyFormInput $input, Shop $shop): LegacyAction
     {
         if ($input->downloadDelay < 0.1 || $input->downloadDelay > 60.0) {
-            throw ActionFailed::badRequest(['detail' => 'download_delay must be 0.1–60 s']);
+            throw ActionFailed::badRequest([
+                'detail' => 'download_delay must be 0.1–60 s',
+            ]);
         }
         if ($input->concurrentRequestsPerDomain < 1 || $input->concurrentRequestsPerDomain > 16) {
             throw ActionFailed::badRequest([
@@ -47,12 +50,14 @@ final readonly class LegacyFormsService
     {
         $shop = $this->forms->shopNameForUrl($url);
         if ($shop === null) {
-            throw ActionFailed::notFound(['detail' => 'Shop not found for URL']);
+            throw ActionFailed::notFound([
+                'detail' => 'Shop not found for URL',
+            ]);
         }
 
         $this->spawn($shop, [$url->url]);
 
-        return LegacyAction::redirect('/urls/'.$url->id.'?scraped=1');
+        return LegacyAction::redirect('/urls/' . $url->id . '?scraped=1');
     }
 
     public function scrapeUnknownUrls(LegacyFormInput $input): LegacyAction
@@ -71,15 +76,17 @@ final readonly class LegacyFormsService
 
     public function scrapeFiltered(LegacyFormInput $input): LegacyAction
     {
-        if (! $this->hasFilter($input)) {
+        if (!$this->hasFilter($input)) {
             throw ActionFailed::badRequest([
                 'detail' => 'At least one filter is required '
-                    .'(shop/q/author/publisher/category/format/missing/active/'
-                    .'has_isbn/field filters)',
+                    . '(shop/q/author/publisher/category/format/missing/active/'
+                    . 'has_isbn/field filters)',
             ]);
         }
-        if ($input->shop !== '' && ! $this->forms->shopExists($input->shop)) {
-            throw ActionFailed::notFound(['detail' => "Unknown shop: {$input->shop}"]);
+        if ($input->shop !== '' && !$this->forms->shopExists($input->shop)) {
+            throw ActionFailed::notFound([
+                'detail' => "Unknown shop: {$input->shop}",
+            ]);
         }
 
         $batches = $this->forms->filteredShopBookBatches($input, self::MAX_FILTERED_URLS + 1);
@@ -88,13 +95,15 @@ final readonly class LegacyFormsService
             $batches,
         ));
         if ($count === 0) {
-            throw ActionFailed::notFound(['detail' => 'No shop_books matched the filters']);
+            throw ActionFailed::notFound([
+                'detail' => 'No shop_books matched the filters',
+            ]);
         }
         if ($count > self::MAX_FILTERED_URLS) {
             throw ActionFailed::payloadTooLarge([
                 'detail' => sprintf(
                     'Filter matches %d+ shop_books — over the %d cap. Narrow the '
-                    .'filter, pick a shop, or run `php artisan crawler:run scan` for a full pass.',
+                    . 'filter, pick a shop, or run `php artisan crawler:run scan` for a full pass.',
                     $count,
                     self::MAX_FILTERED_URLS,
                 ),
@@ -109,7 +118,7 @@ final readonly class LegacyFormsService
                 'urls_count' => count($batch->urls),
                 'pid' => $spawn['pid'],
                 'command' => implode(' ', array_slice($spawn['cmd'], 0, 4))
-                    ." --shop={$batch->shop} --urls=<".count($batch->urls).' urls>',
+                    . " --shop={$batch->shop} --urls=<" . count($batch->urls) . ' urls>',
             ];
         }
 
@@ -136,7 +145,7 @@ final readonly class LegacyFormsService
         }
         $back['scrape_started'] = (string) $count;
 
-        return LegacyAction::redirect('/shop-books?'.http_build_query($back));
+        return LegacyAction::redirect('/shop-books?' . http_build_query($back));
     }
 
     private function hasFilter(LegacyFormInput $input): bool
@@ -161,8 +170,10 @@ final readonly class LegacyFormsService
     {
         try {
             return $this->launcher->spawn('scan', $shop, urls: implode(',', $urls));
-        } catch (Throwable $e) {
-            throw ActionFailed::unavailable(['detail' => $e->getMessage()]);
+        } catch (Throwable $throwable) {
+            throw ActionFailed::unavailable([
+                'detail' => $throwable->getMessage(),
+            ]);
         }
     }
 }

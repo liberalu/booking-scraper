@@ -16,17 +16,12 @@ use Throwable;
 final class Watchdog
 {
     private const array TICKING_STATUSES = ['running', 'paused'];
-
     private const string RESTART_ROLE = 'stall-resume';
-
     private const float READINESS_TIMEOUT_S = 15.0;
 
     private ?int $childPid = null;
-
     private readonly string $markerPath;
-
     private bool $supervising = true;
-
     private bool $parentSuspended = false;
 
     public function __construct(
@@ -38,17 +33,17 @@ final class Watchdog
         private readonly int $maxResumeAttempts = 10,
         ?string $markerPath = null,
         private readonly ?string $dsn = null,
-        private readonly RunFailsafe $failsafe = new RunFailsafe,
-        private readonly WatchdogRepository $runs = new WatchdogRepository,
+        private readonly RunFailsafe $failsafe = new RunFailsafe(),
+        private readonly WatchdogRepository $runs = new WatchdogRepository(),
         private readonly string $strategy = '',
-        private readonly RunLauncher $launcher = new CrawlSpawner,
+        private readonly RunLauncher $launcher = new CrawlSpawner(),
         private readonly ?int $cronJobId = null,
         private readonly int $maxPages = 0,
         private readonly int $maxBands = 0,
         private readonly int $resumedAttempt = 0,
     ) {
         $this->markerPath = $markerPath
-            ?? sys_get_temp_dir()."/book-scraper-activity-{$runId}-".getmypid();
+            ?? sys_get_temp_dir() . "/book-scraper-activity-{$runId}-" . getmypid();
     }
 
     public function markerPath(): string
@@ -64,7 +59,7 @@ final class Watchdog
 
     public function start(): bool
     {
-        if (! function_exists('pcntl_fork')) {
+        if (!function_exists('pcntl_fork')) {
             fwrite(STDERR, "  watchdog: pcntl unavailable — running unsupervised\n");
 
             return false;
@@ -92,7 +87,7 @@ final class Watchdog
             fclose($childEnd);
             $ready = $this->awaitReadiness($parentEnd);
             fclose($parentEnd);
-            if (! $ready) {
+            if (!$ready) {
                 pcntl_waitpid($pid, $status);
                 fwrite(STDERR, "  watchdog: child did not report ready — running unsupervised\n");
 
@@ -106,21 +101,6 @@ final class Watchdog
         fclose($parentEnd);
         $this->supervise(posix_getppid(), $childEnd);
         $this->exitWithoutDestructors();
-    }
-
-    /** @param resource $channel */
-    private function awaitReadiness($channel): bool
-    {
-        stream_set_timeout($channel, (int) ceil(self::READINESS_TIMEOUT_S));
-        $line = fgets($channel);
-
-        return is_string($line) && trim($line) === 'ready';
-    }
-
-    private function exitWithoutDestructors(): never
-    {
-        posix_kill(posix_getpid(), SIGKILL);
-        exit(0);
     }
 
     public function stop(): void
@@ -137,13 +117,32 @@ final class Watchdog
         @unlink($this->markerPath);
     }
 
-    /** @param resource $readiness */
+    /**
+     * @param resource $channel
+     */
+    private function awaitReadiness($channel): bool
+    {
+        stream_set_timeout($channel, (int) ceil(self::READINESS_TIMEOUT_S));
+        $line = fgets($channel);
+
+        return is_string($line) && trim($line) === 'ready';
+    }
+
+    private function exitWithoutDestructors(): never
+    {
+        posix_kill(posix_getpid(), SIGKILL);
+        exit(0);
+    }
+
+    /**
+     * @param resource $readiness
+     */
     private function supervise(int $parentPid, $readiness): void
     {
         try {
             $this->runs->connect($this->dsn);
-        } catch (Throwable $e) {
-            fwrite(STDERR, "  watchdog: cannot connect ({$e->getMessage()})\n");
+        } catch (Throwable $throwable) {
+            fwrite(STDERR, "  watchdog: cannot connect ({$throwable->getMessage()})\n");
             fwrite($readiness, "failed\n");
             fclose($readiness);
 
@@ -161,7 +160,7 @@ final class Watchdog
 
             $this->interruptibleSleep($this->heartbeatInterval);
             pcntl_signal_dispatch();
-            if (! $this->supervising) {
+            if (!$this->supervising) {
                 break;
             }
 
@@ -180,7 +179,7 @@ final class Watchdog
             }
 
             if ($status === 'paused') {
-                if (! $this->parentSuspended) {
+                if (!$this->parentSuspended) {
                     fwrite(STDERR, "  watchdog: operator pause requested — suspending parent\n");
                     posix_kill($parentPid, SIGSTOP);
                     $this->parentSuspended = true;
@@ -191,7 +190,7 @@ final class Watchdog
 
             $this->continueParent($parentPid);
 
-            if ($status !== null && ! in_array($status, self::TICKING_STATUSES, true)) {
+            if ($status !== null && !in_array($status, self::TICKING_STATUSES, true)) {
                 return;
             }
 
@@ -207,7 +206,7 @@ final class Watchdog
 
     private function continueParent(int $parentPid): void
     {
-        if (! $this->parentSuspended) {
+        if (!$this->parentSuspended) {
             return;
         }
 
@@ -220,9 +219,9 @@ final class Watchdog
     {
         try {
             return $this->runs->heartbeat($this->runId);
-        } catch (Throwable $e) {
+        } catch (Throwable $throwable) {
 
-            fwrite(STDERR, "  watchdog: heartbeat failed ({$e->getMessage()})\n");
+            fwrite(STDERR, "  watchdog: heartbeat failed ({$throwable->getMessage()})\n");
 
             return 'running';
         }
@@ -245,7 +244,7 @@ final class Watchdog
         fwrite(STDERR, sprintf(
             "  watchdog: no activity for %.0fs — failing run %d and stopping the crawl\n",
             $this->stallTimeout,
-            $this->runId
+            $this->runId,
         ));
 
         $this->failsafe->finalize($this->runId, 'failed', 'stall_timeout', true, $this->dsn);
@@ -266,7 +265,7 @@ final class Watchdog
                 fwrite(STDERR, sprintf(
                     "  watchdog: restart cap reached (%d/%d) — leaving run failed for an operator\n",
                     $depth,
-                    $this->maxResumeAttempts
+                    $this->maxResumeAttempts,
                 ));
 
                 return;
@@ -276,8 +275,8 @@ final class Watchdog
             $this->runs->recordRestart($this->runId, $depth + 1, $processed);
 
             $this->spawnReplacement($depth + 1);
-        } catch (Throwable $e) {
-            fwrite(STDERR, "  watchdog: restart bookkeeping failed ({$e->getMessage()})\n");
+        } catch (Throwable $throwable) {
+            fwrite(STDERR, "  watchdog: restart bookkeeping failed ({$throwable->getMessage()})\n");
         }
     }
 

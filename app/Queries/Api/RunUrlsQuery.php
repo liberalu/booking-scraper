@@ -10,9 +10,14 @@ use App\Repositories\RunUrlReadRepository;
 
 final readonly class RunUrlsQuery
 {
-    public function __construct(private RunUrlReadRepository $urls) {}
+    public function __construct(
+        private RunUrlReadRepository $urls,
+    ) {
+    }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function __invoke(RunQueryInput $input, ScrapeRun $run): array
     {
         return ($this->urls)($input, $run);

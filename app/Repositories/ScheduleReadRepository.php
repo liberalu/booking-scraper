@@ -14,7 +14,9 @@ use Throwable;
 
 final class ScheduleReadRepository
 {
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function __invoke(): array
     {
         $now = Date::now('UTC');
@@ -44,15 +46,19 @@ final class ScheduleReadRepository
             })
             ->all();
 
-        return ['items' => $items];
+        return [
+            'items' => $items,
+        ];
     }
 
-    /** @return array{string|null, int|null} */
+    /**
+     * @return array{string|null, int|null}
+     */
     private function nextFiring(string $expression, Carbon $now): array
     {
         try {
             $next = Date::instance(
-                (new CronExpression($expression))->getNextRunDate($now)
+                (new CronExpression($expression))->getNextRunDate($now),
             )->utc();
         } catch (Throwable) {
             return [null, null];

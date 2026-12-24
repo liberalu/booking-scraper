@@ -10,6 +10,7 @@ use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\TestDatabase;
 
 final class CrawlerRetryRepositoryTest extends TestCase
 {
@@ -17,9 +18,8 @@ final class CrawlerRetryRepositoryTest extends TestCase
 
     protected function setUp(): void
     {
-        if (! self::$booted) {
-            Database::boot(getenv('TEST_DATABASE_URL')
-                ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test');
+        if (!self::$booted) {
+            Database::boot(TestDatabase::dsn());
             self::$booted = true;
         }
         DB::beginTransaction();
@@ -30,7 +30,7 @@ final class CrawlerRetryRepositoryTest extends TestCase
         DB::rollBack();
     }
 
-    public function test_a_transport_retry_updates_the_queue_and_timeline(): void
+    public function testATransportRetryUpdatesTheQueueAndTimeline(): void
     {
         $shopId = DB::table('shops')->insertGetId([
             'name' => 'retry-observability-test',
@@ -57,7 +57,7 @@ final class CrawlerRetryRepositoryTest extends TestCase
             'created_at' => Date::now('UTC'),
         ], 'id');
 
-        (new CrawlerRetryRepository)->record($runId, $url, 1, 503, null);
+        (new CrawlerRetryRepository())->record($runId, $url, 1, 503, null);
 
         self::assertSame(
             1,

@@ -10,13 +10,13 @@ use App\Parsers\IbibliotekaSearchParser;
 use App\Parsers\ProductParser;
 use App\Parsers\ScanUrlRewriter;
 
-/** @phpstan-import-type ParsedItem from CrawlerTypes */
+/**
+ * @phpstan-import-type ParsedItem from CrawlerTypes
+ */
 final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductParser, ScanUrlRewriter
 {
     private const string COVER_BASE = 'https://ibiblioteka.lt';
-
     private const string DETAIL_PATH = '/metis-api/bibliographic-records/public/';
-
     private const array ROLE_CODES = [
         '070' => 'author',
         '080' => 'author',
@@ -26,26 +26,29 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         '340' => 'editor',
         '220' => 'compiler',
     ];
-
     private const string PAGES = '/(\d+)\s*(?:p\b|psl\.)/u';
 
-    /** "173, [2] p.": the numbered pages, then the unnumbered ones. Some records spell p. or с. in Cyrillic. */
+    /**
+     * "173, [2] p.": the numbered pages, then the unnumbered ones. Some records spell p. or с. in Cyrillic.
+     */
     private const string PAGES_WITH_UNNUMBERED = '/(\d+)\]?(?:\s*,\s*\[?\d+\])*\s*[pрс]\b/u';
 
     private const string DURATION = '/\d+\s*(?:val|min|sek)\.?(?:[^)]*)/u';
-
     private const string YEAR = '/\b(1[89]\d{2}|20\d{2})\b/';
-
     private const string DIMENSIONS = '/(\d+)\s*cm/u';
-
     private const array AUDIO_KEYWORDS = ['mp3', 'audio', 'val.,', 'min.,'];
 
-    /** @return array{products: list<ParsedItem>, total: int|null} */
+    /**
+     * @return array{products: list<ParsedItem>, total: int|null}
+     */
     public static function parseSearchResponse(string $json): array
     {
         $data = json_decode($json, true);
-        if (! is_array($data)) {
-            return ['products' => [], 'total' => null];
+        if (!is_array($data)) {
+            return [
+                'products' => [],
+                'total' => null,
+            ];
         }
 
         $results = self::map($data['results'] ?? null);
@@ -62,7 +65,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             [$bookType, $bookFormat] = self::inferTypeAndFormat($item['publicationFormat'] ?? null, '');
 
             $products[] = [
-                'url' => self::COVER_BASE.self::DETAIL_PATH.$id,
+                'url' => self::COVER_BASE . self::DETAIL_PATH . $id,
                 'title' => self::nonEmptyString($item['titleView'] ?? null)
                     ?? self::nonEmptyString($item['titleFull'] ?? null),
                 'sku' => self::nonEmptyString($item['code'] ?? null),
@@ -76,32 +79,48 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             ];
         }
 
-        return ['products' => $products, 'total' => null];
+        return [
+            'products' => $products,
+            'total' => null,
+        ];
     }
 
-    /** @return array{products: list<ParsedItem>, total: int|null} */
+    /**
+     * @return array{products: list<ParsedItem>, total: int|null}
+     */
     public static function parseCategoryPage(string $json): array
     {
         return self::parseSearchResponse($json);
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function parseSitemapUrls(string $xml, ?callable $fetchChild = null): array
     {
         return [];
     }
 
-    /** @return array{url: string, headers: array<string, string>} */
+    /**
+     * @return array{url: string, headers: array<string, string>}
+     */
     public static function rewriteScanUrl(string $url): array
     {
-        return ['url' => $url, 'headers' => ['Accept' => 'application/json']];
+        return [
+            'url' => $url,
+            'headers' => [
+                'Accept' => 'application/json',
+            ],
+        ];
     }
 
-    /** @return ParsedItem */
+    /**
+     * @return ParsedItem
+     */
     public static function parseProductPage(string $json): array
     {
         $raw = json_decode($json, true);
-        if (! is_array($raw)) {
+        if (!is_array($raw)) {
             return self::emptyResult();
         }
 
@@ -127,7 +146,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
 
         $cover = self::nonEmptyString($raw['coverUrl'] ?? null);
         if ($cover !== null && str_starts_with($cover, '/')) {
-            $cover = self::COVER_BASE.$cover;
+            $cover = self::COVER_BASE . $cover;
         }
 
         $year = null;
@@ -138,7 +157,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
 
         $isbns = [];
         foreach (is_array($raw['isbn'] ?? null) ? $raw['isbn'] : [] as $rawIsbn) {
-            if (! is_string($rawIsbn) || $rawIsbn === '') {
+            if (!is_string($rawIsbn) || $rawIsbn === '') {
                 continue;
             }
             $cleaned = str_replace(['-', ' '], '', $rawIsbn);
@@ -182,7 +201,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             '_part_urls' => self::partUrls($raw),
             'is_book_product' => true,
             'book_score' => 5,
-            'book_score_reasons' => [['reason' => 'ibiblioteka_national_library']],
+            'book_score_reasons' => [[
+                'reason' => 'ibiblioteka_national_library',
+            ]],
             'data_source' => 'ibiblioteka',
             'libis_code' => self::nonEmptyString($raw['code'] ?? null),
             'title' => self::nonEmptyString($raw['title'] ?? null),
@@ -211,7 +232,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         ];
     }
 
-    /** The API sends a list of paragraphs; it used to send one string. */
+    /**
+     * The API sends a list of paragraphs; it used to send one string.
+     */
     private static function summary(mixed $summary): ?string
     {
         $paragraphs = array_filter(
@@ -240,7 +263,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
     private static function partUrls(array $raw): array
     {
         $parts = is_array($raw['parts'] ?? null) ? $raw['parts'] : [];
-        if (! self::boolean($raw['multipart'] ?? null) || $parts === []) {
+        if (!self::boolean($raw['multipart'] ?? null) || $parts === []) {
             return [];
         }
 
@@ -248,7 +271,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         foreach ($parts as $part) {
             $code = is_array($part) ? self::scalarString($part['code'] ?? null) : null;
             if ($code !== null && $code !== '') {
-                $urls[] = self::COVER_BASE.self::DETAIL_PATH.$code;
+                $urls[] = self::COVER_BASE . self::DETAIL_PATH . $code;
             }
         }
 
@@ -266,7 +289,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         $rolePosition = [];
 
         foreach (is_array($raw['authorViews'] ?? null) ? $raw['authorViews'] : [] as $view) {
-            if (! is_array($view)) {
+            if (!is_array($view)) {
                 continue;
             }
 
@@ -276,18 +299,23 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
                 continue;
             }
             $code = self::nonEmptyString($view['code'] ?? null);
-            $key = 'author|'.($code ?? $name);
+            $key = 'author|' . ($code ?? $name);
             if (isset($seen[$key])) {
                 continue;
             }
             $seen[$key] = true;
             $position = $rolePosition['author'] ?? 0;
-            $out[] = ['name' => $name, 'libis_code' => $code, 'role' => 'author', 'position' => $position];
+            $out[] = [
+                'name' => $name,
+                'libis_code' => $code,
+                'role' => 'author',
+                'position' => $position,
+            ];
             $rolePosition['author'] = $position + 1;
         }
 
         foreach (is_array($raw['persons'] ?? null) ? $raw['persons'] : [] as $person) {
-            if (! is_array($person)) {
+            if (!is_array($person)) {
                 continue;
             }
             $name = self::nonEmptyString($person['titleLt'] ?? null)
@@ -303,13 +331,18 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
                 if ($role === null) {
                     continue;
                 }
-                $key = $role.'|'.($code ?? $name);
+                $key = $role . '|' . ($code ?? $name);
                 if (isset($seen[$key])) {
                     continue;
                 }
                 $seen[$key] = true;
                 $position = $rolePosition[$role] ?? 0;
-                $out[] = ['name' => $name, 'libis_code' => $code, 'role' => $role, 'position' => $position];
+                $out[] = [
+                    'name' => $name,
+                    'libis_code' => $code,
+                    'role' => $role,
+                    'position' => $position,
+                ];
                 $rolePosition[$role] = $position + 1;
             }
         }
@@ -317,10 +350,12 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         return $out;
     }
 
-    /** @return array{int|null, string|null} */
+    /**
+     * @return array{int|null, string|null}
+     */
     private static function parsePublicationView(mixed $view): array
     {
-        if (! is_string($view) || $view === '') {
+        if (!is_string($view) || $view === '') {
             return [null, null];
         }
 
@@ -340,7 +375,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         return [$year, $publisher];
     }
 
-    /** @return array{string, string|null} */
+    /**
+     * @return array{string, string|null}
+     */
     private static function inferTypeAndFormat(mixed $pubFormat, string $physical): array
     {
         $lower = mb_strtolower($physical, 'UTF-8');
@@ -377,27 +414,47 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         return preg_match(self::DIMENSIONS, $physical, $m) === 1 ? "{$m[1]} cm" : null;
     }
 
-    /** @return ParsedItem */
+    /**
+     * @return ParsedItem
+     */
     private static function emptyResult(): array
     {
         return [
-            'title' => null, 'author' => null, 'isbn' => null, 'sku' => null,
-            'publisher' => null, 'year' => null, 'format' => null,
-            'price' => null, 'price_original' => null, 'in_stock' => null,
-            'image_url' => null, 'categories' => [], 'description' => null,
-            'pages' => null, 'cover_type' => null, 'duration' => null,
-            'narrator' => null, 'translator' => null, 'schema_types' => [],
-            'is_book_product' => false, 'book_score' => 0,
-            'book_score_reasons' => [], 'type' => 'book',
-            'planned_availability_date' => null, 'rating' => null,
+            'title' => null,
+            'author' => null,
+            'isbn' => null,
+            'sku' => null,
+            'publisher' => null,
+            'year' => null,
+            'format' => null,
+            'price' => null,
+            'price_original' => null,
+            'in_stock' => null,
+            'image_url' => null,
+            'categories' => [],
+            'description' => null,
+            'pages' => null,
+            'cover_type' => null,
+            'duration' => null,
+            'narrator' => null,
+            'translator' => null,
+            'schema_types' => [],
+            'is_book_product' => false,
+            'book_score' => 0,
+            'book_score_reasons' => [],
+            'type' => 'book',
+            'planned_availability_date' => null,
+            'rating' => null,
             'review_count' => null,
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     private static function map(mixed $value): array
     {
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return [];
         }
 
@@ -411,10 +468,12 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         return $map;
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * @return list<array<string, mixed>>
+     */
     private static function listOfMaps(mixed $value): array
     {
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return [];
         }
 

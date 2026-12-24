@@ -9,19 +9,19 @@ use App\Repositories\ShopRepository;
 use App\Services\MatchService;
 use App\Services\ValidateService;
 use App\Support\Database;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Throwable;
 
-final class ValidateBooks extends Command
-{
-    protected $signature = 'books:validate
+#[Description('Run catalogue data-quality validation')]
+#[Signature('books:validate
         {--shop=vaga}
         {--run-id=}
         {--match-first}
-        {--database=}';
-
-    protected $description = 'Run catalogue data-quality validation';
-
+        {--database=}')]
+final class ValidateBooks extends Command
+{
     public function __construct(
         private readonly ValidateService $validation,
         private readonly MatchService $matching,
@@ -55,11 +55,12 @@ final class ValidateBooks extends Command
         }
 
         $this->line(sprintf('validate %s (run %d)', $shopName, $runId));
+
         try {
             $counters = $this->validation->run($shop->id, $runId);
-        } catch (Throwable $exception) {
-            $lifecycle?->fail($exception);
-            $this->error($exception->getMessage());
+        } catch (Throwable $throwable) {
+            $lifecycle?->fail($throwable);
+            $this->error($throwable->getMessage());
 
             return self::FAILURE;
         }

@@ -9,7 +9,9 @@ use Illuminate\Validation\Rule;
 
 final class IssueQueryRequest extends ApiFormRequest
 {
-    /** @return array<string, list<mixed>> */
+    /**
+     * @return array<string, list<mixed>>
+     */
     public function rules(): array
     {
         return [

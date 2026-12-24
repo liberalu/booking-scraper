@@ -9,15 +9,22 @@ use App\Repositories\CronReadRepository;
 
 final readonly class CronQuery
 {
-    public function __construct(private CronReadRepository $jobs) {}
+    public function __construct(
+        private CronReadRepository $jobs,
+    ) {
+    }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function index(): array
     {
         return $this->jobs->index();
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function show(CronJob $job): array
     {
         return $this->jobs->show($job);

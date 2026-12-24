@@ -13,24 +13,27 @@ use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\TestDatabase;
 
 final class ValidateServiceGatesTest extends TestCase
 {
     private static ?Capsule $capsule = null;
-
     private int $shopId;
 
     protected function setUp(): void
     {
         self::$capsule ??= Database::boot(
-            getenv('TEST_DATABASE_URL')
-                ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test'
+            TestDatabase::dsn(),
         );
         DB::beginTransaction();
 
         $this->shopId = Shop::firstOrCreate(
-            ['name' => 'gates-test'],
-            ['base_url' => 'https://gates.test']
+            [
+                'name' => 'gates-test',
+            ],
+            [
+                'base_url' => 'https://gates.test',
+            ],
         )->id;
     }
 
@@ -39,7 +42,7 @@ final class ValidateServiceGatesTest extends TestCase
         DB::rollBack();
     }
 
-    public function test_no_check_fires_on_a_fully_delisted_shop(): void
+    public function testNoCheckFiresOnAFullyDelistedShop(): void
     {
 
         foreach ([1, 2] as $n) {
@@ -92,11 +95,11 @@ final class ValidateServiceGatesTest extends TestCase
         self::assertSame(
             [],
             $counters,
-            'a delisted row is not a data-quality problem — some check is missing its gate'
+            'a delisted row is not a data-quality problem — some check is missing its gate',
         );
     }
 
-    public function test_an_active_version_of_the_same_row_does_fire(): void
+    public function testAnActiveVersionOfTheSameRowDoesFire(): void
     {
 
         $id = DB::table('shop_books')->insertGetId([

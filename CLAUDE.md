@@ -53,7 +53,10 @@ make compose-up                               # postgres + dashboard + reaper (n
 make compose-up-scheduler                     # ...and the scheduler (STARTS CRAWLING)
 make test                                     # library + crawler + dashboard
 make test-offline                             # everything that needs no database
-make lint                                     # syntax, Pint, ECS, PHPStan/Larastan, Rector
+make lint                                     # syntax, PHPStan (app + tests, with phpat), ECS, Rector, ESLint, Prettier
+make lint-fix                                 # Rector, then ECS
+make test-mutate                              # Infection over app/ (floor: 74 % covered MSI); needs the pcov extension
+npx lefthook install                          # once per clone: pre-commit and pre-push checks
 make fixture-db                               # rebuild the fixture-only database
 make schema-gate                              # does database/schema still match the live schema?
 
@@ -461,8 +464,11 @@ of the run being left `running` for the reaper to find.
 ## Code Conventions
 
 - PHP 8.4 (roach-php caps there), `declare(strict_types=1)` in every file
-- `make lint` runs syntax checks, Pint, ECS, PHPStan/Larastan at max with strict rules, and Rector dry-run.
-- PHPStan runs at max with strict, deprecation, and disallowed-call rules. There is no baseline or ignored migration debt.
+- `make lint` runs syntax checks, PHPStan/Larastan, ECS (the only PHP formatter; Pint is gone) and Rector dry-run. The rule sets follow ordaze-backend.
+- PHPStan runs `app/` at max with strict, deprecation, and disallowed-call rules (`dd`, `dump`, `env()` outside `config/`). Tests run at level 6 through `phpstan-tests.neon`; raise it, never add a baseline.
+- `tests/Architecture/ArchitectureTest.php` holds the layer rules (phpat) and runs inside PHPStan, not PHPUnit. When one fails, move the code.
+- Tests get their database from `Tests\Support\TestDatabase::dsn()`, which gives every parallel Infection process its own one.
+- Rector's `unlink` → `File::delete` rule is off: the watchdog child has no facade root.
 - Commit directly on main (personal project, no branches)
 - Tests use real PostgreSQL (Docker on port 5433), not mocks
 - Items are plain arrays, validated by `ItemValidator` (`app/Crawler/ItemValidator.php`). It also scrubs invalid UTF-8: PostgreSQL rejects the whole row for one bad byte, and a book that cannot be persisted just goes stale — 23 vaga books did, for two months, because `Markdown::fromHtml` trimmed NBSP byte-wise and ate the lead byte of every `·`. Never `trim()` with a multibyte character in the list.

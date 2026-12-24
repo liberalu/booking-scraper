@@ -15,21 +15,27 @@ use Throwable;
 
 final readonly class ShopReadRepository
 {
-    public function __construct(
-        private DashboardStatisticsRepository $statistics = new DashboardStatisticsRepository,
-    ) {}
-
     private const array STRATEGY_ORDER = [
         'sitemap', 'categories', 'graphql', 'lupasearch', 'ibiblioteka_api', 'full_crawl',
     ];
 
-    /** @return array<string, mixed> */
+    public function __construct(
+        private DashboardStatisticsRepository $statistics = new DashboardStatisticsRepository(),
+    ) {
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public function index(): array
     {
         $statsByShop = $this->statistics->shopStatsByShop();
         $shops = Shop::with('latestScrapeRun')->get()->sortBy('name')->map(function (Shop $shop) use ($statsByShop): array {
             $stats = $statsByShop[$shop->id] ?? [
-                'shop_books' => 0, 'active' => 0, 'discovered_urls' => 0, 'prices' => 0,
+                'shop_books' => 0,
+                'active' => 0,
+                'discovered_urls' => 0,
+                'prices' => 0,
                 'issues' => 0,
             ];
             $last = $shop->latestScrapeRun;
@@ -48,26 +54,14 @@ final readonly class ShopReadRepository
             ];
         })->values()->all();
 
-        return ['shops' => $shops];
+        return [
+            'shops' => $shops,
+        ];
     }
 
-    /** @return list<string> */
-    private function strategies(string $shopName): array
-    {
-        try {
-            $config = Config::forShop($shopName);
-        } catch (Throwable) {
-
-            return [];
-        }
-
-        return array_values(array_filter(
-            self::STRATEGY_ORDER,
-            $config->hasStrategy(...)
-        ));
-    }
-
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function show(Shop $shop): array
     {
         $stats = $this->statistics->shopStats($shop->id);
@@ -76,7 +70,9 @@ final readonly class ShopReadRepository
             ->latest('started_at')
             ->limit(20)
             ->pluck('id')
-            ->map(static fn (mixed $id): int => DatabaseRow::from(['id' => $id])->int('id'))
+            ->map(static fn (mixed $id): int => DatabaseRow::from([
+                'id' => $id,
+            ])->int('id'))
             ->all());
         $runsById = ScrapeRun::whereIn('id', $runIds)->with('shop')->get()->keyBy('id');
         $runs = Collection::make($runIds)
@@ -109,12 +105,32 @@ final readonly class ShopReadRepository
                 rescrape: $rescrape[$run->id] ?? false,
             ))->all(),
 
-            'rate_settings' => $rateSettings === [] ? new stdClass : $rateSettings,
+            'rate_settings' => $rateSettings === [] ? new stdClass() : $rateSettings,
             'discover_strategies' => $this->strategies($shop->name),
         ];
     }
 
-    /** @return array{total: int, fields: array<string, array{missing: int, present: int}>} */
+    /**
+     * @return list<string>
+     */
+    private function strategies(string $shopName): array
+    {
+        try {
+            $config = Config::forShop($shopName);
+        } catch (Throwable) {
+
+            return [];
+        }
+
+        return array_values(array_filter(
+            self::STRATEGY_ORDER,
+            $config->hasStrategy(...),
+        ));
+    }
+
+    /**
+     * @return array{total: int, fields: array<string, array{missing: int, present: int}>}
+     */
     private function fieldStats(int $shopId): array
     {
         $row = DatabaseRow::from(DB::table('shop_books')
@@ -132,9 +148,15 @@ final readonly class ShopReadRepository
         $fields = [];
         foreach (['author', 'isbn', 'year', 'publisher', 'format', 'description', 'image_url'] as $field) {
             $missing = $row->int("{$field}_missing");
-            $fields[$field] = ['missing' => $missing, 'present' => $total - $missing];
+            $fields[$field] = [
+                'missing' => $missing,
+                'present' => $total - $missing,
+            ];
         }
 
-        return ['total' => $total, 'fields' => $fields];
+        return [
+            'total' => $total,
+            'fields' => $fields,
+        ];
     }
 }

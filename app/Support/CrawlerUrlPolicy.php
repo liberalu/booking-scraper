@@ -10,7 +10,9 @@ final class CrawlerUrlPolicy
 {
     public const int MAX_URLS = 5000;
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function parse(string $value, string $baseUrl): array
     {
         $urls = array_values(array_filter(
@@ -18,7 +20,7 @@ final class CrawlerUrlPolicy
             static fn (string $url): bool => $url !== '',
         ));
         if (count($urls) > self::MAX_URLS) {
-            throw new InvalidArgumentException('No more than '.self::MAX_URLS.' explicit URLs are allowed.');
+            throw new InvalidArgumentException('No more than ' . self::MAX_URLS . ' explicit URLs are allowed.');
         }
 
         foreach ($urls as $url) {
@@ -40,7 +42,7 @@ final class CrawlerUrlPolicy
         $host = strtolower(rtrim(is_string($parts['host'] ?? null) ? $parts['host'] : '', '.'));
         $baseHost = strtolower(rtrim(is_string($base['host'] ?? null) ? $base['host'] : '', '.'));
 
-        if (! in_array($scheme, ['http', 'https'], true) || $host === '' || $host !== $baseHost) {
+        if (!in_array($scheme, ['http', 'https'], true) || $host === '' || $host !== $baseHost) {
             throw new InvalidArgumentException("The crawl URL must use the configured shop host {$baseHost}.");
         }
         if (isset($parts['user']) || isset($parts['pass'])) {

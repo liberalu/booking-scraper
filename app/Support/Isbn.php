@@ -7,9 +7,7 @@ namespace App\Support;
 final class Isbn
 {
     private const string ISBN_13 = '/^97[89]\d{10}$/';
-
     private const string ISBN_10 = '/^\d{9}[\dXx]$/';
-
     private const array DOUBLE_PREFIXED = ['9789789', '9799789', '9789979', '9799979'];
 
     public static function normalize(?string $raw): string
@@ -58,9 +56,9 @@ final class Isbn
             if (in_array(substr($cleaned, 0, 3), ['978', '979'], true)) {
                 return null;
             }
-            $body = '978'.substr($cleaned, 0, 9);
+            $body = '978' . substr($cleaned, 0, 9);
 
-            return $body.((10 - self::checksum13($body) % 10) % 10);
+            return $body . ((10 - self::checksum13($body) % 10) % 10);
         }
 
         return null;
@@ -76,7 +74,7 @@ final class Isbn
             return strtoupper($cleaned);
         }
         if (preg_match(self::ISBN_13, $cleaned) === 1) {
-            if (! str_starts_with($cleaned, '978')) {
+            if (!str_starts_with($cleaned, '978')) {
                 return null;
             }
             $body = substr($cleaned, 3, 9);
@@ -86,7 +84,7 @@ final class Isbn
             }
             $check = (11 - $total % 11) % 11;
 
-            return $body.($check === 10 ? 'X' : (string) $check);
+            return $body . ($check === 10 ? 'X' : (string) $check);
         }
 
         return null;

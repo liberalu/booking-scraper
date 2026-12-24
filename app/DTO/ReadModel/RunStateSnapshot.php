@@ -12,9 +12,12 @@ final readonly class RunStateSnapshot
         public ?string $closeReason,
         public ?string $lastHeartbeat,
         public ?int $pid,
-    ) {}
+    ) {
+    }
 
-    /** @return array{status: string, finished_at: ?string, close_reason: ?string, last_heartbeat: ?string, pid: ?int} */
+    /**
+     * @return array{status: string, finished_at: ?string, close_reason: ?string, last_heartbeat: ?string, pid: ?int}
+     */
     public function toDatabaseValues(): array
     {
         return [

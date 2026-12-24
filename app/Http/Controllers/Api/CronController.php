@@ -11,7 +11,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class CronController
 {
-    public function __construct(private CronQuery $query) {}
+    public function __construct(
+        private CronQuery $query,
+    ) {
+    }
 
     public function index(): JsonResponse
     {

@@ -1,0 +1,23 @@
+pre-commit:
+  parallel: true
+  commands:
+    ecs:
+      glob: '*.php'
+      run: ${PHP:-/opt/homebrew/opt/php@8.4/bin/php} vendor/bin/ecs check --fix {staged_files}
+      stage_fixed: true
+    prettier:
+      glob: '{public/static/hifi/*,tools/build-frontend.mjs,eslint.config.js,package.json}'
+      run: npx prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    eslint:
+      glob: '{public/static/hifi/*.jsx,tools/*.mjs}'
+      run: npx eslint {staged_files}
+
+pre-push:
+  commands:
+    phpstan:
+      run: ${PHP:-/opt/homebrew/opt/php@8.4/bin/php} vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+    phpstan-tests:
+      run: ${PHP:-/opt/homebrew/opt/php@8.4/bin/php} vendor/bin/phpstan analyse -c phpstan-tests.neon --no-progress --memory-limit=1G
+    rector:
+      run: ${PHP:-/opt/homebrew/opt/php@8.4/bin/php} vendor/bin/rector process --dry-run --no-progress-bar

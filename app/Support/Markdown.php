@@ -20,9 +20,7 @@ final class Markdown
     private const string BLANKS = '[ \t\n\r\0\x0B\x{00A0}]';
 
     private const string BREAK = "  \n";
-
     private const array TRANSPARENT = ['div', 'span', 'u', 'body', 'html', 'font', 'small', 'sub', 'sup'];
-
     private const array BLOCKS = [
         'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'blockquote',
         'hr', 'pre', 'table', 'div',
@@ -33,7 +31,7 @@ final class Markdown
         if ($html === null || trim($html) === '') {
             return null;
         }
-        if (! str_contains($html, '<')) {
+        if (!str_contains($html, '<')) {
             $trimmed = trim($html);
 
             return $trimmed !== '' ? $trimmed : null;
@@ -41,18 +39,18 @@ final class Markdown
 
         $html = preg_replace('/<(?![a-zA-Z\/!?])/', '&lt;', $html) ?? $html;
 
-        $document = new DOMDocument;
+        $document = new DOMDocument();
 
         $previous = libxml_use_internal_errors(true);
         $document->loadHTML(
-            '<?xml encoding="UTF-8"?><div id="__root">'.$html.'</div>',
-            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD
+            '<?xml encoding="UTF-8"?><div id="__root">' . $html . '</div>',
+            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD,
         );
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
 
         $root = $document->getElementById('__root');
-        if (! $root instanceof DOMElement) {
+        if (!$root instanceof DOMElement) {
             $trimmed = trim(strip_tags($html));
 
             return $trimmed !== '' ? $trimmed : null;
@@ -76,7 +74,7 @@ final class Markdown
                 continue;
             }
             if ($out !== '' && (self::isBlock($child) || self::endsBlock($out))) {
-                $out = rtrim($out, "\n")."\n\n";
+                $out = rtrim($out, "\n") . "\n\n";
             }
             $out .= $rendered;
         }
@@ -100,7 +98,7 @@ final class Markdown
         if ($node instanceof DOMText) {
             return self::text($node->nodeValue ?? '');
         }
-        if (! $node instanceof DOMElement) {
+        if (!$node instanceof DOMElement) {
             return '';
         }
 
@@ -129,7 +127,7 @@ final class Markdown
     private static function text(string $value): string
     {
         $collapsed = preg_replace('/[ \t\r\n\f\x0B]+/u', ' ', $value) ?? $value;
-        if (trim($collapsed) === '' && ! str_contains($collapsed, "\u{00A0}")) {
+        if (trim($collapsed) === '' && !str_contains($collapsed, "\u{00A0}")) {
             return $collapsed === '' ? '' : ' ';
         }
 
@@ -147,7 +145,7 @@ final class Markdown
         $lead = self::ltrimBlanks($inner) !== $inner ? ' ' : '';
         $tail = self::rtrimBlanks($inner) !== $inner ? ' ' : '';
 
-        return $lead.$marker.$trimmed.$marker.$tail;
+        return $lead . $marker . $trimmed . $marker . $tail;
     }
 
     private static function block(string $inner): string
@@ -158,7 +156,7 @@ final class Markdown
             : self::pyTrim($inner);
         $trimmed = self::ltrimBlanks($trimmed);
 
-        return $trimmed === '' ? '' : $trimmed."\n\n";
+        return $trimmed === '' ? '' : $trimmed . "\n\n";
     }
 
     private static function pyTrim(string $text): string
@@ -168,12 +166,12 @@ final class Markdown
 
     private static function ltrimBlanks(string $text): string
     {
-        return preg_replace('/^'.self::BLANKS.'+/u', '', $text) ?? $text;
+        return preg_replace('/^' . self::BLANKS . '+/u', '', $text) ?? $text;
     }
 
     private static function rtrimBlanks(string $text): string
     {
-        return preg_replace('/'.self::BLANKS.'+$/u', '', $text) ?? $text;
+        return preg_replace('/' . self::BLANKS . '+$/u', '', $text) ?? $text;
     }
 
     private static function isBlank(string $text): bool
@@ -185,7 +183,7 @@ final class Markdown
     {
         $trimmed = self::pyTrim($inner);
 
-        return $trimmed === '' ? '' : str_repeat('#', $level).' '.$trimmed."\n\n";
+        return $trimmed === '' ? '' : str_repeat('#', $level) . ' ' . $trimmed . "\n\n";
     }
 
     private static function link(DOMElement $node): string
@@ -206,7 +204,7 @@ final class Markdown
             return '';
         }
 
-        return '!['.$node->getAttribute('alt')."]({$src})";
+        return '![' . $node->getAttribute('alt') . "]({$src})";
     }
 
     private static function list(DOMElement $node, bool $ordered): string
@@ -214,18 +212,18 @@ final class Markdown
         $lines = [];
         $index = 1;
         foreach ($node->childNodes as $child) {
-            if (! $child instanceof DOMElement || strtolower($child->nodeName) !== 'li') {
+            if (!$child instanceof DOMElement || strtolower($child->nodeName) !== 'li') {
                 continue;
             }
             $content = self::pyTrim(self::children($child));
             if ($content === '') {
                 continue;
             }
-            $lines[] = ($ordered ? "{$index}. " : '* ').$content;
+            $lines[] = ($ordered ? "{$index}. " : '* ') . $content;
             $index++;
         }
 
-        return $lines === [] ? '' : implode("\n", $lines)."\n\n";
+        return $lines === [] ? '' : implode("\n", $lines) . "\n\n";
     }
 
     private static function blockquote(string $inner): string
@@ -236,10 +234,10 @@ final class Markdown
         }
         $quoted = array_map(
             static fn (string $line): string => $line === '' ? '>' : "> {$line}",
-            explode("\n", $trimmed)
+            explode("\n", $trimmed),
         );
 
-        return implode("\n", $quoted)."\n\n";
+        return implode("\n", $quoted) . "\n\n";
     }
 
     private static function pre(DOMElement $node): string
@@ -269,13 +267,13 @@ final class Markdown
             return '';
         }
 
-        $lines = ['| '.implode(' | ', $rows[0]).' |'];
-        $lines[] = '| '.implode(' | ', array_fill(0, count($rows[0]), '---')).' |';
+        $lines = ['| ' . implode(' | ', $rows[0]) . ' |'];
+        $lines[] = '| ' . implode(' | ', array_fill(0, count($rows[0]), '---')) . ' |';
         foreach (array_slice($rows, 1) as $row) {
-            $lines[] = '| '.implode(' | ', $row).' |';
+            $lines[] = '| ' . implode(' | ', $row) . ' |';
         }
 
-        return implode("\n", $lines)."\n\n";
+        return implode("\n", $lines) . "\n\n";
     }
 
     private static function normaliseBlankLines(string $text): string

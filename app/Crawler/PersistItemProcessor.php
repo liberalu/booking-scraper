@@ -19,11 +19,14 @@ final class PersistItemProcessor implements ItemProcessorInterface
 {
     use Configurable;
 
-    public function __construct(private readonly CrawlerContext $context = new CrawlerContext) {}
+    public function __construct(
+        private readonly CrawlerContext $context = new CrawlerContext(),
+    ) {
+    }
 
     public function processItem(ItemInterface $item): ItemInterface
     {
-        if (! $this->context->persister() instanceof Persister) {
+        if (!$this->context->persister() instanceof Persister) {
             return $item;
         }
 
@@ -46,16 +49,16 @@ final class PersistItemProcessor implements ItemProcessorInterface
                     is_string($item->get('canonical_url')) ? $item->get('canonical_url') : null,
                 ),
             };
-        } catch (Throwable $e) {
+        } catch (Throwable $throwable) {
 
             $this->context->increment('failed');
             fwrite(STDERR, sprintf(
                 "  persist failed  %s  %s\n",
                 $url ?? '<missing-url>',
-                $e->getMessage(),
+                $throwable->getMessage(),
             ));
             if (isset($url) && ($kind ?? 'book') !== 'url') {
-                $this->context->markPersistFailed($this->string($item->get('queue_url'), $url), $e->getMessage());
+                $this->context->markPersistFailed($this->string($item->get('queue_url'), $url), $throwable->getMessage());
             }
         }
 
@@ -76,7 +79,9 @@ final class PersistItemProcessor implements ItemProcessorInterface
         $this->context->increment('non_product');
     }
 
-    /** @param ParsedItem $parsed */
+    /**
+     * @param ParsedItem $parsed
+     */
     private function persistCanonical(string $url, array $parsed): void
     {
 
@@ -108,7 +113,9 @@ final class PersistItemProcessor implements ItemProcessorInterface
         $this->context->increment('failed');
     }
 
-    /** @param ParsedItem $parsed */
+    /**
+     * @param ParsedItem $parsed
+     */
     private function persistBook(string $url, array $parsed, ?string $canonicalUrl = null): void
     {
         ['result' => $result] = $this->context->persister()?->persist(
@@ -123,7 +130,7 @@ final class PersistItemProcessor implements ItemProcessorInterface
 
     private function requiredString(mixed $value, string $field): string
     {
-        if (! is_string($value) || $value === '') {
+        if (!is_string($value) || $value === '') {
             throw new UnexpectedValueException("Crawler item has no {$field}.");
         }
 
@@ -140,10 +147,12 @@ final class PersistItemProcessor implements ItemProcessorInterface
         return is_int($value) ? $value : $default;
     }
 
-    /** @return ParsedItem */
+    /**
+     * @return ParsedItem
+     */
     private function parsed(mixed $value): array
     {
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return [];
         }
 
@@ -157,22 +166,27 @@ final class PersistItemProcessor implements ItemProcessorInterface
         return $parsed;
     }
 
-    /** @return list<BookScoreReason> */
+    /**
+     * @return list<BookScoreReason>
+     */
     private function scoreReasons(mixed $value): array
     {
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return [];
         }
 
         $reasons = [];
         foreach ($value as $reason) {
-            if (! is_array($reason)) {
+            if (!is_array($reason)) {
                 continue;
             }
             $key = $reason['key'] ?? null;
             $points = $reason['points'] ?? null;
             if (is_string($key) && is_int($points)) {
-                $reasons[] = ['key' => $key, 'points' => $points];
+                $reasons[] = [
+                    'key' => $key,
+                    'points' => $points,
+                ];
             }
         }
 

@@ -14,9 +14,7 @@ use RuntimeException;
 final class Database
 {
     private static ?Capsule $capsule = null;
-
     private static ?Application $container = null;
-
     private static ?string $bootedDsn = null;
 
     public static function boot(?string $dsn = null): Capsule
@@ -46,25 +44,6 @@ final class Database
         return $capsule;
     }
 
-    private static function ensureGlobalBindings(): void
-    {
-        if (! self::$capsule instanceof Capsule || ! self::$container instanceof Application) {
-            return;
-        }
-
-        $root = Facade::getFacadeApplication();
-        if ($root !== null && $root->bound('db')) {
-            return;
-        }
-
-        Facade::setFacadeApplication(self::$container);
-
-        Facade::clearResolvedInstances();
-        self::$capsule->setAsGlobal();
-
-        self::$capsule->bootEloquent();
-    }
-
     /**
      * @return array{driver: 'pgsql', host: string, port: int, database: string, username: string, password: string, charset: 'utf8', prefix: '', schema: 'public', sslmode: 'prefer'}
      */
@@ -90,6 +69,25 @@ final class Database
         self::$bootedDsn = null;
     }
 
+    private static function ensureGlobalBindings(): void
+    {
+        if (!self::$capsule instanceof Capsule || !self::$container instanceof Application) {
+            return;
+        }
+
+        $root = Facade::getFacadeApplication();
+        if ($root !== null && $root->bound('db')) {
+            return;
+        }
+
+        Facade::setFacadeApplication(self::$container);
+
+        Facade::clearResolvedInstances();
+        self::$capsule->setAsGlobal();
+
+        self::$capsule->bootEloquent();
+    }
+
     private static function dsnFromEnv(): string
     {
         $dsn = getenv('DATABASE_URL');
@@ -97,7 +95,7 @@ final class Database
             return $dsn;
         }
 
-        $defaultToml = dirname(__DIR__, 2).'/config/default.toml';
+        $defaultToml = dirname(__DIR__, 2) . '/config/default.toml';
         if (is_file($defaultToml)) {
             $decoded = Toml::decodeFile($defaultToml);
             $database = $decoded['database'] ?? null;
@@ -110,7 +108,7 @@ final class Database
         }
 
         throw new RuntimeException(
-            'No database URL: set DATABASE_URL or [database].url in config/default.toml'
+            'No database URL: set DATABASE_URL or [database].url in config/default.toml',
         );
     }
 
@@ -122,7 +120,7 @@ final class Database
 
         $normalized = preg_replace('/^([a-z]+)\+[a-z0-9]+:/i', '$1:', $dsn) ?? $dsn;
         $parts = parse_url($normalized);
-        if ($parts === false || ! isset($parts['host'])) {
+        if ($parts === false || !isset($parts['host'])) {
             throw new RuntimeException("Unparseable database URL: {$dsn}");
         }
 

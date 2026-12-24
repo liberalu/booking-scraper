@@ -12,7 +12,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class IssuesController
 {
-    public function __construct(private IssuesQuery $query) {}
+    public function __construct(
+        private IssuesQuery $query,
+    ) {
+    }
 
     public function index(IssueQueryRequest $request): JsonResponse
     {

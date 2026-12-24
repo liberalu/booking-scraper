@@ -8,12 +8,16 @@ use DateTimeInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
-/** Queue rows of finished runs: kept for the dashboard's history, nothing crawls from them. */
+/**
+ * Queue rows of finished runs: kept for the dashboard's history, nothing crawls from them.
+ */
 final class QueueHistoryRepository
 {
     private const int DELETE_BATCH_SIZE = 10000;
 
-    /** @return list<int> */
+    /**
+     * @return list<int>
+     */
     public function finishedRunIds(DateTimeInterface $before): array
     {
         $ids = [];
@@ -33,7 +37,9 @@ final class QueueHistoryRepository
         return $ids;
     }
 
-    /** @param list<int> $runIds */
+    /**
+     * @param list<int> $runIds
+     */
     public function queueRowCount(array $runIds): int
     {
         return DB::table('scrape_url_items')->whereIn('run_id', $runIds)->count();
@@ -52,7 +58,9 @@ final class QueueHistoryRepository
             ->count();
     }
 
-    /** In batches, so a crawl writing to the same table never waits behind one long delete. */
+    /**
+     * In batches, so a crawl writing to the same table never waits behind one long delete.
+     */
     public function deleteQueueRows(int $runId): int
     {
         $deleted = 0;

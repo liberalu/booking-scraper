@@ -17,10 +17,11 @@ final class CanonicalBookRepository
         'subjects', 'audience', 'libis_rating', 'libis_review_count',
         'source_url',
     ];
-
     private const array ARRAY_FIELDS = ['translated_from', 'udc_codes', 'subjects'];
 
-    /** @param array<string, mixed> $item */
+    /**
+     * @param array<string, mixed> $item
+     */
     public function upsert(array $item): int
     {
         return DB::transaction(function () use ($item): int {
@@ -99,10 +100,12 @@ final class CanonicalBookRepository
         });
     }
 
-    /** @return list<array{isbn: string, type: string}> */
+    /**
+     * @return list<array{isbn: string, type: string}>
+     */
     private function normalisedIsbns(mixed $entries): array
     {
-        if (! is_array($entries)) {
+        if (!is_array($entries)) {
             return [];
         }
         $out = [];
@@ -124,7 +127,7 @@ final class CanonicalBookRepository
             $opposite = strlen($normalised) === 13
                 ? Isbn::toIsbn10($normalised)
                 : Isbn::toIsbn13($normalised);
-            if ($opposite !== null && $opposite !== $normalised && ! isset($seen[$opposite])) {
+            if ($opposite !== null && $opposite !== $normalised && !isset($seen[$opposite])) {
                 $out[] = [
                     'isbn' => $opposite,
                     'type' => strlen($opposite) === 10 ? 'isbn10' : 'isbn13',
@@ -140,13 +143,15 @@ final class CanonicalBookRepository
     {
         DB::statement(
             'insert into book_isbns (book_id, isbn, isbn_type) values (?, ?, ?)'
-            .' on conflict (isbn) do update set book_id = excluded.book_id,'
-            .' isbn_type = excluded.isbn_type',
-            [$bookId, $isbn, $type]
+            . ' on conflict (isbn) do update set book_id = excluded.book_id,'
+            . ' isbn_type = excluded.isbn_type',
+            [$bookId, $isbn, $type],
         );
     }
 
-    /** @param array<string, mixed> $entry */
+    /**
+     * @param array<string, mixed> $entry
+     */
     private function upsertAuthor(int $bookId, array $entry): void
     {
         $name = $this->text($entry['name'] ?? null) ?? '';
@@ -176,18 +181,32 @@ final class CanonicalBookRepository
             DB::table('authors')
                 ->where('id', $authorId)
                 ->whereNull('libis_code')
-                ->update(['libis_code' => $libisCode]);
+                ->update([
+                    'libis_code' => $libisCode,
+                ]);
         }
 
         $role = $this->text($entry['role'] ?? null) ?? 'author';
-        $position = DatabaseRow::from(['position' => $entry['position'] ?? 0])->int('position');
+        $position = DatabaseRow::from([
+            'position' => $entry['position'] ?? 0,
+        ])->int('position');
         $existing = DB::table('book_authors')
-            ->where(['book_id' => $bookId, 'author_id' => $authorId, 'role' => $role])
+            ->where([
+                'book_id' => $bookId,
+                'author_id' => $authorId,
+                'role' => $role,
+            ])
             ->exists();
         if ($existing) {
             DB::table('book_authors')
-                ->where(['book_id' => $bookId, 'author_id' => $authorId, 'role' => $role])
-                ->update(['position' => $position]);
+                ->where([
+                    'book_id' => $bookId,
+                    'author_id' => $authorId,
+                    'role' => $role,
+                ])
+                ->update([
+                    'position' => $position,
+                ]);
         } else {
             DB::table('book_authors')->insert([
                 'book_id' => $bookId,
@@ -208,12 +227,14 @@ final class CanonicalBookRepository
             return $this->id($existing);
         }
 
-        return DB::table($table)->insertGetId([$column => $value], 'id');
+        return DB::table($table)->insertGetId([
+            $column => $value,
+        ], 'id');
     }
 
     private function text(mixed $value): ?string
     {
-        if (! is_string($value)) {
+        if (!is_string($value)) {
             return null;
         }
 
@@ -222,7 +243,7 @@ final class CanonicalBookRepository
 
     private function pgArray(mixed $value): ?string
     {
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return null;
         }
         $parts = [];
@@ -234,16 +255,18 @@ final class CanonicalBookRepository
             }
             $text = $this->text($element);
             if ($text !== null) {
-                $parts[] = '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $text).'"';
+                $parts[] = '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $text) . '"';
             }
         }
 
-        return '{'.implode(',', $parts).'}';
+        return '{' . implode(',', $parts) . '}';
     }
 
     private function id(mixed $value): ?int
     {
-        return DatabaseRow::from(['id' => $value])->nullableInt('id');
+        return DatabaseRow::from([
+            'id' => $value,
+        ])->nullableInt('id');
     }
 
     /**

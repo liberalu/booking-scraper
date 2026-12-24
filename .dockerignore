@@ -16,3 +16,4 @@ docs/
 monitoring/
 .claude/
 .github/
+build/

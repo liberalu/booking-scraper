@@ -15,7 +15,9 @@ final class IssueAggregateReadRepository
 {
     private const array LIFECYCLE_STATES = ['new', 'acknowledged', 'snoozed', 'resolved'];
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function groups(IssueQueryInput $input): array
     {
         $groupBy = $input->groupBy ?? 'type';
@@ -88,7 +90,9 @@ final class IssueAggregateReadRepository
         ];
     }
 
-    /** @return array<string, list<int>>|stdClass */
+    /**
+     * @return array<string, list<int>>|stdClass
+     */
     public function trend(IssueQueryInput $input): array|stdClass
     {
         $days = max(1, $input->days ?? 14);
@@ -116,7 +120,7 @@ final class IssueAggregateReadRepository
         foreach ($query->get() as $raw) {
             $row = DatabaseRow::from($raw);
             $type = $row->string('issue_type');
-            $byKey[$type.'|'.$row->string('day')] = $row->int('cnt');
+            $byKey[$type . '|' . $row->string('day')] = $row->int('cnt');
             $types[$type] = true;
         }
 
@@ -125,11 +129,11 @@ final class IssueAggregateReadRepository
             $series = [];
             for ($i = 0; $i < $days; $i++) {
                 $day = $start->copy()->addDays($i)->toDateString();
-                $series[] = $byKey[$type.'|'.$day] ?? 0;
+                $series[] = $byKey[$type . '|' . $day] ?? 0;
             }
             $result[$type] = $series;
         }
 
-        return $result === [] ? new stdClass : $result;
+        return $result === [] ? new stdClass() : $result;
     }
 }

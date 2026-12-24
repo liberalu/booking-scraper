@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 return [
-
     'defaults' => [
         'guard' => env('AUTH_GUARD', 'web'),
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
@@ -21,7 +20,6 @@ return [
             'driver' => 'eloquent',
             'model' => null,
         ],
-
     ],
 
     'passwords' => [
@@ -34,5 +32,4 @@ return [
     ],
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
-
 ];

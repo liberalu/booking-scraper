@@ -10,14 +10,21 @@ use App\Repositories\BookRepository;
 
 final readonly class CreateBookService
 {
-    public function __construct(private BookRepository $books) {}
+    public function __construct(
+        private BookRepository $books,
+    ) {
+    }
 
-    /** @return array{id: int, title: string} */
+    /**
+     * @return array{id: int, title: string}
+     */
     public function create(BookStoreInput $input): array
     {
         $title = trim($input->title);
         if ($title === '') {
-            throw ActionFailed::unprocessable(['detail' => 'title is required']);
+            throw ActionFailed::unprocessable([
+                'detail' => 'title is required',
+            ]);
         }
 
         $isbn = null;
@@ -51,7 +58,10 @@ final readonly class CreateBookService
             $input->year,
         );
 
-        return ['id' => $bookId, 'title' => $title];
+        return [
+            'id' => $bookId,
+            'title' => $title,
+        ];
     }
 
     private function normaliseIsbn(string $value): ?string

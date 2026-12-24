@@ -13,7 +13,9 @@ use Throwable;
 
 final class RunMutationRequest extends ApiFormRequest
 {
-    /** @return array<string, list<mixed>> */
+    /**
+     * @return array<string, list<mixed>>
+     */
     public function rules(): array
     {
         return [
@@ -29,26 +31,6 @@ final class RunMutationRequest extends ApiFormRequest
             'http_status_is_null' => ['sometimes', 'boolean'],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ];
-    }
-
-    private function validUrls(string $attribute, mixed $value, Closure $fail): void
-    {
-        if (! is_string($value) || trim($value) === '') {
-            return;
-        }
-
-        $shop = $this->input('shop');
-        if (! is_string($shop) || $shop === '') {
-            $fail('A shop is required when explicit URLs are supplied.');
-
-            return;
-        }
-
-        try {
-            CrawlerUrlPolicy::parse($value, Config::forShop($shop)->baseUrl());
-        } catch (Throwable $exception) {
-            $fail($exception->getMessage());
-        }
     }
 
     public function toDto(): RunMutationInput
@@ -68,5 +50,25 @@ final class RunMutationRequest extends ApiFormRequest
             httpStatusIsNull: $this->boolean('http_status_is_null'),
             note: $this->string('note')->toString(),
         );
+    }
+
+    private function validUrls(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (!is_string($value) || trim($value) === '') {
+            return;
+        }
+
+        $shop = $this->input('shop');
+        if (!is_string($shop) || $shop === '') {
+            $fail('A shop is required when explicit URLs are supplied.');
+
+            return;
+        }
+
+        try {
+            CrawlerUrlPolicy::parse($value, Config::forShop($shop)->baseUrl());
+        } catch (Throwable $throwable) {
+            $fail($throwable->getMessage());
+        }
     }
 }

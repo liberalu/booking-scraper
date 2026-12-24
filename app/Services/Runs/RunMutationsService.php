@@ -11,9 +11,14 @@ use App\Repositories\ScrapeRunRepository;
 
 final readonly class RunMutationsService
 {
-    public function __construct(private ScrapeRunRepository $runs) {}
+    public function __construct(
+        private ScrapeRunRepository $runs,
+    ) {
+    }
 
-    /** @return array{run_id: int, status: string} */
+    /**
+     * @return array{run_id: int, status: string}
+     */
     public function stop(ScrapeRun $run): array
     {
         $runId = $run->id;
@@ -21,39 +26,63 @@ final readonly class RunMutationsService
         if (in_array($run->status, ['running', 'paused'], true)) {
             $this->runs->requestStop($run);
 
-            return ['run_id' => $runId, 'status' => 'stopping'];
+            return [
+                'run_id' => $runId,
+                'status' => 'stopping',
+            ];
         }
 
-        return ['run_id' => $runId, 'status' => $run->status];
+        return [
+            'run_id' => $runId,
+            'status' => $run->status,
+        ];
     }
 
-    /** @return array{run_id: int, status: string} */
+    /**
+     * @return array{run_id: int, status: string}
+     */
     public function pause(ScrapeRun $run): array
     {
         $runId = $run->id;
         if ($run->status === 'running') {
             $this->runs->pause($run);
 
-            return ['run_id' => $runId, 'status' => 'paused'];
+            return [
+                'run_id' => $runId,
+                'status' => 'paused',
+            ];
         }
 
-        return ['run_id' => $runId, 'status' => $run->status];
+        return [
+            'run_id' => $runId,
+            'status' => $run->status,
+        ];
     }
 
-    /** @return array{run_id: int, status: string} */
+    /**
+     * @return array{run_id: int, status: string}
+     */
     public function resume(ScrapeRun $run): array
     {
         $runId = $run->id;
         if ($run->status === 'paused') {
             $this->runs->resume($run);
 
-            return ['run_id' => $runId, 'status' => 'running'];
+            return [
+                'run_id' => $runId,
+                'status' => 'running',
+            ];
         }
 
-        return ['run_id' => $runId, 'status' => $run->status];
+        return [
+            'run_id' => $runId,
+            'status' => $run->status,
+        ];
     }
 
-    /** @return array{acknowledged: int, run_id: int, error_reason: string|null, http_status: int|null} */
+    /**
+     * @return array{acknowledged: int, run_id: int, error_reason: string|null, http_status: int|null}
+     */
     public function ackFailures(RunMutationInput $input, ScrapeRun $run): array
     {
         $runId = $run->id;

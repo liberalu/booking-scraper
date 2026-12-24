@@ -6,11 +6,13 @@ namespace App\Discovery;
 
 final class QueryString
 {
-    /** @return array<string, string> */
+    /**
+     * @return array<string, string>
+     */
     public static function parse(string $url): array
     {
         $query = parse_url($url, PHP_URL_QUERY);
-        if (! is_string($query) || $query === '') {
+        if (!is_string($query) || $query === '') {
             return [];
         }
 

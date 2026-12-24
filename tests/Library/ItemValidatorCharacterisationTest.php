@@ -10,21 +10,10 @@ use PHPUnit\Framework\TestCase;
 
 final class ItemValidatorCharacterisationTest extends TestCase
 {
-    private function cases(): array
-    {
-        $path = __DIR__.'/../golden/validator_cases.json';
-        self::assertFileExists(
-            $path,
-            'run `make validator-diff FREEZE=1` while Python still exists'
-        );
-
-        return json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
-    }
-
-    public function test_every_frozen_case_still_behaves_the_same(): void
+    public function testEveryFrozenCaseStillBehavesTheSame(): void
     {
         foreach ($this->cases() as $case) {
-            $issues = new IssueBuffer;
+            $issues = new IssueBuffer();
             ['item' => $item, 'reject' => $reject] = ItemValidator::apply(
                 $case['item'],
                 $case['url'],
@@ -33,9 +22,8 @@ final class ItemValidatorCharacterisationTest extends TestCase
             );
 
             $actual = [
-
                 'item' => array_map(
-                    static fn (mixed $v): mixed => is_scalar($v) && ! is_string($v)
+                    static fn (mixed $v): mixed => is_scalar($v) && !is_string($v)
                         ? self::scalarToString($v)
                         : $v,
                     array_filter($item, static fn (mixed $v): bool => $v !== null),
@@ -47,24 +35,24 @@ final class ItemValidatorCharacterisationTest extends TestCase
             self::assertEquals(
                 $case['expected'],
                 $actual,
-                "validation behaviour changed for: {$case['label']}"
+                "validation behaviour changed for: {$case['label']}",
             );
         }
     }
 
-    public function test_the_corpus_is_intact(): void
+    public function testTheCorpusIsIntact(): void
     {
         $cases = $this->cases();
         self::assertGreaterThanOrEqual(46, count($cases));
 
         $issues = array_merge(...array_map(
             static fn (array $c): array => $c['expected']['issues'],
-            $cases
+            $cases,
         ));
         self::assertGreaterThanOrEqual(
             30,
             count($issues),
-            'the frozen cases must still exercise the checks, not just the happy path'
+            'the frozen cases must still exercise the checks, not just the happy path',
         );
 
         $kinds = array_unique(array_map(static fn (array $i): string => $i[0], $issues));
@@ -79,11 +67,29 @@ final class ItemValidatorCharacterisationTest extends TestCase
         }
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function cases(): array
+    {
+        $path = __DIR__ . '/../golden/validator_cases.json';
+        self::assertFileExists(
+            $path,
+            'run `make validator-diff FREEZE=1` while Python still exists',
+        );
+
+        return json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param array<int, array<string, string|null>> $issues
+     * @return array<mixed>
+     */
     private function sortedIssues(array $issues): array
     {
         $rows = array_map(
             static fn (array $i): array => [$i['issue'], $i['field'], $i['url'], $i['raw_value']],
-            $issues
+            $issues,
         );
         usort($rows, static fn (array $a, array $b): int => [$a[0], $a[1], $a[2], $a[3] ?? '']
             <=> [$b[0], $b[1], $b[2], $b[3] ?? '']);

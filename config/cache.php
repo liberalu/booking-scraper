@@ -5,11 +5,9 @@ declare(strict_types=1);
 use Illuminate\Support\Str;
 
 return [
-
     'default' => env('CACHE_STORE', 'database'),
 
     'stores' => [
-
         'array' => [
             'driver' => 'array',
             'serialize' => false,
@@ -42,9 +40,7 @@ return [
                 env('MEMCACHED_USERNAME'),
                 env('MEMCACHED_PASSWORD'),
             ],
-            'options' => [
-
-            ],
+            'options' => [],
             'servers' => [
                 [
                     'host' => env('MEMCACHED_HOST', '127.0.0.1'),
@@ -80,11 +76,9 @@ return [
                 'array',
             ],
         ],
-
     ],
 
-    'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')).'-cache-'),
+    'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')) . '-cache-'),
 
     'serializable_classes' => false,
-
 ];

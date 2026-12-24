@@ -12,7 +12,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class RunUrlsController
 {
-    public function __construct(private RunUrlsQuery $query) {}
+    public function __construct(
+        private RunUrlsQuery $query,
+    ) {
+    }
 
     public function __invoke(RunQueryRequest $request, ScrapeRun $run): JsonResponse
     {

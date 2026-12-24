@@ -24,13 +24,14 @@ final readonly class SerialScanner
         private int $shopId,
         private ?int $runId,
         private ?Watchdog $watchdog = null,
-        private CanonicalBookRepository $canonical = new CanonicalBookRepository,
-        private ProgressReporter $progress = new ProgressReporter,
-        private CrawlerQueueRepository $queue = new CrawlerQueueRepository,
-        private DiscoveredUrlRepository $urls = new DiscoveredUrlRepository,
-        private IssueBuffer $issues = new IssueBuffer,
+        private CanonicalBookRepository $canonical = new CanonicalBookRepository(),
+        private ProgressReporter $progress = new ProgressReporter(),
+        private CrawlerQueueRepository $queue = new CrawlerQueueRepository(),
+        private DiscoveredUrlRepository $urls = new DiscoveredUrlRepository(),
+        private IssueBuffer $issues = new IssueBuffer(),
         private ?FlareSolverr $flareSolverr = null,
-    ) {}
+    ) {
+    }
 
     /**
      * @param  iterable<string>  $urls
@@ -51,15 +52,18 @@ final readonly class SerialScanner
 
         $parser = ParserRegistry::for($this->shop);
         $tally = [
-            'added' => 0, 'updated' => 0, 'canonical' => 0,
-            'non_product' => 0, 'failed' => 0,
+            'added' => 0,
+            'updated' => 0,
+            'canonical' => 0,
+            'non_product' => 0,
+            'failed' => 0,
         ];
         $delayMicroseconds = (int) ($this->config->downloadDelay() * 1_000_000);
         $first = true;
 
         try {
             foreach ($urls as $url) {
-                if (! $first && $delayMicroseconds > 0) {
+                if (!$first && $delayMicroseconds > 0) {
                     Sleep::usleep($delayMicroseconds);
                 }
                 $first = false;
@@ -100,7 +104,7 @@ final readonly class SerialScanner
                 }
 
                 $title = $parsed['title'] ?? null;
-                if (! is_string($title) || trim($title) === '') {
+                if (!is_string($title) || trim($title) === '') {
                     $this->issues->add('missing_title', 'title', $url, 'product page parsed without a title');
                     $tally['failed']++;
 
@@ -109,7 +113,9 @@ final readonly class SerialScanner
 
                 if (($parsed['_emit_as'] ?? null) === 'book') {
                     try {
-                        $this->canonical->upsert($parsed + ['source_url' => $url]);
+                        $this->canonical->upsert($parsed + [
+                            'source_url' => $url,
+                        ]);
                         $tally['canonical']++;
                     } catch (Throwable $e) {
                         $tally['failed']++;
@@ -140,21 +146,26 @@ final readonly class SerialScanner
         return $tally;
     }
 
-    /** @param array<string, mixed> $parsed */
+    /**
+     * @param array<string, mixed> $parsed
+     */
     private function markNonProduct(string $url, array $parsed): void
     {
         $score = $parsed['book_score'] ?? 0;
         $reasons = [];
         foreach (is_array($parsed['book_score_reasons'] ?? null) ? $parsed['book_score_reasons'] : [] as $reason) {
             if (is_array($reason) && is_string($reason['key'] ?? null) && is_int($reason['points'] ?? null)) {
-                $reasons[] = ['key' => $reason['key'], 'points' => $reason['points']];
+                $reasons[] = [
+                    'key' => $reason['key'],
+                    'points' => $reason['points'],
+                ];
             }
         }
 
         try {
             $this->urls->markNonProduct($this->shopId, $url, $this->runId, is_int($score) ? $score : 0, $reasons);
-        } catch (Throwable $e) {
-            fwrite(STDERR, sprintf("  classification failed  %s  %s\n", $url, $e->getMessage()));
+        } catch (Throwable $throwable) {
+            fwrite(STDERR, sprintf("  classification failed  %s  %s\n", $url, $throwable->getMessage()));
         }
     }
 
@@ -177,10 +188,11 @@ final readonly class SerialScanner
         if ($this->runId !== null) {
             $this->queue->markFailed($this->runId, $url, FailureReason::fetch($httpStatus), $httpStatus, $detail);
         }
+
         try {
             $this->urls->recordFetchFailure($this->shopId, $url, $httpStatus, $this->runId);
-        } catch (Throwable $e) {
-            fwrite(STDERR, sprintf("  failure count update failed  %s  %s\n", $url, $e->getMessage()));
+        } catch (Throwable $throwable) {
+            fwrite(STDERR, sprintf("  failure count update failed  %s  %s\n", $url, $throwable->getMessage()));
         }
     }
 

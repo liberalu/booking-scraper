@@ -40,45 +40,49 @@ final class RunFailsafeRepository
                 'update scrape_runs
                     set status = ?, finished_at = now(), close_reason = ?,
                         resumable_after_failure = ?
-                  where id = ?'
+                  where id = ?',
             );
 
             $update->execute([$status, $reason, (int) $resumableAfterFailure, $runId]);
 
             $event = $pdo->prepare(
                 'insert into scrape_run_events (run_id, event_type, created_at, actor, payload)
-                 values (?, ?, now(), ?, ?::jsonb)'
+                 values (?, ?, now(), ?, ?::jsonb)',
             );
             $event->execute([
                 $runId,
                 $status === 'failed' ? RunEvent::FAILED : RunEvent::COMPLETED,
                 RunEvent::ACTOR_SYSTEM,
-                json_encode(['reason' => $reason], JSON_THROW_ON_ERROR),
+                json_encode([
+                    'reason' => $reason,
+                ], JSON_THROW_ON_ERROR),
             ]);
 
             return true;
-        } catch (Throwable $e) {
+        } catch (Throwable $throwable) {
             fwrite(STDERR, sprintf(
                 "  finalize failed for run %d (%s): %s\n",
                 $runId,
                 $reason,
-                $e->getMessage()
+                $throwable->getMessage(),
             ));
 
             return false;
         }
     }
 
-    /** @param array<string, mixed>|null $payload */
+    /**
+     * @param array<string, mixed>|null $payload
+     */
     public function recordEvent(
         int $runId,
         string $eventType,
         ?array $payload = null,
         string $actor = RunEvent::ACTOR_SYSTEM,
     ): void {
-        if (! in_array($eventType, RunEvent::ALL, true)) {
+        if (!in_array($eventType, RunEvent::ALL, true)) {
             throw new InvalidArgumentException(
-                "unknown scrape run event_type: '{$eventType}'"
+                "unknown scrape run event_type: '{$eventType}'",
             );
         }
         DB::table('scrape_run_events')->insert([
@@ -101,11 +105,13 @@ final class RunFailsafeRepository
                 'pgsql:host=%s;port=%d;dbname=%s',
                 $config['host'],
                 $config['port'],
-                $config['database']
+                $config['database'],
             ),
             $config['username'],
             $config['password'],
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+            [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            ],
         );
     }
 }

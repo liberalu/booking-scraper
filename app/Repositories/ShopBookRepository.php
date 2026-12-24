@@ -38,13 +38,16 @@ final readonly class ShopBookRepository
     private const array TRACKED_FIELDS = ['url', 'title'];
 
     public function __construct(
-        private LoggerInterface $logger = new NullLogger,
-        private ShopBookRelationsRepository $relations = new ShopBookRelationsRepository,
-    ) {}
+        private LoggerInterface $logger = new NullLogger(),
+        private ShopBookRelationsRepository $relations = new ShopBookRelationsRepository(),
+    ) {
+    }
 
     public function unlinkCanonical(ShopBook $shopBook): void
     {
-        ShopBook::whereKey($shopBook->getKey())->update(['book_id' => null]);
+        ShopBook::whereKey($shopBook->getKey())->update([
+            'book_id' => null,
+        ]);
     }
 
     /**
@@ -71,14 +74,32 @@ final readonly class ShopBookRepository
             : $this->create($shopId, $url, $title, $data, $properties, $runId, $now);
     }
 
-    /** A book row keyed by a URL the shop now declares an alias of $keepId's page. */
+    /**
+     * A book row keyed by a URL the shop now declares an alias of $keepId's page.
+     */
     public function delistAliases(int $shopId, string $aliasUrl, int $keepId): int
     {
         return ShopBook::where('shop_id', $shopId)
             ->where('url', UrlUtils::normalize($aliasUrl))
             ->where('id', '!=', $keepId)
             ->where('is_active', true)
-            ->update(['is_active' => false, 'inactive_since' => Date::now('UTC')]);
+            ->update([
+                'is_active' => false,
+                'inactive_since' => Date::now('UTC'),
+            ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function splitAuthors(?string $raw): array
+    {
+        return ShopBookRelationsRepository::splitAuthors($raw);
+    }
+
+    public static function normalizeAuthor(string $name): string
+    {
+        return ShopBookRelationsRepository::normalizeAuthor($name);
     }
 
     private function locate(int $shopId, string $url, ?string $sku): ?ShopBook
@@ -94,15 +115,15 @@ final readonly class ShopBookRepository
             if ($urlOwner !== null && $urlOwner->id !== $shopBook->id) {
                 $this->logger->warning(
                     'upsert_shop_book: stale SKU {sku} detached from shop_book {stale} '
-                    .'(url={staleUrl}) — URL {url} already owned by shop_book {owner}. '
-                    .'Likely cause: shop reassigned slug after wrong slug was scraped.',
+                    . '(url={staleUrl}) — URL {url} already owned by shop_book {owner}. '
+                    . 'Likely cause: shop reassigned slug after wrong slug was scraped.',
                     [
                         'sku' => $sku,
                         'stale' => $shopBook->id,
                         'staleUrl' => $shopBook->url,
                         'url' => $url,
                         'owner' => $urlOwner->id,
-                    ]
+                    ],
                 );
                 $shopBook->sku = null;
                 $shopBook->save();
@@ -127,7 +148,7 @@ final readonly class ShopBookRepository
         ?int $runId,
         Carbon $now,
     ): UpsertResult {
-        $shopBook = new ShopBook;
+        $shopBook = new ShopBook();
         $shopBook->shop_id = $shopId;
         $shopBook->url = $url;
         $shopBook->title = $title;
@@ -282,7 +303,9 @@ final readonly class ShopBookRepository
         return new UpsertResult($shopBook, false, $oldPrice, $changes);
     }
 
-    /** Listing pages cut long titles ("Ilgas pavadin..."); the product page has the whole one. */
+    /**
+     * Listing pages cut long titles ("Ilgas pavadin..."); the product page has the whole one.
+     */
     private function isCutFrom(string $title, string $full): bool
     {
         $stem = preg_replace('/\s*(?:\.{3}|…)$/u', '', $title);
@@ -294,7 +317,9 @@ final readonly class ShopBookRepository
             && str_starts_with($full, $stem);
     }
 
-    /** @return list<array{field: string, old: string|null, new: string|null}> */
+    /**
+     * @return list<array{field: string, old: string|null, new: string|null}>
+     */
     private function guardIsbnDrift(ShopBook $shopBook, ?string $isbn, ?string $oldIsbn): array
     {
         if ($isbn === null || $shopBook->book_id === null || $isbn === $oldIsbn) {
@@ -316,17 +341,6 @@ final readonly class ShopBookRepository
         $shopBook->match_status = 'unmatched';
 
         return $changes;
-    }
-
-    /** @return list<string> */
-    public static function splitAuthors(?string $raw): array
-    {
-        return ShopBookRelationsRepository::splitAuthors($raw);
-    }
-
-    public static function normalizeAuthor(string $name): string
-    {
-        return ShopBookRelationsRepository::normalizeAuthor($name);
     }
 
     /**
@@ -353,7 +367,9 @@ final readonly class ShopBookRepository
         ]);
     }
 
-    /** @return array{field: string, old: string|null, new: string|null} */
+    /**
+     * @return array{field: string, old: string|null, new: string|null}
+     */
     private function change(string $field, mixed $old, mixed $new): array
     {
         return [
@@ -422,7 +438,9 @@ final readonly class ShopBookRepository
         return $normalized;
     }
 
-    /** @return numeric-string|null */
+    /**
+     * @return numeric-string|null
+     */
     private function numericString(mixed $value): ?string
     {
         if ($value === null) {
@@ -438,13 +456,15 @@ final readonly class ShopBookRepository
         return null;
     }
 
-    /** @return list<string>|null */
+    /**
+     * @return list<string>|null
+     */
     private function stringList(mixed $value): ?array
     {
         if ($value === null) {
             return null;
         }
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return [];
         }
 

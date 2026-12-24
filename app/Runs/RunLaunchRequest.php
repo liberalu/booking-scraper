@@ -25,7 +25,7 @@ final readonly class RunLaunchRequest
         if ($this->shop === '') {
             throw new InvalidArgumentException('A shop is required to launch a run');
         }
-        if (! in_array($this->mode, ['delta', 'full', 'sample'], true)) {
+        if (!in_array($this->mode, ['delta', 'full', 'sample'], true)) {
             throw new InvalidArgumentException("Unknown scan mode: {$this->mode}");
         }
         if ($this->adoptRunId !== null && $this->phase !== RunPhase::Scan) {

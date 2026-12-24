@@ -14,8 +14,9 @@ final readonly class RunFinisherRepository
     private const array NON_TERMINAL = ['running', 'stopping', 'paused'];
 
     public function __construct(
-        private RunFailsafeRepository $failsafe = new RunFailsafeRepository,
-    ) {}
+        private RunFailsafeRepository $failsafe = new RunFailsafeRepository(),
+    ) {
+    }
 
     public function finish(
         int $runId,
@@ -50,7 +51,7 @@ final readonly class RunFinisherRepository
             }
             DB::table('scrape_runs')->where('id', $runId)->update($fields);
 
-            if (! $wasNonTerminal) {
+            if (!$wasNonTerminal) {
                 return true;
             }
 
@@ -93,7 +94,10 @@ final readonly class RunFinisherRepository
         $now = Date::now('UTC');
         DB::table('scrape_url_items')
             ->whereIn('id', $items->pluck('id')->all())
-            ->update(['status' => 'failed', 'done_at' => $now]);
+            ->update([
+                'status' => 'failed',
+                'done_at' => $now,
+            ]);
 
         DB::table('scrape_failures')->insert($items->map(
             static fn ($item): array => [
@@ -107,7 +111,7 @@ final readonly class RunFinisherRepository
                 'http_status' => null,
                 'error_detail' => FailureReason::RUN_ABORTED,
                 'lifecycle_state' => 'new',
-            ]
+            ],
         )->all());
 
         return $items->count();
@@ -124,7 +128,9 @@ final readonly class RunFinisherRepository
             ->where('run_id', $runId)
             ->whereIn('error_reason', [FailureReason::RUN_ABORTED, FailureReason::STUCK_IN_PROCESSING])
             ->where('lifecycle_state', 'new')
-            ->update(['lifecycle_state' => 'resolved']);
+            ->update([
+                'lifecycle_state' => 'resolved',
+            ]);
     }
 
     private function recordFailureIssue(int $runId, int $shopId, string $reason): void

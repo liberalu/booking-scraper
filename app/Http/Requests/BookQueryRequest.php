@@ -8,7 +8,9 @@ use App\DTO\Request\BookQueryInput;
 
 final class BookQueryRequest extends ApiFormRequest
 {
-    /** @return array<string, list<string>> */
+    /**
+     * @return array<string, list<string>>
+     */
     public function rules(): array
     {
         return [

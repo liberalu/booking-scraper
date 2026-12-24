@@ -11,50 +11,36 @@ use App\Parsers\ProductParser;
 use App\Support\CoverType;
 use App\Support\Isbn;
 
-/** @phpstan-import-type ParsedItem from CrawlerTypes */
+/**
+ * @phpstan-import-type ParsedItem from CrawlerTypes
+ */
 final class Parser implements DiscoveryParser, ProductParser
 {
     private const string BASE_URL = 'https://www.humanitas.lt';
-
     private const string PRODUCT_ANCHOR = '/<a\b(?=[^>]*\bclass="[^"]*\bbook-item\b[^"]*")[^>]*\bhref="([^"]+)"/i';
-
     private const string CARD_OPENING = '/<a\b(?=[^>]*\bclass="[^"]*\bbook-item\b[^"]*")[^>]*\bhref="([^"]+)"[^>]*>/si';
-
     private const string LANG_LITHUANIAN = 'Lietuvių';
-
     private const string TITLE_SUFFIX = '/\s*-\s*Humanitas\s*$/i';
-
     private const string BOOK_INFO_BLOCK = '/<div\s+class="book-info">(.*?)<\/div>/si';
-
     private const string BOOK_INFO_ROW = '/<b>\s*([^<]+?)\s*:?\s*<\/b>\s*([^<]+?)\s*(?:<br|<b>|<\/div>)/si';
-
     private const string PRICE = '/([\d ]+[.,]\d+)\s*€/u';
-
     private const string SCRIPT_BLOCK = '/<script\b.*?<\/script>/si';
-
     private const string OOS_PRICE_HIDDEN = '/<div\s+class="cart-price\s+price-hidden\b/i';
-
     private const string OOS_CART_DISABLED = '/<a\b[^>]*\bclass="[^"]*\bext_button\b[^"]*\bdisabled\b/i';
-
     private const string CART_PRICE_BLOCK_OPEN = '/<div\s+class="cart-price[^"]*"[^>]*>/i';
-
     private const string PRICE_CONTAINER = '/<div\s+class="price-container"/i';
-
     private const string CARD_TITLE = '/<div\s+class="title"[^>]*>\s*([^<]+?)\s*<\/div>/i';
-
     private const string CARD_AUTHOR = '/<div\s+class="author"[^>]*>\s*([^<]+?)\s*<\/div>/i';
-
     private const string CARD_PRICE_PAIR = '/<div\s+class="price-container"[^>]*>\s*'
-        .'<div\s+class="discount"[^>]*>\s*([^<]+?)\s*<\/div>\s*'
-        .'<div\s+class="price"[^>]*>\s*([^<]+?)\s*<\/div>/si';
-
+        . '<div\s+class="discount"[^>]*>\s*([^<]+?)\s*<\/div>\s*'
+        . '<div\s+class="price"[^>]*>\s*([^<]+?)\s*<\/div>/si';
     private const string CARD_SINGLE_PRICE = '/<div\s+class="price"[^>]*>\s*([\d ]+[.,]\d+\s*€)\s*<\/div>/i';
-
     private const string CARD_IMG = '/<img\s[^>]*\bsrc="([^"]+)"/i';
-
     private const int CART_PRICE_WINDOW = 600;
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function parseSitemapUrls(string $html, ?callable $fetchChild = null): array
     {
         preg_match_all(self::PRODUCT_ANCHOR, $html, $matches);
@@ -70,7 +56,9 @@ final class Parser implements DiscoveryParser, ProductParser
         return $out;
     }
 
-    /** @return array{products: list<ParsedItem>, total: int|null} */
+    /**
+     * @return array{products: list<ParsedItem>, total: int|null}
+     */
     public static function parseCategoryPage(string $html): array
     {
         preg_match_all(self::CARD_OPENING, $html, $openings, PREG_OFFSET_CAPTURE | PREG_SET_ORDER);
@@ -86,7 +74,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
             $product = self::parseCard(
                 $opening[1][0],
-                substr($html, $bodyStart, $bodyEnd - $bodyStart)
+                substr($html, $bodyStart, $bodyEnd - $bodyStart),
             );
             if ($product === null || isset($seen[$product['url']])) {
                 continue;
@@ -95,68 +83,43 @@ final class Parser implements DiscoveryParser, ProductParser
             $products[] = $product;
         }
 
-        return ['products' => $products, 'total' => null];
-    }
-
-    /**
-     * @return array{
-     *     url: string,
-     *     title?: string|null,
-     *     author?: string|null,
-     *     price?: string|null,
-     *     price_original?: string|null,
-     *     image_url?: string|null,
-     *     in_stock?: bool
-     * }|null
-     */
-    private static function parseCard(string $href, string $body): ?array
-    {
-        $url = self::canonicalProductUrl($href);
-        if ($url === null) {
-            return null;
-        }
-
-        $title = preg_match(self::CARD_TITLE, $body, $m) === 1 ? self::unescape($m[1]) : null;
-        if ($title === null) {
-
-            return ['url' => $url];
-        }
-
-        $price = null;
-        $priceOriginal = null;
-        if (preg_match(self::CARD_PRICE_PAIR, $body, $pair) === 1) {
-            $price = self::parsePrice($pair[1]);
-            $priceOriginal = self::parsePrice($pair[2]);
-        } elseif (preg_match(self::CARD_SINGLE_PRICE, $body, $single) === 1) {
-
-            $price = self::parsePrice($single[1]);
-        }
-
         return [
-            'url' => $url,
-            'title' => $title,
-            'author' => preg_match(self::CARD_AUTHOR, $body, $a) === 1 ? self::unescape($a[1]) : null,
-            'price' => $price,
-            'price_original' => $priceOriginal,
-            'image_url' => preg_match(self::CARD_IMG, $body, $img) === 1 ? $img[1] : null,
-
-            'in_stock' => true,
+            'products' => $products,
+            'total' => null,
         ];
     }
 
-    /** @return ParsedItem */
+    /**
+     * @return ParsedItem
+     */
     public static function parseProductPage(string $html): array
     {
         $data = [
-            'title' => null, 'description' => null, 'price' => null,
-            'price_original' => null, 'in_stock' => null, 'isbn' => null,
-            'sku' => null, 'publisher' => null, 'image_url' => null,
-            'categories' => [], 'year' => null, 'pages' => null,
-            'author' => null, 'cover_type' => null, 'format' => null,
-            'duration' => null, 'narrator' => null, 'translator' => null,
-            'schema_types' => [], 'is_book_product' => false, 'book_score' => 0,
-            'book_score_reasons' => [], 'type' => 'book',
-            'planned_availability_date' => null, 'rating' => null,
+            'title' => null,
+            'description' => null,
+            'price' => null,
+            'price_original' => null,
+            'in_stock' => null,
+            'isbn' => null,
+            'sku' => null,
+            'publisher' => null,
+            'image_url' => null,
+            'categories' => [],
+            'year' => null,
+            'pages' => null,
+            'author' => null,
+            'cover_type' => null,
+            'format' => null,
+            'duration' => null,
+            'narrator' => null,
+            'translator' => null,
+            'schema_types' => [],
+            'is_book_product' => false,
+            'book_score' => 0,
+            'book_score_reasons' => [],
+            'type' => 'book',
+            'planned_availability_date' => null,
+            'rating' => null,
             'review_count' => null,
         ];
 
@@ -207,7 +170,7 @@ final class Parser implements DiscoveryParser, ProductParser
                 $looksLikeDimensions = preg_match('/^\s*\d+(?:[.,]\d+)?\s*[xX×]\s*\d+/u', $cover) === 1;
                 $isPlaceholder = mb_strtolower(trim($cover), 'UTF-8') === 'pasirinkite';
 
-                if (! $looksLikeDimensions && ! $isPlaceholder) {
+                if (!$looksLikeDimensions && !$isPlaceholder) {
                     $data['cover_type'] = $cover;
                     $data['format'] = CoverType::toFormat($cover);
                 } elseif ($looksLikeDimensions) {
@@ -247,22 +210,76 @@ final class Parser implements DiscoveryParser, ProductParser
         return $data;
     }
 
-    /** @return list<array{url: string}> */
+    /**
+     * @return list<array{url: string}>
+     */
     public static function parseIndexPage(string $html): array
     {
         return array_map(
-            static fn (string $url): array => ['url' => $url],
-            self::parseSitemapUrls($html)
+            static fn (string $url): array => [
+                'url' => $url,
+            ],
+            self::parseSitemapUrls($html),
         );
     }
 
-    /** @return array{string|null, string|null, bool} */
+    /**
+     * @return array{
+     *     url: string,
+     *     title?: string|null,
+     *     author?: string|null,
+     *     price?: string|null,
+     *     price_original?: string|null,
+     *     image_url?: string|null,
+     *     in_stock?: bool
+     * }|null
+     */
+    private static function parseCard(string $href, string $body): ?array
+    {
+        $url = self::canonicalProductUrl($href);
+        if ($url === null) {
+            return null;
+        }
+
+        $title = preg_match(self::CARD_TITLE, $body, $m) === 1 ? self::unescape($m[1]) : null;
+        if ($title === null) {
+
+            return [
+                'url' => $url,
+            ];
+        }
+
+        $price = null;
+        $priceOriginal = null;
+        if (preg_match(self::CARD_PRICE_PAIR, $body, $pair) === 1) {
+            $price = self::parsePrice($pair[1]);
+            $priceOriginal = self::parsePrice($pair[2]);
+        } elseif (preg_match(self::CARD_SINGLE_PRICE, $body, $single) === 1) {
+
+            $price = self::parsePrice($single[1]);
+        }
+
+        return [
+            'url' => $url,
+            'title' => $title,
+            'author' => preg_match(self::CARD_AUTHOR, $body, $a) === 1 ? self::unescape($a[1]) : null,
+            'price' => $price,
+            'price_original' => $priceOriginal,
+            'image_url' => preg_match(self::CARD_IMG, $body, $img) === 1 ? $img[1] : null,
+
+            'in_stock' => true,
+        ];
+    }
+
+    /**
+     * @return array{string|null, string|null, bool}
+     */
     private static function extractPricePair(string $html): array
     {
         $section = preg_match(
             '/<div\s+class="cart-container"[^>]*>(.*?)<\/div>\s*<\/div>\s*<\/div>/si',
             $html,
-            $cart
+            $cart,
         ) === 1 ? $cart[0] : $html;
 
         $price = null;
@@ -270,9 +287,9 @@ final class Parser implements DiscoveryParser, ProductParser
 
         if (preg_match(
             '/<div\s+class="price-container">.*?<div\s+class="discount">'
-            .'\s*([^<]+)<\/div>\s*<div\s+class="price">\s*([^<]+)<\/div>/si',
+            . '\s*([^<]+)<\/div>\s*<div\s+class="price">\s*([^<]+)<\/div>/si',
             $section,
-            $final
+            $final,
         ) === 1) {
             $price = self::parsePrice($final[1]);
             $priceOriginal = self::parsePrice($final[2]);
@@ -282,9 +299,9 @@ final class Parser implements DiscoveryParser, ProductParser
 
             if (preg_match(
                 '/<div\s+class="cart-price".*?(?:<div\s+class="label">[^<]*<\/div>)?'
-                .'\s*([\d ]+[.,]\d+\s*€)/si',
+                . '\s*([\d ]+[.,]\d+\s*€)/si',
                 $section,
-                $single
+                $single,
             ) === 1) {
                 $price = self::parsePrice($single[1]);
             }
@@ -293,9 +310,9 @@ final class Parser implements DiscoveryParser, ProductParser
         if ($priceOriginal === null) {
             if (preg_match(
                 '/<div\s+class="full-price"[^>]*>.*?<div\s+class="label">[^<]*<\/div>'
-                .'\s*([\d ]+[.,]\d+\s*€)/si',
+                . '\s*([\d ]+[.,]\d+\s*€)/si',
                 $html,
-                $full
+                $full,
             ) === 1) {
                 $priceOriginal = self::parsePrice($full[1]);
             }
@@ -304,7 +321,7 @@ final class Parser implements DiscoveryParser, ProductParser
         $price ??= $priceOriginal;
 
         $visible = preg_replace(self::SCRIPT_BLOCK, '', $html) ?? $html;
-        $inStock = ! (
+        $inStock = !(
             preg_match(self::OOS_PRICE_HIDDEN, $visible) === 1
             || preg_match(self::OOS_CART_DISABLED, $visible) === 1
             || self::cartPriceBlockIsEmpty($visible)
@@ -321,14 +338,16 @@ final class Parser implements DiscoveryParser, ProductParser
         $window = substr(
             $html,
             $m[0][1] + strlen($m[0][0]),
-            self::CART_PRICE_WINDOW
+            self::CART_PRICE_WINDOW,
         );
 
         return preg_match(self::PRICE_CONTAINER, $window) !== 1
             && preg_match(self::PRICE, $window) !== 1;
     }
 
-    /** @return array<string, string> */
+    /**
+     * @return array<string, string>
+     */
     private static function extractBookInfo(string $html): array
     {
         if (preg_match(self::BOOK_INFO_BLOCK, $html, $block) !== 1) {
@@ -355,19 +374,19 @@ final class Parser implements DiscoveryParser, ProductParser
             return null;
         }
         if (str_starts_with($clean, '//')) {
-            $clean = 'https:'.$clean;
+            $clean = 'https:' . $clean;
         } elseif (str_starts_with($clean, '/')) {
-            $clean = self::BASE_URL.$clean;
+            $clean = self::BASE_URL . $clean;
         }
 
-        return str_starts_with($clean, self::BASE_URL.'/produktas/') ? $clean : null;
+        return str_starts_with($clean, self::BASE_URL . '/produktas/') ? $clean : null;
     }
 
     private static function metaContent(string $html, string $property): ?string
     {
         $pattern = sprintf(
             '/<meta[^>]+property=["\']%s["\'][^>]+content=["\']([^"\']*)["\']/i',
-            preg_quote($property, '/')
+            preg_quote($property, '/'),
         );
 
         return preg_match($pattern, $html, $m) === 1 ? self::unescape($m[1]) : null;

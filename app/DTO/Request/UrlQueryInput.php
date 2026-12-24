@@ -17,5 +17,6 @@ final readonly class UrlQueryInput
         public string $isBook,
         public bool $hasBook,
         public bool $failing,
-    ) {}
+    ) {
+    }
 }

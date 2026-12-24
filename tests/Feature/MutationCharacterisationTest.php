@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\FixtureDatabase;
 use Tests\Support\SyntheticShop;
+use Tests\Support\TestDatabase;
 use Tests\TestCase;
 use Tests\UsesTestDatabase;
 
@@ -15,22 +16,18 @@ final class MutationCharacterisationTest extends TestCase
 {
     use UsesTestDatabase;
 
-    private const string GOLDEN = __DIR__.'/../golden/mutation_cases.json';
-
+    private const string GOLDEN = __DIR__ . '/../golden/mutation_cases.json';
     private const string MARK = 'mutation-diff';
-
     private const array ID_KEYS = [
         'id', 'run_id', 'shop_book_id', 'previous_book_id', 'existing_book_id',
         'chain_to_id', 'cron_job_id',
     ];
-
     private const array PATH_LABEL_PREFIX = [
         '/api/runs/' => 'run_',
         '/api/shop-books/' => 'shop_book_',
         '/api/issues/' => 'issue_',
         '/api/cron/' => 'cron_',
     ];
-
     private const array KEY_LABEL_PREFIX = [
         'run_id' => 'run_',
         'shop_book_id' => 'shop_book_',
@@ -38,28 +35,33 @@ final class MutationCharacterisationTest extends TestCase
         'cron_job_id' => 'cron_',
     ];
 
+    /**
+     * @var array<string, int>
+     */
     private array $ids = [];
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        config(['dashboard.authentication_disabled' => true]);
+        config([
+            'dashboard.authentication_disabled' => true,
+        ]);
 
         $this->useTestDatabase(FixtureDatabase::ensure(
-            getenv('TEST_DATABASE_URL')
-                ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test',
-            recreate: true
+            TestDatabase::dsn(),
+            recreate: true,
         ));
     }
 
     #[Group('db')]
-    public function test_every_frozen_case_still_behaves_the_same(): void
+    public function testEveryFrozenCaseStillBehavesTheSame(): void
     {
         $cases = $this->golden();
         self::assertGreaterThanOrEqual(100, count($cases), 'the golden has shrunk');
 
         DB::beginTransaction();
+
         try {
             $this->plantFixtures();
 
@@ -79,7 +81,9 @@ final class MutationCharacterisationTest extends TestCase
                     '_status' => $response->getStatusCode(),
                     'body' => json_last_error() === JSON_ERROR_NONE
                         ? $decoded
-                        : ['_raw' => mb_substr($content, 0, 400)],
+                        : [
+                            '_raw' => mb_substr($content, 0, 400),
+                        ],
                 ];
                 if ($response->headers->has('Location')) {
                     $actual['_location'] = $response->headers->get('Location');
@@ -89,7 +93,7 @@ final class MutationCharacterisationTest extends TestCase
                     $this->expectedFor($case),
                     self::normalise($actual, $labels, '', $case['path']),
                     "write-route behaviour changed for: {$case['label']} "
-                    ."({$case['method']} {$case['path']})"
+                    . "({$case['method']} {$case['path']})",
                 );
             }
         } finally {
@@ -97,12 +101,18 @@ final class MutationCharacterisationTest extends TestCase
         }
     }
 
+    /**
+     * @param array<string, mixed> $case
+     * @return array<mixed>
+     */
     private function expectedFor(array $case): array
     {
         if ($case['label'] === 'bulk unack shop') {
             return [
                 '_status' => 200,
-                'body' => ['unacknowledged' => 0],
+                'body' => [
+                    'unacknowledged' => 0,
+                ],
             ];
         }
 
@@ -132,7 +142,7 @@ final class MutationCharacterisationTest extends TestCase
                      0, 0, 0, now(), ?,
                      case when ? <> 'running' then now() end)
                  returning id",
-                [$shopId, $phase, $status, self::MARK, $status]
+                [$shopId, $phase, $status, self::MARK, $status],
             )->id;
         }
 
@@ -141,7 +151,7 @@ final class MutationCharacterisationTest extends TestCase
                  created_at, attempts)
              values (?, ?, ?, 'product', 'pending', now(), 0)",
             [$this->ids['run_failed_pending'], $shopId,
-                'https://example.test/'.self::MARK.'/pending']
+                'https://example.test/' . self::MARK . '/pending'],
         );
 
         $itemId = (int) DB::selectOne(
@@ -149,7 +159,7 @@ final class MutationCharacterisationTest extends TestCase
                  created_at, attempts)
              values (?, ?, ?, 'product', 'failed', now(), 1) returning id",
             [$this->ids['run_running'], $shopId,
-                'https://example.test/'.self::MARK.'/1']
+                'https://example.test/' . self::MARK . '/1'],
         )->id;
         foreach ([['http_404', 404], [null, null]] as [$reason, $status]) {
             DB::insert(
@@ -157,25 +167,25 @@ final class MutationCharacterisationTest extends TestCase
                      occurred_at, error_reason, http_status, lifecycle_state)
                  values (?, ?, ?, ?, now(), ?, ?, 'new')",
                 [$itemId, $this->ids['run_running'], $shopId,
-                    'https://example.test/'.self::MARK.'/1', $reason, $status]
+                    'https://example.test/' . self::MARK . '/1', $reason, $status],
             );
         }
 
         $linkedBooks = [];
         for ($n = 0; $n < 3; $n++) {
-            $url = 'https://example.test/'.self::MARK.'/book/'.$n;
+            $url = 'https://example.test/' . self::MARK . '/book/' . $n;
             $linkedBooks[] = (int) DB::selectOne(
                 "insert into shop_books (shop_id, url, title, type, is_active,
                      in_stock, match_status, first_seen_at, last_seen_at)
                  values (?, ?, ?, 'book', true, true, 'unmatched', now(), now())
                  returning id",
-                [$shopId, $url, "Fixture Book {$n}"]
+                [$shopId, $url, "Fixture Book {$n}"],
             )->id;
             DB::insert(
                 "insert into discovered_urls (shop_id, url, normalized_url, source,
                      url_type, fail_count, first_seen_at, last_seen_at, shop_book_id)
                  values (?, ?, ?, 'sitemap', 'product', 0, now(), now(), ?)",
-                [$shopId, $url, $url, end($linkedBooks)]
+                [$shopId, $url, $url, end($linkedBooks)],
             );
         }
 
@@ -193,8 +203,8 @@ final class MutationCharacterisationTest extends TestCase
                      case when ? = 'acknowledged' then now() end, ?)
                  returning id",
                 [$shopId, $this->ids['run_completed'],
-                    'https://example.test/'.self::MARK.'/'.$key,
-                    $issue, $state, $state, $linkedBooks[$index] ?? null]
+                    'https://example.test/' . self::MARK . '/' . $key,
+                    $issue, $state, $state, $linkedBooks[$index] ?? null],
             )->id;
             $index++;
         }
@@ -210,11 +220,13 @@ final class MutationCharacterisationTest extends TestCase
                 "insert into cron_jobs (shop_id, phase, strategy, args,
                      cron_expression, enabled, created_at)
                  values (?, ?, ?, ?, '0 2 * * *', true, now()) returning id",
-                [$shopId, $phase, $strategy, self::MARK]
+                [$shopId, $phase, $strategy, self::MARK],
             )->id;
         }
-        DB::update('update cron_jobs set chain_to_job_id = ? where id = ?',
-            [$this->ids['cron_target'], $this->ids['cron_dependent']]);
+        DB::update(
+            'update cron_jobs set chain_to_job_id = ? where id = ?',
+            [$this->ids['cron_target'], $this->ids['cron_dependent']],
+        );
 
         $linked = DB::table('shop_books')->whereNotNull('book_id')->orderBy('id')->value('id');
         self::assertNotNull($linked, 'no linked shop_book to unlink — seed the database');
@@ -230,6 +242,10 @@ final class MutationCharacterisationTest extends TestCase
         return $path;
     }
 
+    /**
+     * @param array<mixed>|null $body
+     * @return array<mixed>|null
+     */
     private function resolveBodyLabels(?array $body): ?array
     {
         if ($body === null) {
@@ -251,17 +267,20 @@ final class MutationCharacterisationTest extends TestCase
         return $out;
     }
 
+    /**
+     * @param array<mixed> $labels
+     */
     private static function normalise(
         mixed $value,
         array $labels,
         string $key = '',
-        string $path = ''
+        string $path = '',
     ): mixed {
         if (is_bool($value)) {
             return $value;
         }
         if (is_int($value)) {
-            if (! in_array($key, self::ID_KEYS, true)) {
+            if (!in_array($key, self::ID_KEYS, true)) {
                 return $value;
             }
 
@@ -269,11 +288,11 @@ final class MutationCharacterisationTest extends TestCase
         }
         if (is_string($value)) {
             if (preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?'
-                .'([+-]\d{2}:?\d{2}|Z)?$/', $value) === 1) {
+                . '([+-]\d{2}:?\d{2}|Z)?$/', $value) === 1) {
                 return '<timestamp>';
             }
 
-            $value = str_replace(self::repoRoot().'/', '<repo>/', $value);
+            $value = str_replace(self::repoRoot() . '/', '<repo>/', $value);
 
             return preg_replace('/(run #)\d+/', '$1<id>', $value) ?? $value;
         }
@@ -289,17 +308,21 @@ final class MutationCharacterisationTest extends TestCase
         return $value;
     }
 
+    /**
+     * @param array<string, mixed> $labels
+     */
     private static function labelFor(
         int $value,
         array $labels,
         string $key,
-        string $path
+        string $path,
     ): ?string {
         $prefix = self::KEY_LABEL_PREFIX[$key] ?? null;
         if ($prefix === null) {
             foreach (self::PATH_LABEL_PREFIX as $url => $candidate) {
                 if (str_starts_with($path, $url)) {
                     $prefix = $candidate;
+
                     break;
                 }
             }
@@ -312,6 +335,10 @@ final class MutationCharacterisationTest extends TestCase
         return $labels[$prefix][$value] ?? null;
     }
 
+    /**
+     * @param array<mixed> $ids
+     * @return array<mixed>
+     */
     private function groupLabels(array $ids): array
     {
         $grouped = array_fill_keys(array_values(self::PATH_LABEL_PREFIX), []);
@@ -331,11 +358,14 @@ final class MutationCharacterisationTest extends TestCase
         return \dirname(__DIR__, 2);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function golden(): array
     {
         self::assertFileExists(
             self::GOLDEN,
-            'run `make mutation-diff FREEZE=1` while Python still exists'
+            'run `make mutation-diff FREEZE=1` while Python still exists',
         );
 
         return json_decode((string) file_get_contents(self::GOLDEN), true, 512, JSON_THROW_ON_ERROR);

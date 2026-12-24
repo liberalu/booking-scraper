@@ -16,10 +16,13 @@ final class ScanSpiderContextTest extends TestCase
      * URL must come from the shop's own config, not from a context key nobody
      * passes. Every roach-path scan failed on boot until 2026-09-05 for that.
      */
-    public function test_scan_boots_from_shop_and_urls_alone(): void
+    public function testScanBootsFromShopAndUrlsAlone(): void
     {
-        $spider = new ScanSpider;
-        $spider->withContext(['shop' => 'vaga', 'urls' => ['https://vaga.lt/a-book']]);
+        $spider = new ScanSpider();
+        $spider->withContext([
+            'shop' => 'vaga',
+            'urls' => ['https://vaga.lt/a-book'],
+        ]);
 
         $requests = (new ReflectionClass($spider))->getMethod('initialRequests')->invoke($spider);
 

@@ -21,12 +21,15 @@ final readonly class IssueReadRepository
     private const array SORTABLE = ['age', 'id', 'type', 'shop', 'book', 'sev'];
 
     public function __construct(
-        private UnifiedIssueReadRepository $issues = new UnifiedIssueReadRepository,
-        private IssueAggregateReadRepository $aggregates = new IssueAggregateReadRepository,
-        private IssueDetailReadRepository $details = new IssueDetailReadRepository,
-    ) {}
+        private UnifiedIssueReadRepository $issues = new UnifiedIssueReadRepository(),
+        private IssueAggregateReadRepository $aggregates = new IssueAggregateReadRepository(),
+        private IssueDetailReadRepository $details = new IssueDetailReadRepository(),
+    ) {
+    }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function index(IssueQueryInput $input): array
     {
         $state = $input->state ?? 'new';
@@ -45,8 +48,19 @@ final readonly class IssueReadRepository
             : 'all';
         $shopId = $this->shopId($input->shop);
         $result = $this->issues->fetch(
-            $kind, $state, $shopId, $issueType, $runId, $search, $severity,
-            $urlType, $bookType, $sortBy, $order, $page, $perPage,
+            $kind,
+            $state,
+            $shopId,
+            $issueType,
+            $runId,
+            $search,
+            $severity,
+            $urlType,
+            $bookType,
+            $sortBy,
+            $order,
+            $page,
+            $perPage,
         );
 
         return [
@@ -60,19 +74,25 @@ final readonly class IssueReadRepository
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function groups(IssueQueryInput $input): array
     {
         return $this->map($this->aggregates->groups($input));
     }
 
-    /** @return array<string, list<int>>|stdClass */
+    /**
+     * @return array<string, list<int>>|stdClass
+     */
     public function trend(IssueQueryInput $input): array|stdClass
     {
         return $this->aggregates->trend($input);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function show(ValidationIssue $issue): array
     {
         return $this->map($this->details->show($issue));

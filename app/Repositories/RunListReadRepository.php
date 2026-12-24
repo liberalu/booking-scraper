@@ -14,15 +14,22 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class RunListReadRepository
 {
-    private const array WHEN_BOUNDS_HOURS = ['1h' => 1, '24h' => 24, '7d' => 168, '30d' => 720];
-
+    private const array WHEN_BOUNDS_HOURS = [
+        '1h' => 1,
+        '24h' => 24,
+        '7d' => 168,
+        '30d' => 720,
+    ];
     private const array EXACT_PHASES = ['scan', 'match', 'validate', 'discover_sitemap', 'discover_categories', 'discover_full_crawl'];
 
     public function __construct(
-        private DashboardStatisticsRepository $statistics = new DashboardStatisticsRepository,
-    ) {}
+        private DashboardStatisticsRepository $statistics = new DashboardStatisticsRepository(),
+    ) {
+    }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function index(RunQueryInput $input): array
     {
         $shop = $input->shop ?? 'all';
@@ -70,7 +77,9 @@ final readonly class RunListReadRepository
         $total = (clone $query)->count('scrape_runs.id');
         $runIds = [];
         foreach ($query->offset(($page - 1) * $perPage)->limit($perPage)->pluck('scrape_runs.id') as $rawId) {
-            $runIds[] = DatabaseRow::from(['id' => $rawId])->int('id');
+            $runIds[] = DatabaseRow::from([
+                'id' => $rawId,
+            ])->int('id');
         }
         $runsById = ScrapeRun::whereIn('id', $runIds)->with('shop')->get()->keyBy('id');
         $runs = [];
@@ -90,7 +99,9 @@ final readonly class RunListReadRepository
             'runs' => array_map(
                 static fn (ScrapeRun $run): array => RunPresenter::toArray(
                     $run,
-                    terminalCount: DatabaseRow::from(['value' => $terminal[$run->id] ?? null])->nullableInt('value'),
+                    terminalCount: DatabaseRow::from([
+                        'value' => $terminal[$run->id] ?? null,
+                    ])->nullableInt('value'),
                     validationIssues: $validationCounts[$run->id] ?? 0,
                     itemsAdded: $itemCounts[$run->id]['items_added'] ?? null,
                     itemsUpdated: $itemCounts[$run->id]['items_updated'] ?? null,
@@ -157,7 +168,10 @@ final readonly class RunListReadRepository
         }
         $counts = [];
         foreach ($runIds as $runId) {
-            $counts[$runId] = ['items_added' => $added[$runId] ?? 0, 'items_updated' => $updated[$runId] ?? 0];
+            $counts[$runId] = [
+                'items_added' => $added[$runId] ?? 0,
+                'items_updated' => $updated[$runId] ?? 0,
+            ];
         }
 
         return $counts;

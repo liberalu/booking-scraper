@@ -10,7 +10,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class ScheduleController
 {
-    public function __construct(private ScheduleQuery $query) {}
+    public function __construct(
+        private ScheduleQuery $query,
+    ) {
+    }
 
     public function __invoke(): JsonResponse
     {

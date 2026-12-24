@@ -14,10 +14,16 @@ final class ItemValidatorUtf8Test extends TestCase
      * silently stops being persisted (23 vaga books were stale for two months).
      * The boundary scrubs invalid sequences instead of letting them through.
      */
-    public function test_invalid_utf8_is_scrubbed_at_the_boundary(): void
+    public function testInvalidUtf8IsScrubbedAtTheBoundary(): void
     {
         ['item' => $item, 'reject' => $reject] = ItemValidator::apply(
-            ['title' => "Milijonieriaus u\xc5\xbera\xc5\xa1ai", 'description' => "jus:\n\n\xb7 8 paprastus", 'properties' => ['cover_type' => "Mink\xb0tas"]],
+            [
+                'title' => "Milijonieriaus u\xc5\xbera\xc5\xa1ai",
+                'description' => "jus:\n\n\xb7 8 paprastus",
+                'properties' => [
+                    'cover_type' => "Mink\xb0tas",
+                ],
+            ],
             'https://vaga.lt/milijonieriaus-uzrasai',
         );
 

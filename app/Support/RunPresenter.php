@@ -10,7 +10,9 @@ use Illuminate\Support\Facades\Date;
 
 final class RunPresenter
 {
-    /** @return array<string, bool|float|int|string|null> */
+    /**
+     * @return array<string, bool|float|int|string|null>
+     */
     public static function toArray(
         ScrapeRun $run,
         ?int $terminalCount = null,
@@ -61,7 +63,9 @@ final class RunPresenter
         ];
     }
 
-    /** @return array{string, string} */
+    /**
+     * @return array{string, string}
+     */
     public static function parsePhase(string $phase): array
     {
         if (str_starts_with($phase, 'discover_')) {
@@ -112,7 +116,7 @@ final class RunPresenter
 
     public static function relative(?CarbonInterface $dt): string
     {
-        if (! $dt instanceof CarbonInterface) {
+        if (!$dt instanceof CarbonInterface) {
             return '—';
         }
 
@@ -141,12 +145,12 @@ final class RunPresenter
             return "{$mo}mo ago";
         }
 
-        return intdiv($d, 365).'y ago';
+        return intdiv($d, 365) . 'y ago';
     }
 
     public static function iso(?CarbonInterface $dt): ?string
     {
-        if (! $dt instanceof CarbonInterface) {
+        if (!$dt instanceof CarbonInterface) {
             return null;
         }
 

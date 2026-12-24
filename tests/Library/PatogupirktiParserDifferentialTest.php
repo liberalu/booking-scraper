@@ -9,43 +9,42 @@ use PHPUnit\Framework\TestCase;
 
 final class PatogupirktiParserDifferentialTest extends TestCase
 {
-    private const string FIXTURES = __DIR__.'/../fixtures/patogupirkti';
+    private const string FIXTURES = __DIR__ . '/../fixtures/patogupirkti';
+    private const string GOLDEN = __DIR__ . '/../golden';
 
-    private const string GOLDEN = __DIR__.'/../golden';
-
-    public function test_category_page_matches_python(): void
+    public function testCategoryPageMatchesPython(): void
     {
         $this->assertMatchesGolden(
             'patogu_category',
-            Parser::parseCategoryPage(self::fixture('category_page.html'))
+            Parser::parseCategoryPage(self::fixture('category_page.html')),
         );
     }
 
-    public function test_product_page_matches_python(): void
+    public function testProductPageMatchesPython(): void
     {
         $this->assertMatchesGolden(
             'patogu_product',
-            Parser::parseProductPage(self::fixture('product_page.html'))
+            Parser::parseProductPage(self::fixture('product_page.html')),
         );
     }
 
-    public function test_alternate_product_template_matches_python(): void
+    public function testAlternateProductTemplateMatchesPython(): void
     {
         $this->assertMatchesGolden(
             'patogu_product_alt',
-            Parser::parseProductPage(self::fixture('product_page_alt.html'))
+            Parser::parseProductPage(self::fixture('product_page_alt.html')),
         );
     }
 
-    public function test_urlset_sitemap_matches_python(): void
+    public function testUrlsetSitemapMatchesPython(): void
     {
         $this->assertMatchesGolden(
             'patogu_sitemap',
-            Parser::parseSitemapUrls(self::fixture('sitemap_product.xml'))
+            Parser::parseSitemapUrls(self::fixture('sitemap_product.xml')),
         );
     }
 
-    public function test_a_sitemap_index_recurses_only_into_product_children(): void
+    public function testASitemapIndexRecursesOnlyIntoProductChildren(): void
     {
 
         $fetched = [];
@@ -55,7 +54,7 @@ final class PatogupirktiParserDifferentialTest extends TestCase
                 $fetched[] = $url;
 
                 return self::fixture('sitemap_product.xml');
-            }
+            },
         );
 
         self::assertNotEmpty($fetched, 'the index should have been followed');
@@ -65,25 +64,25 @@ final class PatogupirktiParserDifferentialTest extends TestCase
         self::assertNotEmpty($urls);
     }
 
-    public function test_a_sitemap_index_without_a_fetcher_yields_nothing(): void
+    public function testASitemapIndexWithoutAFetcherYieldsNothing(): void
     {
 
         self::assertSame([], Parser::parseSitemapUrls(self::fixture('sitemap_index.xml')));
     }
 
-    public function test_malformed_xml_yields_no_urls(): void
+    public function testMalformedXmlYieldsNoUrls(): void
     {
         self::assertSame([], Parser::parseSitemapUrls('<not-xml'));
         self::assertSame([], Parser::parseSitemapUrls(''));
     }
 
-    public function test_discounted_cards_carry_both_prices(): void
+    public function testDiscountedCardsCarryBothPrices(): void
     {
         $products = Parser::parseCategoryPage(self::fixture('category_page.html'))['products'];
 
         $discounted = array_values(array_filter(
             $products,
-            static fn (array $p): bool => $p['price_original'] !== null
+            static fn (array $p): bool => $p['price_original'] !== null,
         ));
         self::assertNotEmpty($discounted, 'fixture should contain a discounted card');
 
@@ -92,12 +91,12 @@ final class PatogupirktiParserDifferentialTest extends TestCase
             self::assertLessThan(
                 (float) $product['price_original'],
                 (float) $product['price'],
-                "discount inverted for {$product['url']}"
+                "discount inverted for {$product['url']}",
             );
         }
     }
 
-    public function test_every_card_keeps_its_magento_id(): void
+    public function testEveryCardKeepsItsMagentoId(): void
     {
 
         foreach (Parser::parseCategoryPage(self::fixture('category_page.html'))['products'] as $product) {
@@ -106,12 +105,12 @@ final class PatogupirktiParserDifferentialTest extends TestCase
         }
     }
 
-    public function test_total_is_null_so_pagination_chains(): void
+    public function testTotalIsNullSoPaginationChains(): void
     {
         self::assertNull(Parser::parseCategoryPage(self::fixture('category_page.html'))['total']);
     }
 
-    public function test_the_breadcrumb_root_and_product_leaf_are_dropped(): void
+    public function testTheBreadcrumbRootAndProductLeafAreDropped(): void
     {
 
         $categories = Parser::parseProductPage(self::fixture('product_page.html'))['categories'];
@@ -122,7 +121,7 @@ final class PatogupirktiParserDifferentialTest extends TestCase
         self::assertNotContains('Pelynų medus. Mano istorija', $categories);
     }
 
-    public function test_the_sku_is_the_magento_product_id_not_the_isbn(): void
+    public function testTheSkuIsTheMagentoProductIdNotTheIsbn(): void
     {
         $result = Parser::parseProductPage(self::fixture('product_page.html'));
 
@@ -134,9 +133,9 @@ final class PatogupirktiParserDifferentialTest extends TestCase
     private function assertMatchesGolden(string $name, mixed $actual): void
     {
         $golden = json_decode(
-            (string) file_get_contents(self::GOLDEN."/{$name}.json"),
+            (string) file_get_contents(self::GOLDEN . "/{$name}.json"),
             true,
-            flags: JSON_THROW_ON_ERROR
+            flags: JSON_THROW_ON_ERROR,
         );
 
         self::assertSame(self::sorted($golden), self::sorted($actual));
@@ -144,11 +143,11 @@ final class PatogupirktiParserDifferentialTest extends TestCase
 
     private static function sorted(mixed $value): mixed
     {
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return $value;
         }
         $value = array_map([self::class, 'sorted'], $value);
-        if (! array_is_list($value)) {
+        if (!array_is_list($value)) {
             ksort($value);
         }
 
@@ -157,6 +156,6 @@ final class PatogupirktiParserDifferentialTest extends TestCase
 
     private static function fixture(string $name): string
     {
-        return (string) file_get_contents(self::FIXTURES.'/'.$name);
+        return (string) file_get_contents(self::FIXTURES . '/' . $name);
     }
 }

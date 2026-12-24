@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\HasSqlAlchemyDefaults;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -29,12 +32,16 @@ use Illuminate\Support\Carbon;
  * @property int|null $pid
  * @property Shop $shop
  */
+#[Fillable([
+    'shop_id', 'phase', 'status', 'started_at', 'finished_at',
+    'urls_total', 'urls_processed', 'items_added', 'items_updated',
+    'errors_4xx', 'errors_5xx', 'error_count', 'last_heartbeat',
+    'pid', 'close_reason', 'resumable_after_failure',
+])]
+#[Table(name: 'scrape_runs')]
+#[WithoutTimestamps]
 final class ScrapeRun extends Model
 {
-    protected $table = 'scrape_runs';
-
-    public $timestamps = false;
-
     use HasSqlAlchemyDefaults;
 
     public const array TIMESTAMP_DEFAULTS = ['started_at'];
@@ -49,31 +56,29 @@ final class ScrapeRun extends Model
         'resumable_after_failure' => false,
     ];
 
-    protected $fillable = [
-        'shop_id', 'phase', 'status', 'started_at', 'finished_at',
-        'urls_total', 'urls_processed', 'items_added', 'items_updated',
-        'errors_4xx', 'errors_5xx', 'error_count', 'last_heartbeat',
-        'pid', 'close_reason', 'resumable_after_failure',
-    ];
-
-    protected $casts = [
-        'urls_total' => 'integer',
-        'urls_processed' => 'integer',
-        'items_added' => 'integer',
-        'items_updated' => 'integer',
-        'errors_4xx' => 'integer',
-        'errors_5xx' => 'integer',
-        'error_count' => 'integer',
-        'pid' => 'integer',
-        'resumable_after_failure' => 'boolean',
-        'started_at' => 'datetime',
-        'finished_at' => 'datetime',
-        'last_heartbeat' => 'datetime',
-    ];
-
-    /** @return BelongsTo<Shop, $this> */
+    /**
+     * @return BelongsTo<Shop, $this>
+     */
     public function shop(): BelongsTo
     {
         return $this->belongsTo(Shop::class, 'shop_id');
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'urls_total' => 'integer',
+            'urls_processed' => 'integer',
+            'items_added' => 'integer',
+            'items_updated' => 'integer',
+            'errors_4xx' => 'integer',
+            'errors_5xx' => 'integer',
+            'error_count' => 'integer',
+            'pid' => 'integer',
+            'resumable_after_failure' => 'boolean',
+            'started_at' => 'datetime',
+            'finished_at' => 'datetime',
+            'last_heartbeat' => 'datetime',
+        ];
     }
 }

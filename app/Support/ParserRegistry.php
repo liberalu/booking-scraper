@@ -19,7 +19,9 @@ final class ParserRegistry
         'ibiblioteka' => \App\Parsers\Ibiblioteka\Parser::class,
     ];
 
-    /** @return class-string<ProductParser> */
+    /**
+     * @return class-string<ProductParser>
+     */
     public static function for(string $shop): string
     {
         $parser = self::PARSERS[$shop] ?? null;
@@ -27,7 +29,7 @@ final class ParserRegistry
             throw new RuntimeException(sprintf(
                 'no parser for shop "%s" — known shops: %s',
                 $shop,
-                implode(', ', array_keys(self::PARSERS))
+                implode(', ', array_keys(self::PARSERS)),
             ));
         }
 
@@ -39,7 +41,9 @@ final class ParserRegistry
         return isset(self::PARSERS[$shop]);
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function shops(): array
     {
         return array_keys(self::PARSERS);

@@ -21,15 +21,10 @@ abstract class ApiFormRequest extends FormRequest
         'url_unreachable',
     ];
 
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     protected function prepareForValidation(): void
     {
         foreach (self::BOOLEAN_INPUTS as $key) {
-            if (! $this->has($key) || ! is_string($this->input($key))) {
+            if (!$this->has($key) || !is_string($this->input($key))) {
                 continue;
             }
 
@@ -38,7 +33,9 @@ abstract class ApiFormRequest extends FormRequest
                 '0', 'false', 'off', 'no' => false,
                 default => $this->input($key),
             };
-            $this->merge([$key => $value]);
+            $this->merge([
+                $key => $value,
+            ]);
         }
     }
 }

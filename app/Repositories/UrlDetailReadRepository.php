@@ -11,10 +11,11 @@ use Illuminate\Support\Facades\DB;
 final class UrlDetailReadRepository
 {
     private const int FAILING_THRESHOLD = 3;
-
     private const int HISTORY_LIMIT = 20;
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function __invoke(DiscoveredUrl $url): array
     {
         $url->load(['shop', 'shopBook', 'classification']);

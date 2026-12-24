@@ -10,15 +10,20 @@ use UnexpectedValueException;
 
 final readonly class DatabaseRow
 {
-    /** @param array<string, mixed> $values */
-    private function __construct(private array $values) {}
+    /**
+     * @param array<string, mixed> $values
+     */
+    private function __construct(
+        private array $values,
+    ) {
+    }
 
     public static function from(mixed $row): self
     {
         if (is_object($row)) {
             $row = get_object_vars($row);
         }
-        if (! is_array($row)) {
+        if (!is_array($row)) {
             throw new UnexpectedValueException('Database result row must be an object or array.');
         }
 
@@ -145,6 +150,16 @@ final readonly class DatabaseRow
         return $this->toBool($column, $value);
     }
 
+    public function dateTime(string $column): CarbonImmutable
+    {
+        $value = $this->value($column);
+        if ($value instanceof DateTimeInterface || is_string($value) || is_int($value) || is_float($value)) {
+            return CarbonImmutable::parse($value);
+        }
+
+        throw $this->invalid($column, 'date and time');
+    }
+
     private function toBool(string $column, mixed $value): bool
     {
         if (is_bool($value)) {
@@ -158,16 +173,6 @@ final readonly class DatabaseRow
         }
 
         throw $this->invalid($column, 'boolean');
-    }
-
-    public function dateTime(string $column): CarbonImmutable
-    {
-        $value = $this->value($column);
-        if ($value instanceof DateTimeInterface || is_string($value) || is_int($value) || is_float($value)) {
-            return CarbonImmutable::parse($value);
-        }
-
-        throw $this->invalid($column, 'date and time');
     }
 
     private function invalid(string $column, string $expected): UnexpectedValueException

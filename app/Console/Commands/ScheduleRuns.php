@@ -10,21 +10,23 @@ use App\Repositories\Contracts\SchedulerRepositoryInterface;
 use App\Support\CronSchedule;
 use DateTimeImmutable;
 use DateTimeZone;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Sleep;
 use Throwable;
 
-final class ScheduleRuns extends Command
-{
-    protected $signature = 'runs:schedule
+#[Description('Fire the schedules in cron_jobs')]
+#[Signature('runs:schedule
         {--watch : keep checking instead of exiting after one pass}
         {--interval=30 : seconds between checks in --watch mode}
         {--max-per-tick=2 : most jobs to fire in one pass}
-        {--dry-run : report what would fire, spawn nothing}';
-
-    protected $description = 'Fire the schedules in cron_jobs';
-
-    /** @var array<int, int> */
+        {--dry-run : report what would fire, spawn nothing}')]
+final class ScheduleRuns extends Command
+{
+    /**
+     * @var array<int, int>
+     */
     private array $firedAt = [];
 
     public function __construct(
@@ -49,8 +51,8 @@ final class ScheduleRuns extends Command
                 $this->tick($maxPerTick, $dryRun);
             } catch (Throwable $e) {
 
-                $this->error('scheduler tick failed: '.$e->getMessage());
-                if (! $this->option('watch')) {
+                $this->error('scheduler tick failed: ' . $e->getMessage());
+                if (!$this->option('watch')) {
                     return self::FAILURE;
                 }
             }
@@ -68,7 +70,7 @@ final class ScheduleRuns extends Command
         $due = CronSchedule::due(
             $this->schedules->enabledJobs(),
             $now,
-            $this->firedAt
+            $this->firedAt,
         );
 
         if ($due === []) {
@@ -88,7 +90,7 @@ final class ScheduleRuns extends Command
                 $this->warn(sprintf(
                     'cron job #%d: unrecognised args %s — spawning without them',
                     $job->id,
-                    implode(' ', $unknownArgs)
+                    implode(' ', $unknownArgs),
                 ));
             }
 
@@ -99,13 +101,13 @@ final class ScheduleRuns extends Command
                     $job->id,
                     $shop,
                     $job->runPhase(),
-                    $fired
+                    $fired,
                 ));
 
                 continue;
             }
 
-            if (! $this->schedules->tryAcquireShop($job->shop_id)) {
+            if (!$this->schedules->tryAcquireShop($job->shop_id)) {
                 $this->line(sprintf(
                     '  skipping cron job #%d (%s %s) — another scheduler owns this shop',
                     $job->id,
@@ -155,7 +157,7 @@ final class ScheduleRuns extends Command
                         role: 'cron',
                     );
                 } catch (Throwable $e) {
-                    $this->error("  spawn failed for cron job #{$job->id}: ".$e->getMessage());
+                    $this->error("  spawn failed for cron job #{$job->id}: " . $e->getMessage());
 
                     continue;
                 }
@@ -187,7 +189,7 @@ final class ScheduleRuns extends Command
             if ($this->activePhase($job) !== null) {
                 return;
             }
-            if (function_exists('posix_kill') && ! posix_kill($pid, 0)) {
+            if (function_exists('posix_kill') && !posix_kill($pid, 0)) {
                 return;
             }
             Sleep::usleep(50_000);

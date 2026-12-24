@@ -10,12 +10,15 @@ use PHPUnit\Framework\TestCase;
 
 final class UrlUtilsDifferentialTest extends TestCase
 {
+    /**
+     * @return iterable<mixed>
+     */
     public static function urls(): iterable
     {
         $golden = json_decode(
-            (string) file_get_contents(__DIR__.'/../golden/urls.json'),
+            (string) file_get_contents(__DIR__ . '/../golden/urls.json'),
             true,
-            flags: JSON_THROW_ON_ERROR
+            flags: JSON_THROW_ON_ERROR,
         );
 
         foreach ($golden as $input => $expected) {
@@ -24,7 +27,7 @@ final class UrlUtilsDifferentialTest extends TestCase
     }
 
     #[DataProvider('urls')]
-    public function test_matches_python(string $input, string $expected): void
+    public function testMatchesPython(string $input, string $expected): void
     {
         self::assertSame($expected, UrlUtils::normalize($input));
     }

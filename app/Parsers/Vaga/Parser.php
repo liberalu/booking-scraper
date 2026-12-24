@@ -13,18 +13,20 @@ use DOMDocument;
 use DOMXPath;
 use Symfony\Component\DomCrawler\Crawler;
 
-/** @phpstan-import-type ParsedItem from CrawlerTypes */
+/**
+ * @phpstan-import-type ParsedItem from CrawlerTypes
+ */
 final class Parser implements DiscoveryParser, ProductParser
 {
     private const string CARD_PRICE = '/class="price(?:\s+[a-z-]+)*"[^>]*>\s*([0-9,]+)€/u';
-
     private const string CARD_PRICE_OLD = '/class="price-old[^"]*"[^>]*>[^<]*?([0-9,]+)€/u';
-
     private const array ALLOWED_DESCRIPTION_TAGS = [
         'p', 'br', 'strong', 'em', 'b', 'i', 'u', 'ul', 'ol', 'li',
     ];
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function parseSitemapUrls(string $xml, ?callable $fetchChild = null): array
     {
 
@@ -32,7 +34,7 @@ final class Parser implements DiscoveryParser, ProductParser
             return [];
         }
 
-        $doc = new DOMDocument;
+        $doc = new DOMDocument();
 
         $prev = libxml_use_internal_errors(true);
         $ok = $doc->loadXML($xml);
@@ -43,6 +45,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
         $xpath = new DOMXPath($doc);
         $xpath->registerNamespace('s', 'http://www.sitemaps.org/schemas/sitemap/0.9');
+
         $urls = [];
         $nodes = $xpath->query('//s:loc');
         if ($nodes === false) {
@@ -59,7 +62,9 @@ final class Parser implements DiscoveryParser, ProductParser
         return $urls;
     }
 
-    /** @return array{products: list<ParsedItem>, total: int|null} */
+    /**
+     * @return array{products: list<ParsedItem>, total: int|null}
+     */
     public static function parseCategoryPage(string $html): array
     {
         $products = [];
@@ -88,40 +93,61 @@ final class Parser implements DiscoveryParser, ProductParser
             $total = (int) $m[1];
         }
 
-        return ['products' => $products, 'total' => $total];
+        return [
+            'products' => $products,
+            'total' => $total,
+        ];
     }
 
-    /** @return ParsedItem */
+    /**
+     * @return ParsedItem
+     */
     public static function parseProductPage(string $html): array
     {
         $data = [
-            'title' => null, 'description' => null, 'price' => null,
-            'price_original' => null, 'in_stock' => null, 'isbn' => null,
-            'sku' => null, 'publisher' => null, 'image_url' => null,
-            'categories' => [], 'year' => null, 'pages' => null,
-            'author' => null, 'cover_type' => null, 'format' => null,
-            'duration' => null, 'narrator' => null, 'translator' => null,
-            'schema_types' => [], 'is_book_product' => false, 'book_score' => 0,
-            'book_score_reasons' => [], 'type' => 'book',
-            'planned_availability_date' => null, 'rating' => null,
+            'title' => null,
+            'description' => null,
+            'price' => null,
+            'price_original' => null,
+            'in_stock' => null,
+            'isbn' => null,
+            'sku' => null,
+            'publisher' => null,
+            'image_url' => null,
+            'categories' => [],
+            'year' => null,
+            'pages' => null,
+            'author' => null,
+            'cover_type' => null,
+            'format' => null,
+            'duration' => null,
+            'narrator' => null,
+            'translator' => null,
+            'schema_types' => [],
+            'is_book_product' => false,
+            'book_score' => 0,
+            'book_score_reasons' => [],
+            'type' => 'book',
+            'planned_availability_date' => null,
+            'rating' => null,
             'review_count' => null,
         ];
 
         $data['author'] = self::firstGroup(
             '/class="brand">\s*<span>Autorius\s*<\/span>\s*<a[^>]*>([^<]+)<\/a>/u',
-            $html
+            $html,
         );
 
         $schemaTypes = [];
         preg_match_all(
             '/<script type="application\/ld\+json">\s*(.*?)\s*<\/script>/us',
             $html,
-            $blocks
+            $blocks,
         );
         foreach ($blocks[1] as $block) {
             $cleaned = preg_replace('/[\x00-\x1f]+/', ' ', trim($block)) ?? '';
             $ld = json_decode($cleaned, true);
-            if (! is_array($ld)) {
+            if (!is_array($ld)) {
                 continue;
             }
 
@@ -152,7 +178,7 @@ final class Parser implements DiscoveryParser, ProductParser
                 $items = $ld['itemListElement'] ?? null;
                 if (is_array($items)) {
                     foreach ($items as $item) {
-                        if (! is_array($item)) {
+                        if (!is_array($item)) {
                             continue;
                         }
 
@@ -191,7 +217,7 @@ final class Parser implements DiscoveryParser, ProductParser
             '/<span class="propery-title">(.*?)<\/span>\s*<span class="propery-des">(.*?)<\/span>/u',
             $html,
             $props,
-            PREG_SET_ORDER
+            PREG_SET_ORDER,
         );
         $propMap = [];
         foreach ($props as $pair) {
@@ -245,7 +271,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
                 return in_array($tag, self::ALLOWED_DESCRIPTION_TAGS, true) ? "<{$m[1]}{$tag}>" : '';
             },
-            $markup
+            $markup,
         ) ?? $markup;
 
         return trim($markup);
@@ -259,6 +285,7 @@ final class Parser implements DiscoveryParser, ProductParser
             foreach ($crawler->filter('span') as $span) {
                 if (str_contains($span->textContent, 'Planuojame turėti')) {
                     $text = trim($span->textContent);
+
                     break;
                 }
             }
@@ -282,7 +309,7 @@ final class Parser implements DiscoveryParser, ProductParser
             return null;
         }
         $filled = $stacks->reduce(
-            static fn (Crawler $s): bool => $s->filter('i.fa-star:not(.fa-star-o)')->count() > 0
+            static fn (Crawler $s): bool => $s->filter('i.fa-star:not(.fa-star-o)')->count() > 0,
         )->count();
 
         return $filled > 0 ? (float) $filled : null;
@@ -339,10 +366,12 @@ final class Parser implements DiscoveryParser, ProductParser
         return (int) trim($value);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     private static function map(mixed $value): array
     {
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return [];
         }
 
@@ -356,13 +385,15 @@ final class Parser implements DiscoveryParser, ProductParser
         return $map;
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     private static function stringList(mixed $value): array
     {
         if (is_string($value)) {
             return [$value];
         }
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return [];
         }
 

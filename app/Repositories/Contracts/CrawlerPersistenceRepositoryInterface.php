@@ -17,7 +17,9 @@ interface CrawlerPersistenceRepositoryInterface
      */
     public function transaction(Closure $operation): mixed;
 
-    /** @param array<string, mixed> $data */
+    /**
+     * @param array<string, mixed> $data
+     */
     public function appendPrice(UpsertResult $result, array $data, ?int $runId): bool;
 
     public function recordChanges(UpsertResult $result, ?int $runId): void;

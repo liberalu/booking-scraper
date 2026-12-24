@@ -1,12 +1,22 @@
 includes:
     - vendor/larastan/larastan/extension.neon
+    - vendor/nesbot/carbon/extension.neon
+    - vendor/phpstan/phpstan-phpunit/extension.neon
     - vendor/phpstan/phpstan-strict-rules/rules.neon
     - vendor/phpstan/phpstan-deprecation-rules/rules.neon
     - vendor/spaze/phpstan-disallowed-calls/extension.neon
+    - vendor/phpat/phpat/extension.neon
+
+services:
+    -
+        class: Tests\Architecture\ArchitectureTest
+        tags:
+            - phpat.test
 
 parameters:
     level: max
     phpVersion: 80400
+    parseModelCastsMethod: true
     paths:
         - app
         - bootstrap
@@ -14,8 +24,7 @@ parameters:
         - routes
     excludePaths:
         - bootstrap/cache
-        - storage
-        - vendor
+    reportMaybesInPropertyPhpDocTypes: false
     disallowedFunctionCalls:
         -
             function: dump
@@ -23,5 +32,11 @@ parameters:
         -
             function: dd
             message: use a logger instead
+        -
+            function: env
+            message: 'read configuration through config instead, env returns null once the config is cached'
+            allowIn:
+                - config/*.php
     strictRules:
         allRules: true
+        dynamicCallOnStaticMethod: false

@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Symfony\Component\Process\Process;
 
-final class RunCrawler extends Command
-{
-    protected $signature = 'crawler:run
+#[Description('Run a crawler phase')]
+#[Signature('crawler:run
         {phase : discover, scan or reconcile}
         {--shop=}
         {--strategy=}
@@ -23,14 +24,13 @@ final class RunCrawler extends Command
         {--cron-job-id=}
         {--resumed-attempt=}
         {--adopt-run-id=}
-        {--dry-run}';
-
-    protected $description = 'Run a crawler phase';
-
+        {--dry-run}')]
+final class RunCrawler extends Command
+{
     public function handle(): int
     {
         $phase = $this->argument('phase');
-        if (! in_array($phase, ['discover', 'scan', 'reconcile'], true)) {
+        if (!in_array($phase, ['discover', 'scan', 'reconcile'], true)) {
             $this->error('phase must be discover, scan or reconcile');
 
             return self::INVALID;

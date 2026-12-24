@@ -11,39 +11,42 @@ use RuntimeException;
 
 final class ParserRegistryTest extends TestCase
 {
+    /**
+     * @return array<mixed>
+     */
     public static function shops(): array
     {
         return array_map(
             static fn (string $shop): array => [$shop],
-            ['vaga', 'pegasas', 'patogupirkti', 'humanitas', 'almalittera', 'ibiblioteka']
+            ['vaga', 'pegasas', 'patogupirkti', 'humanitas', 'almalittera', 'ibiblioteka'],
         );
     }
 
     #[DataProvider('shops')]
-    public function test_every_shop_resolves(string $shop): void
+    public function testEveryShopResolves(string $shop): void
     {
         self::assertTrue(ParserRegistry::has($shop));
         self::assertTrue(class_exists(ParserRegistry::for($shop)));
     }
 
     #[DataProvider('shops')]
-    public function test_every_parser_exposes_the_core_contract(string $shop): void
+    public function testEveryParserExposesTheCoreContract(string $shop): void
     {
 
         foreach (['parseSitemapUrls', 'parseCategoryPage', 'parseProductPage'] as $method) {
             self::assertTrue(
                 ParserRegistry::supports($shop, $method),
-                "{$shop} is missing {$method}()"
+                "{$shop} is missing {$method}()",
             );
         }
     }
 
-    public function test_the_registry_matches_the_configured_shops(): void
+    public function testTheRegistryMatchesTheConfiguredShops(): void
     {
 
         $configured = array_map(
             static fn (string $path): string => basename($path, '.toml'),
-            glob(__DIR__.'/../../config/shops/*.toml') ?: []
+            (array) glob(__DIR__ . '/../../config/shops/*.toml'),
         );
         sort($configured);
 
@@ -53,7 +56,7 @@ final class ParserRegistryTest extends TestCase
         self::assertSame($configured, $registered);
     }
 
-    public function test_an_unknown_shop_names_what_does_exist(): void
+    public function testAnUnknownShopNamesWhatDoesExist(): void
     {
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessageMatches('/known shops:.*vaga/');
@@ -61,7 +64,7 @@ final class ParserRegistryTest extends TestCase
         ParserRegistry::for('not-a-shop');
     }
 
-    public function test_pegasas_exposes_its_scan_url_rewrite(): void
+    public function testPegasasExposesItsScanUrlRewrite(): void
     {
 
         self::assertTrue(ParserRegistry::supports('pegasas', 'rewriteScanUrl'));

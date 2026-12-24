@@ -6,27 +6,28 @@ namespace App\Console\Commands;
 
 use App\Services\Books\CanonicalBookImportService;
 use App\Support\Database;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use RuntimeException;
 
-final class ImportCanonicalBook extends Command
-{
-    protected $signature = 'books:import-canonical
+#[Description('Import an iBiblioteka record into the canonical catalogue')]
+#[Signature('books:import-canonical
         {--url=}
         {--file=}
-        {--database=}';
-
-    protected $description = 'Import an iBiblioteka record into the canonical catalogue';
-
-    public function __construct(private readonly CanonicalBookImportService $importer)
-    {
+        {--database=}')]
+final class ImportCanonicalBook extends Command
+{
+    public function __construct(
+        private readonly CanonicalBookImportService $importer,
+    ) {
         parent::__construct();
     }
 
     public function handle(): int
     {
         $url = $this->option('url');
-        if (! is_string($url) || $url === '') {
+        if (!is_string($url) || $url === '') {
             $this->error('--url is required');
 
             return self::INVALID;
@@ -38,13 +39,14 @@ final class ImportCanonicalBook extends Command
         }
 
         $file = $this->option('file');
+
         try {
             $book = $this->importer->import(
                 $url,
                 is_string($file) && $file !== '' ? $file : null,
             );
-        } catch (RuntimeException $exception) {
-            $this->error($exception->getMessage());
+        } catch (RuntimeException $runtimeException) {
+            $this->error($runtimeException->getMessage());
 
             return self::FAILURE;
         }

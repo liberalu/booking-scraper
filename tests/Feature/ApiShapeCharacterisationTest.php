@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Group;
 use stdClass;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\Support\FixtureDatabase;
+use Tests\Support\TestDatabase;
 use Tests\TestCase;
 use Tests\UsesTestDatabase;
 
@@ -16,26 +17,23 @@ final class ApiShapeCharacterisationTest extends TestCase
 {
     use UsesTestDatabase;
 
-    private const string GOLDEN = __DIR__.'/../golden/api_shapes.json';
-
+    private const string GOLDEN = __DIR__ . '/../golden/api_shapes.json';
     private const string SYNTHETIC = "(select id from shops where name = 'synthetic')";
-
     private const array PLACEHOLDERS = [
-
-        '{run}' => 'select id from scrape_runs where shop_id = '.self::SYNTHETIC
-            .' order by id limit 1',
-        '{run_scan}' => 'select id from scrape_runs where shop_id = '.self::SYNTHETIC
-            ." and phase = 'scan' order by id limit 1",
+        '{run}' => 'select id from scrape_runs where shop_id = ' . self::SYNTHETIC
+            . ' order by id limit 1',
+        '{run_scan}' => 'select id from scrape_runs where shop_id = ' . self::SYNTHETIC
+            . " and phase = 'scan' order by id limit 1",
         '{book}' => 'select book_id from shop_books where book_id is not null '
-            .'order by id limit 1',
-        '{shop_book}' => 'select id from shop_books where shop_id = '.self::SYNTHETIC
-            .' order by id limit 1',
-        '{issue}' => 'select id from validation_issues where shop_id = '.self::SYNTHETIC
-            .' order by id limit 1',
-        '{url}' => 'select id from discovered_urls where shop_id = '.self::SYNTHETIC
-            .' order by id limit 1',
-        '{cron}' => 'select id from cron_jobs where shop_id = '.self::SYNTHETIC
-            .' order by id limit 1',
+            . 'order by id limit 1',
+        '{shop_book}' => 'select id from shop_books where shop_id = ' . self::SYNTHETIC
+            . ' order by id limit 1',
+        '{issue}' => 'select id from validation_issues where shop_id = ' . self::SYNTHETIC
+            . ' order by id limit 1',
+        '{url}' => 'select id from discovered_urls where shop_id = ' . self::SYNTHETIC
+            . ' order by id limit 1',
+        '{cron}' => 'select id from cron_jobs where shop_id = ' . self::SYNTHETIC
+            . ' order by id limit 1',
 
         '{shop}' => 'select name from shops order by id limit 1',
         '{isbn}' => 'select isbn from book_isbns order by isbn limit 1',
@@ -44,7 +42,6 @@ final class ApiShapeCharacterisationTest extends TestCase
         '{year}' => 'select year from books where year is not null order by year limit 1',
         '{issue_type}' => 'select issue from validation_issues order by issue limit 1',
     ];
-
     private const array CSV = [
         '/api/books/export?search={title}',
         '/api/books/export?year={year}',
@@ -54,17 +51,18 @@ final class ApiShapeCharacterisationTest extends TestCase
     {
         parent::setUp();
 
-        config(['dashboard.authentication_disabled' => true]);
+        config([
+            'dashboard.authentication_disabled' => true,
+        ]);
 
         $this->useTestDatabase(FixtureDatabase::ensure(
-            getenv('TEST_DATABASE_URL')
-                ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test',
-            recreate: true
+            TestDatabase::dsn(),
+            recreate: true,
         ));
     }
 
     #[Group('db')]
-    public function test_read_endpoints_keep_their_frozen_shape(): void
+    public function testReadEndpointsKeepTheirFrozenShape(): void
     {
         $cases = json_decode((string) file_get_contents(self::GOLDEN), true);
         self::assertIsArray($cases);
@@ -73,6 +71,10 @@ final class ApiShapeCharacterisationTest extends TestCase
         $this->compareAll($cases, $this->resolvePlaceholders());
     }
 
+    /**
+     * @param array<mixed> $cases
+     * @param array<mixed> $ids
+     */
     private function compareAll(array $cases, array $ids): void
     {
         foreach ($cases as $case) {
@@ -82,7 +84,7 @@ final class ApiShapeCharacterisationTest extends TestCase
             self::assertSame(
                 $case['status'],
                 $response->getStatusCode(),
-                "status changed for {$case['endpoint']}"
+                "status changed for {$case['endpoint']}",
             );
 
             $body = $response->baseResponse instanceof StreamedResponse
@@ -92,11 +94,14 @@ final class ApiShapeCharacterisationTest extends TestCase
             self::assertSame(
                 $case['shape'],
                 $this->shapeOf($response->getStatusCode(), $body, $case['endpoint']),
-                "response shape changed for {$case['endpoint']}"
+                "response shape changed for {$case['endpoint']}",
             );
         }
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function resolvePlaceholders(): array
     {
         $ids = [];
@@ -104,7 +109,7 @@ final class ApiShapeCharacterisationTest extends TestCase
             $value = DB::selectOne($query);
             self::assertNotNull(
                 $value,
-                "cannot resolve {$token}: no row for `{$query}`. Seed the test database first."
+                "cannot resolve {$token}: no row for `{$query}`. Seed the test database first.",
             );
 
             $ids[$token] = rawurlencode((string) array_values((array) $value)[0]);
@@ -116,19 +121,27 @@ final class ApiShapeCharacterisationTest extends TestCase
     private function shapeOf(int $status, string $body, string $endpoint): mixed
     {
         if (in_array($endpoint, self::CSV, true)) {
-            $rows = array_map(str_getcsv(...), array_filter(explode("\n", trim($body)), strlen(...)));
-            $header = array_shift($rows) ?: [];
+            $rows = array_map(str_getcsv(...), array_filter(explode("\n", trim($body)), static fn (string $line): bool => $line !== ''));
+            $header = array_shift($rows) ?? [];
             sort($rows);
 
-            return self::shape(['header' => $header, 'rows' => $rows]);
+            return self::shape([
+                'header' => $header,
+                'rows' => $rows,
+            ]);
         }
 
         $payload = json_decode($body);
 
         if ($status >= 300) {
             $payload = $payload instanceof stdClass
-                ? (object) (['_http_status' => $status] + get_object_vars($payload))
-                : (object) ['_http_status' => $status, '_body' => $payload];
+                ? (object) ([
+                    '_http_status' => $status,
+                ] + get_object_vars($payload))
+                : (object) [
+                    '_http_status' => $status,
+                    '_body' => $payload,
+                ];
         }
 
         return self::shape($payload);

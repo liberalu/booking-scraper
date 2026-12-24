@@ -11,5 +11,6 @@ final readonly class PriceQueryInput
         public int $page,
         public int $perPage,
         public string $shop,
-    ) {}
+    ) {
+    }
 }

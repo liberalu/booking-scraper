@@ -13,5 +13,6 @@ final readonly class CronMutationInput
         public ?int $chainToId,
         public bool $clearChain,
         public ?string $strategy,
-    ) {}
+    ) {
+    }
 }

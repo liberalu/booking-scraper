@@ -10,44 +10,49 @@ use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Support\CoverType;
 
-/** @phpstan-import-type ParsedItem from CrawlerTypes */
+/**
+ * @phpstan-import-type ParsedItem from CrawlerTypes
+ */
 final class Parser implements DiscoveryParser, ProductParser
 {
     private const string BASE_URL = 'https://almalittera.lt';
-
     private const array PLACEHOLDER_VENDORS = ['nėra autoriaus', 'nera autoriaus'];
-
     private const array EBOOK_MARKERS = ['EPUB'];
-
     private const array AUDIO_TYPES = ['MP3', 'AUDIOBOOK'];
-
     private const array NON_BOOK_MARKERS = [
         'zaisl', 'zaidim', 'delion', 'sasiuvin', 'kortel', 'zemelap', 'rastin',
         'kalendor', 'atviruk', 'hobio', 'popier', 'lavinam', 'dovan', 'puodel',
     ];
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function parseSitemapUrls(string $xml, ?callable $fetchChild = null): array
     {
         return [];
     }
 
-    /** @return array{products: list<ParsedItem>, total: int|null} */
+    /**
+     * @return array{products: list<ParsedItem>, total: int|null}
+     */
     public static function parseCategoryPage(string $body): array
     {
         $data = json_decode($body, true);
         $raw = is_array($data) ? ($data['products'] ?? null) : null;
-        if (! is_array($raw)) {
-            return ['products' => [], 'total' => null];
+        if (!is_array($raw)) {
+            return [
+                'products' => [],
+                'total' => null,
+            ];
         }
 
         $products = [];
         foreach ($raw as $item) {
-            if (! is_array($item)) {
+            if (!is_array($item)) {
                 continue;
             }
             $handle = $item['handle'] ?? null;
-            if (! is_string($handle) || $handle === '') {
+            if (!is_string($handle) || $handle === '') {
                 continue;
             }
 
@@ -55,10 +60,12 @@ final class Parser implements DiscoveryParser, ProductParser
             $variant = is_array($variants[0] ?? null) ? $variants[0] : [];
 
             $tags = self::tagList($item['tags'] ?? null);
-            $properties = $tags === [] ? [] : ['shopify_tags' => $tags];
+            $properties = $tags === [] ? [] : [
+                'shopify_tags' => $tags,
+            ];
 
             $products[] = [
-                'url' => self::BASE_URL.'/products/'.$handle,
+                'url' => self::BASE_URL . '/products/' . $handle,
                 'title' => self::unescape($item['title'] ?? null),
                 'author' => self::vendorToAuthor($item['vendor'] ?? null),
                 'price' => self::stringOrNull($variant['price'] ?? null),
@@ -72,22 +79,43 @@ final class Parser implements DiscoveryParser, ProductParser
             ];
         }
 
-        return ['products' => $products, 'total' => null];
+        return [
+            'products' => $products,
+            'total' => null,
+        ];
     }
 
-    /** @return ParsedItem */
+    /**
+     * @return ParsedItem
+     */
     public static function parseProductPage(string $html): array
     {
         $data = [
-            'title' => null, 'description' => null, 'price' => null,
-            'price_original' => null, 'in_stock' => null, 'isbn' => null,
-            'sku' => null, 'publisher' => null, 'image_url' => null,
-            'categories' => [], 'year' => null, 'pages' => null,
-            'author' => null, 'cover_type' => null, 'format' => null,
-            'duration' => null, 'narrator' => null, 'translator' => null,
-            'schema_types' => [], 'is_book_product' => false, 'book_score' => 0,
-            'book_score_reasons' => [], 'type' => 'book',
-            'planned_availability_date' => null, 'rating' => null,
+            'title' => null,
+            'description' => null,
+            'price' => null,
+            'price_original' => null,
+            'in_stock' => null,
+            'isbn' => null,
+            'sku' => null,
+            'publisher' => null,
+            'image_url' => null,
+            'categories' => [],
+            'year' => null,
+            'pages' => null,
+            'author' => null,
+            'cover_type' => null,
+            'format' => null,
+            'duration' => null,
+            'narrator' => null,
+            'translator' => null,
+            'schema_types' => [],
+            'is_book_product' => false,
+            'book_score' => 0,
+            'book_score_reasons' => [],
+            'type' => 'book',
+            'planned_availability_date' => null,
+            'rating' => null,
             'review_count' => null,
         ];
 
@@ -95,20 +123,20 @@ final class Parser implements DiscoveryParser, ProductParser
         preg_match_all(
             '/<script type="application\/ld\+json">\s*(.*?)\s*<\/script>/us',
             $html,
-            $blocks
+            $blocks,
         );
 
         foreach ($blocks[1] as $block) {
             $cleaned = preg_replace('/[\x00-\x1f]+/', ' ', trim($block)) ?? '';
             $ld = json_decode($cleaned, true);
-            if (! is_array($ld) || array_is_list($ld)) {
+            if (!is_array($ld) || array_is_list($ld)) {
                 continue;
             }
 
             $ldTypes = self::stringList($ld['@type'] ?? null);
             $schemaTypes = [...$schemaTypes, ...$ldTypes];
 
-            if (! in_array('Product', $ldTypes, true) && ! in_array('Book', $ldTypes, true)) {
+            if (!in_array('Product', $ldTypes, true) && !in_array('Book', $ldTypes, true)) {
                 continue;
             }
 
@@ -204,34 +232,6 @@ final class Parser implements DiscoveryParser, ProductParser
         return $data;
     }
 
-    /** @return array<string, string> */
-    private static function parseSpecs(string $html): array
-    {
-        if (preg_match(
-            '/<div[^>]*class="[^"]*product-full-width__description-specs[^"]*"[^>]*>(.*?)<\/div>/us',
-            $html,
-            $block
-        ) !== 1) {
-            return [];
-        }
-
-        preg_match_all(
-            '/<span class="product-full-width__description-specs-name">\s*'
-            .'([^<]+?)\s*<\/span>\s*([^<]*?)<\/p>/us',
-            $block[1],
-            $pairs,
-            PREG_SET_ORDER
-        );
-
-        $specs = [];
-        foreach ($pairs as $pair) {
-            $label = trim(rtrim(trim($pair[1]), ':'));
-            $specs[$label] = trim(html_entity_decode($pair[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-        }
-
-        return $specs;
-    }
-
     public static function bookTypeFromShopify(mixed $productType, mixed $tags): string
     {
         $type = is_string($productType) ? strtoupper(trim($productType)) : '';
@@ -255,17 +255,71 @@ final class Parser implements DiscoveryParser, ProductParser
         return 'book';
     }
 
+    public static function vendorToAuthor(mixed $vendor): ?string
+    {
+        if (!is_string($vendor)) {
+            return null;
+        }
+        $cleaned = trim($vendor);
+        if ($cleaned === '') {
+            return null;
+        }
+
+        return in_array(mb_strtolower($cleaned, 'UTF-8'), self::PLACEHOLDER_VENDORS, true)
+            ? null
+            : $cleaned;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function parseSpecs(string $html): array
+    {
+        if (preg_match(
+            '/<div[^>]*class="[^"]*product-full-width__description-specs[^"]*"[^>]*>(.*?)<\/div>/us',
+            $html,
+            $block,
+        ) !== 1) {
+            return [];
+        }
+
+        preg_match_all(
+            '/<span class="product-full-width__description-specs-name">\s*'
+            . '([^<]+?)\s*<\/span>\s*([^<]*?)<\/p>/us',
+            $block[1],
+            $pairs,
+            PREG_SET_ORDER,
+        );
+
+        $specs = [];
+        foreach ($pairs as $pair) {
+            $label = trim(rtrim(trim($pair[1]), ':'));
+            $specs[$label] = trim(html_entity_decode($pair[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+
+        return $specs;
+    }
+
     private static function foldAscii(string $value): string
     {
         $lower = mb_strtolower($value, 'UTF-8');
 
         return strtr($lower, [
-            'ą' => 'a', 'č' => 'c', 'ę' => 'e', 'ė' => 'e', 'į' => 'i',
-            'š' => 's', 'ų' => 'u', 'ū' => 'u', 'ž' => 'z',
+            'ą' => 'a',
+            'č' => 'c',
+            'ę' => 'e',
+            'ė' => 'e',
+            'į' => 'i',
+            'š' => 's',
+            'ų' => 'u',
+            'ū' => 'u',
+            'ž' => 'z',
         ]);
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     private static function tagList(mixed $tags): array
     {
         if (is_array($tags)) {
@@ -279,21 +333,6 @@ final class Parser implements DiscoveryParser, ProductParser
         return array_values(array_filter($items, static fn (string $t): bool => $t !== ''));
     }
 
-    public static function vendorToAuthor(mixed $vendor): ?string
-    {
-        if (! is_string($vendor)) {
-            return null;
-        }
-        $cleaned = trim($vendor);
-        if ($cleaned === '') {
-            return null;
-        }
-
-        return in_array(mb_strtolower($cleaned, 'UTF-8'), self::PLACEHOLDER_VENDORS, true)
-            ? null
-            : $cleaned;
-    }
-
     private static function yearFromLabel(string $value): ?int
     {
         return preg_match('/^\s*(\d{4})/', $value, $m) === 1 ? (int) $m[1] : null;
@@ -301,7 +340,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
     private static function firstImageSrc(mixed $images): ?string
     {
-        if (! is_array($images) || $images === []) {
+        if (!is_array($images) || $images === []) {
             return null;
         }
         $first = $images[0] ?? null;
@@ -337,13 +376,15 @@ final class Parser implements DiscoveryParser, ProductParser
         return preg_match('/^-?\d+$/', trim($value)) === 1 ? (int) trim($value) : null;
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     private static function stringList(mixed $value): array
     {
         if (is_string($value)) {
             return [$value];
         }
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return [];
         }
 

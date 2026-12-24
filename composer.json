@@ -19,23 +19,24 @@
         "vlucas/phpdotenv": "^5.6"
     },
     "require-dev": {
-        "driftingly/rector-laravel": "^2.6.2",
+        "driftingly/rector-laravel": "^2.7",
         "fakerphp/faker": "^1.23",
-        "larastan/larastan": "^3.10",
+        "infection/infection": "^0.35",
+        "larastan/larastan": "^3.15",
         "laravel/pail": "^1.2.5",
         "laravel/pao": "^1.0.6",
-        "laravel/pint": "^1.27",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
+        "phpat/phpat": "^0.12",
         "phpstan/phpstan-deprecation-rules": "^2.0",
         "phpstan/phpstan-mockery": "^2.0",
-        "phpstan/phpstan-phpunit": "^2.0",
-        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpstan/phpstan-phpunit": "^2.1",
+        "phpstan/phpstan-strict-rules": "^2.1",
         "phpunit/phpunit": "^12.5.12",
-        "rector/rector": "^2.6",
+        "rector/rector": "^2.8",
         "slevomat/coding-standard": "^8.31",
-        "spaze/phpstan-disallowed-calls": "^4.0",
-        "symplify/easy-coding-standard": "^13.2"
+        "spaze/phpstan-disallowed-calls": "^4.15",
+        "symplify/easy-coding-standard": "^13.3"
     },
     "autoload": {
         "psr-4": {
@@ -61,18 +62,11 @@
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"
         ],
-        "analyse": "@php vendor/bin/phpstan analyse --no-progress --memory-limit=1G",
-        "format": "@php vendor/bin/pint",
-        "format:check": "@php vendor/bin/pint --test",
-        "cs:fix": "@php vendor/bin/ecs check --fix",
-        "cs:check": "@php vendor/bin/ecs check",
-        "refactor": "@php vendor/bin/rector process",
-        "refactor:check": "@php vendor/bin/rector process --dry-run",
         "lint": [
-            "@format:check",
-            "@cs:check",
-            "@analyse",
-            "@refactor:check"
+            "@php vendor/bin/phpstan analyse --memory-limit=1G --no-progress",
+            "@php vendor/bin/phpstan analyse -c phpstan-tests.neon --memory-limit=1G --no-progress",
+            "@php vendor/bin/ecs check",
+            "@php vendor/bin/rector process --dry-run"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
@@ -89,6 +83,15 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ],
+        "lint:fix": [
+            "@php vendor/bin/rector process",
+            "@php vendor/bin/ecs check --fix"
+        ],
+        "test:mutate": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php -d memory_limit=1G vendor/bin/phpunit --testsuite=Library,Unit --coverage-xml=build/coverage/coverage-xml --log-junit=build/coverage/junit.xml @no_additional_args",
+            "@php -d memory_limit=1G vendor/bin/infection --no-progress --show-mutations=0 --skip-initial-tests --coverage=build/coverage"
         ]
     },
     "extra": {
@@ -103,7 +106,8 @@
         "allow-plugins": {
             "dealerdirect/phpcodesniffer-composer-installer": true,
             "pestphp/pest-plugin": true,
-            "php-http/discovery": true
+            "php-http/discovery": true,
+            "infection/extension-installer": true
         }
     },
     "minimum-stability": "stable",

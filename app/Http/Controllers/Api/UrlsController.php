@@ -11,7 +11,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class UrlsController
 {
-    public function __construct(private UrlsQuery $query) {}
+    public function __construct(
+        private UrlsQuery $query,
+    ) {
+    }
 
     public function index(UrlQueryRequest $request): JsonResponse
     {

@@ -6,9 +6,13 @@ namespace App\Parsers;
 
 use App\Crawler\CrawlerTypes;
 
-/** @phpstan-import-type DiscoveryResult from CrawlerTypes */
+/**
+ * @phpstan-import-type DiscoveryResult from CrawlerTypes
+ */
 interface LupaSearchParser
 {
-    /** @return DiscoveryResult */
+    /**
+     * @return DiscoveryResult
+     */
     public static function parseLupasearchResponse(string $content): array;
 }

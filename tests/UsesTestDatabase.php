@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Tests;
 
 use Illuminate\Support\Facades\DB;
+use Tests\Support\TestDatabase;
 
 trait UsesTestDatabase
 {
     protected function useTestDatabase(?string $dsn = null): void
     {
-        $dsn ??= getenv('TEST_DATABASE_URL')
-            ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test';
+        $dsn ??= TestDatabase::dsn();
         $parts = parse_url($dsn);
         config([
             'database.default' => 'pgsql',

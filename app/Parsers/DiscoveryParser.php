@@ -17,6 +17,8 @@ interface DiscoveryParser
      */
     public static function parseSitemapUrls(string $content, ?callable $fetchChild = null): array;
 
-    /** @return DiscoveryResult */
+    /**
+     * @return DiscoveryResult
+     */
     public static function parseCategoryPage(string $content): array;
 }

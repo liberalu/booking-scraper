@@ -21,5 +21,6 @@ final readonly class ShopBookQueryInput
         public string $sortOrder,
         public bool $hasIsbn,
         public bool $urlUnreachable,
-    ) {}
+    ) {
+    }
 }

@@ -13,14 +13,21 @@ final readonly class ResumePolicy
 
     public function __construct(
         private int $maxAttempts,
-        private ResumePolicyRepository $repository = new ResumePolicyRepository,
-    ) {}
+        private ResumePolicyRepository $repository = new ResumePolicyRepository(),
+    ) {
+    }
 
-    /** @return array{allowed: bool, attempt: int, reason: string} */
+    /**
+     * @return array{allowed: bool, attempt: int, reason: string}
+     */
     public function evaluate(int $runId): array
     {
         if ($this->maxAttempts <= 0) {
-            return ['allowed' => false, 'attempt' => 0, 'reason' => 'auto-resume disabled'];
+            return [
+                'allowed' => false,
+                'attempt' => 0,
+                'reason' => 'auto-resume disabled',
+            ];
         }
 
         $depth = $this->repository->chainDepth($runId);
@@ -32,7 +39,7 @@ final readonly class ResumePolicy
                 'attempt' => $depth,
                 'reason' => sprintf(
                     '%d consecutive zero-progress restarts (threshold %d) — the bug is '
-                    .'structural, an operator must diagnose before continuing',
+                    . 'structural, an operator must diagnose before continuing',
                     $zeroProgress,
                     self::ZERO_PROGRESS_THRESHOLD,
                 ),
@@ -45,7 +52,7 @@ final readonly class ResumePolicy
                 'attempt' => $depth,
                 'reason' => sprintf(
                     'auto-resume cap reached (depth %d, max %d) — operator can Continue '
-                    .'from the dashboard',
+                    . 'from the dashboard',
                     $depth,
                     $this->maxAttempts,
                 ),

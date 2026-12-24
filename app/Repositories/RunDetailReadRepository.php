@@ -16,14 +16,21 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class RunDetailReadRepository
 {
-    public function __construct(private DashboardStatisticsRepository $statistics = new DashboardStatisticsRepository) {}
+    public function __construct(
+        private DashboardStatisticsRepository $statistics = new DashboardStatisticsRepository(),
+    ) {
+    }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function show(ScrapeRun $run): array
     {
         $run->load('shop');
         $runId = $run->id;
-        $terminal = DatabaseRow::from(['value' => $this->statistics->runTerminalCounts([$runId])[$runId] ?? null])->nullableInt('value');
+        $terminal = DatabaseRow::from([
+            'value' => $this->statistics->runTerminalCounts([$runId])[$runId] ?? null,
+        ])->nullableInt('value');
         $rescrape = $this->boolean($this->statistics->rescrapeFlags([$runId])[$runId] ?? false);
         $counts = $this->itemCounts($runId);
         $base = RunPresenter::toArray($run, terminalCount: $terminal, rescrape: $rescrape);
@@ -35,7 +42,11 @@ final readonly class RunDetailReadRepository
         foreach (DB::table('validation_issues')->select('field', 'issue')->selectRaw('count(id) as count')
             ->where('last_seen_run_id', $runId)->groupBy('field', 'issue')->orderByDesc(DB::raw('count(id)'))->get() as $raw) {
             $row = DatabaseRow::from($raw);
-            $issues[] = ['field' => $row->string('field'), 'issue' => $row->string('issue'), 'count' => $row->int('count')];
+            $issues[] = [
+                'field' => $row->string('field'),
+                'issue' => $row->string('issue'),
+                'count' => $row->int('count'),
+            ];
         }
         $events = [];
         foreach (DB::table('scrape_run_events')->where('run_id', $runId)->oldest()->orderBy('id')->get() as $raw) {
@@ -60,13 +71,17 @@ final readonly class RunDetailReadRepository
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function books(RunQueryInput $input, ScrapeRun $run): array
     {
         $runId = $run->id;
         $type = $input->type ?? 'added';
-        if (! in_array($type, ['added', 'updated'], true)) {
-            throw ActionFailed::badRequest(['detail' => "type must be 'added' or 'updated'"]);
+        if (!in_array($type, ['added', 'updated'], true)) {
+            throw ActionFailed::badRequest([
+                'detail' => "type must be 'added' or 'updated'",
+            ]);
         }
         $page = max(1, $input->page ?? 1);
         $perPage = max(1, min($input->perPage ?? 50, 100));
@@ -97,7 +112,7 @@ final readonly class RunDetailReadRepository
         $books = [];
         foreach ($ids as $id) {
             $book = $models->get($id);
-            if (! $book instanceof ShopBook) {
+            if (!$book instanceof ShopBook) {
                 continue;
             }
             $presented = BookPresenter::toArray($book);
@@ -107,7 +122,12 @@ final readonly class RunDetailReadRepository
             $books[] = $presented;
         }
 
-        return ['books' => $books, 'total' => $total, 'page' => $page, 'pages' => Queries::pageCount($total, $perPage)];
+        return [
+            'books' => $books,
+            'total' => $total,
+            'page' => $page,
+            'pages' => Queries::pageCount($total, $perPage),
+        ];
     }
 
     private function closeReason(ScrapeRun $run): ?string
@@ -120,12 +140,16 @@ final readonly class RunDetailReadRepository
         }
         $reason = DB::table('validation_issues')->where('last_seen_run_id', $run->id)
             ->where('issue', 'scrape_run_failed')->orderByDesc('id')->value('raw_value');
-        $value = DatabaseRow::from(['reason' => $reason])->nullableString('reason');
+        $value = DatabaseRow::from([
+            'reason' => $reason,
+        ])->nullableString('reason');
 
         return $value === null || $value === '' ? 'failed' : $value;
     }
 
-    /** @return array{items_added: int, items_updated: int} */
+    /**
+     * @return array{items_added: int, items_updated: int}
+     */
     private function itemCounts(int $runId): array
     {
         return [

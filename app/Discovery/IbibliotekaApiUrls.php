@@ -9,22 +9,28 @@ use stdClass;
 final class IbibliotekaApiUrls
 {
     private const string ENDPOINT = 'https://ibiblioteka.lt/metis-api/bibliographic-records'
-        .'/public/detailed-search/page';
+        . '/public/detailed-search/page';
 
-    /** The API answers 500 for anything past this offset. */
+    /**
+     * The API answers 500 for anything past this offset.
+     */
     private const int RESULT_WINDOW = 10_000;
 
-    /** The API's default order (MATCH) reshuffles between pages; these two do not. */
+    /**
+     * The API's default order (MATCH) reshuffles between pages; these two do not.
+     */
     private const string FORWARDS = 'TITLE_VIEW_ASC';
 
     private const string BACKWARDS = 'TITLE_VIEW_DESC';
 
-    /** Languages big enough for a pass of their own, then every other one seen since 1990. */
+    /**
+     * Languages big enough for a pass of their own, then every other one seen since 1990.
+     */
     private const array LANGUAGE_GROUPS = [
         'lit', 'rus', 'eng',
         'deu,pol,fre,ukr,lav,nor,ita,bel,spa,swe,zho,est,lat,heb,jpn,dan,yid,ell,fin,por,kat,mul,grc,ron,sla,'
-        .'esp,srp,aze,bul,kor,ara,hun,slv,arc,kaz,mis,hrv,tus,scr,cat,isl,hye,arz,san,kdr,fas,sqi,roh,vie,rue,'
-        .'tur,mkd,prg,fra',
+        . 'esp,srp,aze,bul,kor,ara,hun,slv,arc,kaz,mis,hrv,tus,scr,cat,isl,hye,arz,san,kdr,fas,sqi,roh,vie,rue,'
+        . 'tur,mkd,prg,fra',
     ];
 
     /**
@@ -37,7 +43,7 @@ final class IbibliotekaApiUrls
     {
         $urls = [];
         for ($year = $yearFrom; $year < $yearTo; $year++) {
-            $urls[] = self::ENDPOINT.'?'.http_build_query([
+            $urls[] = self::ENDPOINT . '?' . http_build_query([
                 'psi' => '0',
                 'ps' => (string) $pageSize,
                 'df' => "{$year}-01-01",
@@ -72,18 +78,24 @@ final class IbibliotekaApiUrls
             $urls[] = self::advance($url, $next);
         }
         if ($forwards && $total > self::RESULT_WINDOW) {
-            $urls[] = self::withParams($url, ['sb' => self::BACKWARDS]);
+            $urls[] = self::withParams($url, [
+                'sb' => self::BACKWARDS,
+            ]);
         }
-        if ($forwards && $total > 2 * self::RESULT_WINDOW && ! isset($params['lg'])) {
+        if ($forwards && $total > 2 * self::RESULT_WINDOW && !isset($params['lg'])) {
             foreach (self::LANGUAGE_GROUPS as $languages) {
-                $urls[] = self::withParams($url, ['lg' => $languages]);
+                $urls[] = self::withParams($url, [
+                    'lg' => $languages,
+                ]);
             }
         }
 
         return $urls;
     }
 
-    /** @return array{int, int, string, string} */
+    /**
+     * @return array{int, int, string, string}
+     */
     public static function parseParams(string $url): array
     {
         $params = QueryString::parse($url);
@@ -101,25 +113,14 @@ final class IbibliotekaApiUrls
 
     public static function advance(string $url, int $newPsi): string
     {
-        return self::withParams($url, ['psi' => (string) $newPsi]);
+        return self::withParams($url, [
+            'psi' => (string) $newPsi,
+        ]);
     }
 
-    /** @param array<string, string> $changes */
-    private static function withParams(string $url, array $changes): string
-    {
-        $params = [...QueryString::parse($url), ...$changes];
-        $ordered = [];
-
-        foreach (['psi', 'ps', 'df', 'dt', 'yf', 'yt', 'sb', 'lg'] as $key) {
-            if (array_key_exists($key, $params)) {
-                $ordered[$key] = $params[$key];
-            }
-        }
-
-        return explode('?', $url, 2)[0].'?'.http_build_query($ordered);
-    }
-
-    /** @return array{method: 'POST', body: string, headers: array<string, string>} */
+    /**
+     * @return array{method: 'POST', body: string, headers: array<string, string>}
+     */
     public static function postRequest(string $url): array
     {
         [$psi, $ps, $from, $to] = self::parseParams($url);
@@ -135,7 +136,9 @@ final class IbibliotekaApiUrls
         $params = QueryString::parse($url);
         $body['sortBy'] = $params['sb'] ?? $body['sortBy'];
         $body['languages'] = array_map(
-            static fn (string $code): array => ['code' => $code],
+            static fn (string $code): array => [
+                'code' => $code,
+            ],
             isset($params['lg']) ? explode(',', $params['lg']) : [],
         );
 
@@ -143,7 +146,7 @@ final class IbibliotekaApiUrls
             'method' => 'POST',
             'body' => json_encode(
                 $body,
-                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
             ),
             'headers' => [
                 'Content-Type' => 'application/json',
@@ -153,7 +156,26 @@ final class IbibliotekaApiUrls
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param array<string, string> $changes
+     */
+    private static function withParams(string $url, array $changes): string
+    {
+        $params = [...QueryString::parse($url), ...$changes];
+        $ordered = [];
+
+        foreach (['psi', 'ps', 'df', 'dt', 'yf', 'yt', 'sb', 'lg'] as $key) {
+            if (array_key_exists($key, $params)) {
+                $ordered[$key] = $params[$key];
+            }
+        }
+
+        return explode('?', $url, 2)[0] . '?' . http_build_query($ordered);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private static function fixedBody(): array
     {
         return [
@@ -173,7 +195,7 @@ final class IbibliotekaApiUrls
                 'accessibilityFeatures' => [],
                 'mediaProperties' => [],
                 'recordStatuses' => [],
-                'dateRange' => new stdClass,
+                'dateRange' => new stdClass(),
             ],
             'searchFields' => [],
             'librariesData' => [

@@ -23,7 +23,8 @@ final readonly class RunSpawnRepository
         private DatabaseManager $database,
         private RunFailsafeRepository $events,
         private RunReconcilerRepository $reconciler,
-    ) {}
+    ) {
+    }
 
     public function findWithShop(int $runId): ?ScrapeRun
     {
@@ -56,7 +57,9 @@ final readonly class RunSpawnRepository
             ->orderBy('id')
             ->value('id');
 
-        $runId = DatabaseRow::from(['id' => $id])->nullableInt('id');
+        $runId = DatabaseRow::from([
+            'id' => $id,
+        ])->nullableInt('id');
 
         return $runId === null ? null : ScrapeRun::find($runId);
     }
@@ -70,7 +73,9 @@ final readonly class RunSpawnRepository
             ->orderBy('id')
             ->value('id');
 
-        $runId = DatabaseRow::from(['id' => $id])->nullableInt('id');
+        $runId = DatabaseRow::from([
+            'id' => $id,
+        ])->nullableInt('id');
 
         return $runId === null ? null : ScrapeRun::find($runId);
     }
@@ -92,12 +97,16 @@ final readonly class RunSpawnRepository
                 && $this->pendingCount($runId) > 0;
 
             if ($hasPending) {
-                ScrapeRun::whereKey($runId)->update(['resumable_after_failure' => true]);
+                ScrapeRun::whereKey($runId)->update([
+                    'resumable_after_failure' => true,
+                ]);
             }
             $this->events->recordEvent(
                 $runId,
                 RunEvent::RERUN,
-                ['previous_status' => $run->status],
+                [
+                    'previous_status' => $run->status,
+                ],
                 RunEvent::ACTOR_OPERATOR,
             );
 
@@ -111,7 +120,9 @@ final readonly class RunSpawnRepository
             $locked = $this->connection()->table('scrape_runs')->where('id', $runId)->lockForUpdate()->first();
             $run = $locked === null ? null : ScrapeRun::find($runId);
             if ($run === null) {
-                throw ActionFailed::notFound(['detail' => 'Run not found']);
+                throw ActionFailed::notFound([
+                    'detail' => 'Run not found',
+                ]);
             }
             if ($run->status !== 'failed') {
                 throw ActionFailed::badRequest([
@@ -131,7 +142,9 @@ final readonly class RunSpawnRepository
             $this->events->recordEvent(
                 $runId,
                 RunEvent::CONTINUED,
-                ['pending_count' => $pending],
+                [
+                    'pending_count' => $pending,
+                ],
                 RunEvent::ACTOR_OPERATOR,
             );
 
@@ -145,7 +158,9 @@ final readonly class RunSpawnRepository
             $locked = $this->connection()->table('scrape_runs')->where('id', $runId)->lockForUpdate()->first();
             $run = $locked === null ? null : ScrapeRun::find($runId);
             if ($run === null) {
-                throw ActionFailed::notFound(['detail' => 'Run not found']);
+                throw ActionFailed::notFound([
+                    'detail' => 'Run not found',
+                ]);
             }
             if ($run->phase !== 'scan') {
                 throw ActionFailed::badRequest([
@@ -155,7 +170,9 @@ final readonly class RunSpawnRepository
 
             $ids = $this->retryCandidates($input, $runId);
             if ($ids === []) {
-                throw ActionFailed::badRequest(['detail' => 'No matching failed URLs to retry.']);
+                throw ActionFailed::badRequest([
+                    'detail' => 'No matching failed URLs to retry.',
+                ]);
             }
 
             $this->connection()->table('scrape_url_items')->whereIn('id', $ids)->update([
@@ -200,7 +217,9 @@ final readonly class RunSpawnRepository
         return $this->retryQuery($input, $runId)->exists();
     }
 
-    /** @return list<int> */
+    /**
+     * @return list<int>
+     */
     private function retryCandidates(RunMutationInput $input, int $runId): array
     {
         $values = $this->retryQuery($input, $runId)
@@ -209,7 +228,9 @@ final readonly class RunSpawnRepository
 
         $ids = [];
         foreach ($values as $value) {
-            $ids[] = DatabaseRow::from(['id' => $value])->int('id');
+            $ids[] = DatabaseRow::from([
+                'id' => $value,
+            ])->int('id');
         }
 
         return $ids;
@@ -223,15 +244,15 @@ final readonly class RunSpawnRepository
             ->where('sui.run_id', $runId)
             ->where('sui.status', 'failed');
 
-        if (! $filtered) {
+        if (!$filtered) {
             return $query;
         }
 
         $latest = $this->connection()->table('scrape_failures')
             ->selectRaw(
                 'scrape_url_item_id, error_reason, http_status,'
-                .' row_number() over (partition by scrape_url_item_id'
-                .' order by occurred_at desc, id desc) as rn',
+                . ' row_number() over (partition by scrape_url_item_id'
+                . ' order by occurred_at desc, id desc) as rn',
             )
             ->where('run_id', $runId);
         $query->joinSub($latest, 'lf', 'lf.scrape_url_item_id', '=', 'sui.id')
@@ -251,7 +272,9 @@ final readonly class RunSpawnRepository
         return $query;
     }
 
-    /** @return array<string, int|string|null> */
+    /**
+     * @return array<string, int|string|null>
+     */
     private function retryPayload(RunMutationInput $input): array
     {
         $payload = [];
@@ -280,7 +303,9 @@ final readonly class RunSpawnRepository
         );
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     private function runningValues(): array
     {
         return [

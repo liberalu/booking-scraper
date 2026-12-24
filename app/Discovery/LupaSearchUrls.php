@@ -7,10 +7,18 @@ namespace App\Discovery;
 final class LupaSearchUrls
 {
     private const array DEFAULT_SORT = [
-        ['in_stock' => 'desc'],
-        ['in_store_only' => 'desc'],
-        ['profit' => 'desc'],
-        ['sku' => 'desc'],
+        [
+            'in_stock' => 'desc',
+        ],
+        [
+            'in_store_only' => 'desc',
+        ],
+        [
+            'profit' => 'desc',
+        ],
+        [
+            'sku' => 'desc',
+        ],
     ];
 
     /**
@@ -35,10 +43,12 @@ final class LupaSearchUrls
             $params["f.{$key}"] = implode(',', $extraFilters[$key]);
         }
 
-        return $endpoint.'?'.http_build_query($params);
+        return $endpoint . '?' . http_build_query($params);
     }
 
-    /** @return array{int, int} */
+    /**
+     * @return array{int, int}
+     */
     public static function parseOffsets(string $url): array
     {
         $params = QueryString::parse($url);
@@ -58,7 +68,7 @@ final class LupaSearchUrls
             }
         }
         foreach ($params as $key => $value) {
-            if (! array_key_exists($key, $ordered)) {
+            if (!array_key_exists($key, $ordered)) {
                 $ordered[$key] = $value;
             }
         }
@@ -66,7 +76,9 @@ final class LupaSearchUrls
         return self::withQuery($url, http_build_query($ordered));
     }
 
-    /** @return array{method: 'POST', body: string, headers: array<string, string>} */
+    /**
+     * @return array{method: 'POST', body: string, headers: array<string, string>}
+     */
     public static function postRequest(string $url): array
     {
         $params = QueryString::parse($url);
@@ -76,16 +88,16 @@ final class LupaSearchUrls
         $filters = [
             'category_ids' => array_values(array_filter(
                 explode(',', $params['category_ids'] ?? ''),
-                static fn (string $part): bool => $part !== ''
+                static fn (string $part): bool => $part !== '',
             )),
         ];
         foreach ($params as $key => $value) {
-            if (! str_starts_with($key, 'f.')) {
+            if (!str_starts_with($key, 'f.')) {
                 continue;
             }
             $flat = array_values(array_filter(
                 explode(',', $value),
-                static fn (string $part): bool => $part !== ''
+                static fn (string $part): bool => $part !== '',
             ));
             if ($flat !== []) {
                 $filters[substr($key, 2)] = $flat;
@@ -115,16 +127,16 @@ final class LupaSearchUrls
     private static function withQuery(string $url, string $query): string
     {
         $parts = parse_url($url);
-        $out = ($parts['scheme'] ?? 'https').'://'.($parts['host'] ?? '');
+        $out = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '');
         if (isset($parts['port'])) {
-            $out .= ':'.$parts['port'];
+            $out .= ':' . $parts['port'];
         }
         $out .= $parts['path'] ?? '';
         if ($query !== '') {
-            $out .= '?'.$query;
+            $out .= '?' . $query;
         }
         if (isset($parts['fragment'])) {
-            $out .= '#'.$parts['fragment'];
+            $out .= '#' . $parts['fragment'];
         }
 
         return $out;

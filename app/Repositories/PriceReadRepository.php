@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\DB;
 
 final class PriceReadRepository
 {
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function __invoke(PriceQueryInput $input): array
     {
         $days = $input->days;
@@ -29,7 +31,9 @@ final class PriceReadRepository
         }
 
         $cutoff = Date::now('UTC')->subDays($days);
-        $bindings = ['cutoff' => $cutoff];
+        $bindings = [
+            'cutoff' => $cutoff,
+        ];
         $shopFilter = '';
         if ($shopId !== null) {
             $shopFilter = 'and sb.shop_id = :shop_id';
@@ -63,18 +67,22 @@ final class PriceReadRepository
         ";
 
         $total = DatabaseRow::from(DB::selectOne(
-            $cte.' select count(*) as c from changes where rn = 1',
-            $bindings
+            $cte . ' select count(*) as c from changes where rn = 1',
+            $bindings,
         ))->int('c');
 
         $rows = DB::select(
-            $cte.'
+            $cte . '
             select shop_book_id, title, prev_price, new_price, change, scraped_at
             from changes
             where rn = 1
             order by abs(change) desc, scraped_at desc
             offset :offset limit :limit',
-            [...$bindings, 'offset' => ($page - 1) * $perPage, 'limit' => $perPage]
+            [
+                ...$bindings,
+                'offset' => ($page - 1) * $perPage,
+                'limit' => $perPage,
+            ],
         );
 
         $changes = [];

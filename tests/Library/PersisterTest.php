@@ -17,28 +17,30 @@ use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Tests\Support\TestDatabase;
 
 final class PersisterTest extends TestCase
 {
     private static ?Capsule $capsule = null;
-
     private Persister $persister;
-
     private int $shopId;
 
     protected function setUp(): void
     {
         self::$capsule ??= Database::boot(
-            getenv('TEST_DATABASE_URL')
-                ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test'
+            TestDatabase::dsn(),
         );
         DB::beginTransaction();
 
-        $this->persister = new Persister;
+        $this->persister = new Persister();
 
         $this->shopId = Shop::firstOrCreate(
-            ['name' => 'persister-test'],
-            ['base_url' => 'https://persister.test']
+            [
+                'name' => 'persister-test',
+            ],
+            [
+                'base_url' => 'https://persister.test',
+            ],
         )->id;
     }
 
@@ -47,14 +49,7 @@ final class PersisterTest extends TestCase
         DB::rollBack();
     }
 
-    private function fixture(): array
-    {
-        return Parser::parseProductPage(
-            (string) file_get_contents(__DIR__.'/../fixtures/vaga_product_page.html')
-        );
-    }
-
-    public function test_persists_the_fixture_product_end_to_end(): void
+    public function testPersistsTheFixtureProductEndToEnd(): void
     {
         $url = 'https://persister.test/sirdies-kauleliai';
         ['result' => $result] = $this->persister->persist($this->shopId, $url, $this->fixture());
@@ -74,16 +69,16 @@ final class PersisterTest extends TestCase
         self::assertSame('24.39', (string) $book->price_original);
         self::assertSame(
             ['Meilės romanai', 'Jausmų romanai', 'Širdies kauleliai'],
-            $book->categories
+            $book->categories,
         );
     }
 
-    public function test_writes_the_page_properties_as_attributes(): void
+    public function testWritesThePagePropertiesAsAttributes(): void
     {
         ['result' => $result] = $this->persister->persist(
             $this->shopId,
             'https://persister.test/sirdies-kauleliai',
-            $this->fixture()
+            $this->fixture(),
         );
 
         $attrs = ShopBookAttribute::where('shop_book_id', $result->shopBook->id)
@@ -94,7 +89,7 @@ final class PersisterTest extends TestCase
         self::assertSame('Minkštas', $attrs['cover_type']);
     }
 
-    public function test_appends_a_price_row_on_every_scrape(): void
+    public function testAppendsAPriceRowOnEveryScrape(): void
     {
         $url = 'https://persister.test/sirdies-kauleliai';
         $parsed = $this->fixture();
@@ -105,11 +100,11 @@ final class PersisterTest extends TestCase
 
         self::assertSame(
             3,
-            Price::where('shop_book_id', $first->shopBook->id)->count()
+            Price::where('shop_book_id', $first->shopBook->id)->count(),
         );
     }
 
-    public function test_no_price_row_when_the_page_has_no_price(): void
+    public function testNoPriceRowWhenThePageHasNoPrice(): void
     {
         $parsed = $this->fixture();
         $parsed['price'] = null;
@@ -117,14 +112,14 @@ final class PersisterTest extends TestCase
         ['result' => $result, 'price_written' => $written] = $this->persister->persist(
             $this->shopId,
             'https://persister.test/no-price',
-            $parsed
+            $parsed,
         );
 
         self::assertFalse($written);
         self::assertSame(0, Price::where('shop_book_id', $result->shopBook->id)->count());
     }
 
-    public function test_links_the_url_row_and_marks_it_product(): void
+    public function testLinksTheUrlRowAndMarksItProduct(): void
     {
         $url = 'https://persister.test/sirdies-kauleliai';
         ['result' => $result] = $this->persister->persist($this->shopId, $url, $this->fixture());
@@ -138,7 +133,7 @@ final class PersisterTest extends TestCase
         self::assertSame('product', $row->url_type);
     }
 
-    public function test_missing_isbn_marks_the_url_partial_so_the_delta_scan_retries(): void
+    public function testMissingIsbnMarksTheUrlPartialSoTheDeltaScanRetries(): void
     {
         $parsed = $this->fixture();
         $parsed['isbn'] = null;
@@ -152,7 +147,7 @@ final class PersisterTest extends TestCase
         self::assertSame('product_partial', $row->url_type);
     }
 
-    public function test_a_complete_rescrape_promotes_partial_to_product(): void
+    public function testACompleteRescrapePromotesPartialToProduct(): void
     {
         $url = 'https://persister.test/promote';
         $partial = $this->fixture();
@@ -164,11 +159,11 @@ final class PersisterTest extends TestCase
         self::assertSame(
             'product',
             DiscoveredUrl::where('shop_id', $this->shopId)
-                ->where('normalized_url', $url)->firstOrFail()->url_type
+                ->where('normalized_url', $url)->firstOrFail()->url_type,
         );
     }
 
-    public function test_a_partial_rescrape_does_not_demote_a_complete_row(): void
+    public function testAPartialRescrapeDoesNotDemoteACompleteRow(): void
     {
         $url = 'https://persister.test/sticky';
         $this->persister->persist($this->shopId, $url, $this->fixture());
@@ -180,11 +175,11 @@ final class PersisterTest extends TestCase
         self::assertSame(
             'product',
             DiscoveredUrl::where('shop_id', $this->shopId)
-                ->where('normalized_url', $url)->firstOrFail()->url_type
+                ->where('normalized_url', $url)->firstOrFail()->url_type,
         );
     }
 
-    public function test_records_field_changes(): void
+    public function testRecordsFieldChanges(): void
     {
         $url = 'https://persister.test/changes';
         $this->persister->persist($this->shopId, $url, $this->fixture());
@@ -202,41 +197,54 @@ final class PersisterTest extends TestCase
         self::assertSame('Renamed Title', $rows['title']);
     }
 
-    public function test_item_builder_keeps_parser_supplied_properties(): void
+    public function testItemBuilderKeepsParserSuppliedProperties(): void
     {
 
         $built = ItemBuilder::fromParsed([
             'title' => 'X',
-            'properties' => ['language' => 'lietuvių', 'ean' => '123'],
+            'properties' => [
+                'language' => 'lietuvių',
+                'ean' => '123',
+            ],
             'pages' => 100,
         ]);
 
         self::assertSame(
-            ['language' => 'lietuvių', 'ean' => '123', 'pages' => 100],
-            $built['properties']
+            [
+                'language' => 'lietuvių',
+                'ean' => '123',
+                'pages' => 100,
+            ],
+            $built['properties'],
         );
     }
 
-    public function test_repository_transaction_rolls_back_every_write_on_failure(): void
+    public function testRepositoryTransactionRollsBackEveryWriteOnFailure(): void
     {
-        $name = 'rollback-'.bin2hex(random_bytes(6));
-        $repository = new CrawlerPersistenceRepository;
+        $name = 'rollback-' . bin2hex(random_bytes(6));
+        $repository = new CrawlerPersistenceRepository();
 
         try {
             $repository->transaction(function () use ($name): array {
-                Shop::create(['name' => $name, 'base_url' => "https://{$name}.test"]);
+                $shop = Shop::create([
+                    'name' => $name,
+                    'base_url' => "https://{$name}.test",
+                ]);
+                if ($shop->exists) {
+                    throw new RuntimeException('force rollback');
+                }
 
-                throw new RuntimeException('force rollback');
+                return [];
             });
             self::fail('transaction failure was swallowed');
-        } catch (RuntimeException $exception) {
-            self::assertSame('force rollback', $exception->getMessage());
+        } catch (RuntimeException $runtimeException) {
+            self::assertSame('force rollback', $runtimeException->getMessage());
         }
 
         self::assertFalse(Shop::where('name', $name)->exists());
     }
 
-    public function test_a_page_declaring_a_canonical_url_is_keyed_by_it(): void
+    public function testAPageDeclaringACanonicalUrlIsKeyedByIt(): void
     {
         $alias = 'https://persister.test/grozine-literatura/sirdies-kauleliai';
         $canonical = 'https://persister.test/sirdies-kauleliai';
@@ -248,7 +256,7 @@ final class PersisterTest extends TestCase
         self::assertSame([$alias, $canonical], $linked);
     }
 
-    public function test_a_book_row_keyed_by_the_alias_is_delisted(): void
+    public function testABookRowKeyedByTheAliasIsDelisted(): void
     {
         $alias = 'https://persister.test/index.php?route=product/product&product_id=7';
         $canonical = 'https://persister.test/sirdies-kauleliai';
@@ -262,5 +270,15 @@ final class PersisterTest extends TestCase
         self::assertNotSame($stale->shopBook->id, $result->shopBook->id);
         self::assertSame($canonical, $result->shopBook->url);
         self::assertFalse((bool) DB::table('shop_books')->where('id', $stale->shopBook->id)->value('is_active'));
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function fixture(): array
+    {
+        return Parser::parseProductPage(
+            (string) file_get_contents(__DIR__ . '/../fixtures/vaga_product_page.html'),
+        );
     }
 }

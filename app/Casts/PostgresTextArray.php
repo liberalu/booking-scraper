@@ -8,10 +8,14 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/** @implements CastsAttributes<list<string>, list<string>|string> */
+/**
+ * @implements CastsAttributes<list<string>, list<string>|string>
+ */
 final class PostgresTextArray implements CastsAttributes
 {
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public function get(Model $model, string $key, mixed $value, array $attributes): array
     {
         if ($value === null || $value === '') {
@@ -21,7 +25,7 @@ final class PostgresTextArray implements CastsAttributes
             return $this->stringList($value);
         }
 
-        if (! is_string($value)) {
+        if (!is_string($value)) {
             throw new InvalidArgumentException("{$key} must be a PostgreSQL array literal or string list.");
         }
 
@@ -38,7 +42,9 @@ final class PostgresTextArray implements CastsAttributes
         return self::encode($items);
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function parse(string $literal): array
     {
         $literal = trim($literal);
@@ -72,13 +78,13 @@ final class PostgresTextArray implements CastsAttributes
                 continue;
             }
             if ($char === '"') {
-                $inQuotes = ! $inQuotes;
+                $inQuotes = !$inQuotes;
 
                 $wasQuoted = true;
 
                 continue;
             }
-            if ($char === ',' && ! $inQuotes) {
+            if ($char === ',' && !$inQuotes) {
                 $items[] = [$current, $wasQuoted];
                 $current = '';
                 $wasQuoted = false;
@@ -106,18 +112,20 @@ final class PostgresTextArray implements CastsAttributes
         return $out;
     }
 
-    /** @param list<string> $items */
+    /**
+     * @param list<string> $items
+     */
     public static function encode(array $items): string
     {
         if ($items === []) {
             return '{}';
         }
         $quoted = array_map(
-            static fn (string $item): string => '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $item).'"',
-            $items
+            static fn (string $item): string => '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $item) . '"',
+            $items,
         );
 
-        return '{'.implode(',', $quoted).'}';
+        return '{' . implode(',', $quoted) . '}';
     }
 
     /**
@@ -128,7 +136,7 @@ final class PostgresTextArray implements CastsAttributes
     {
         $strings = [];
         foreach ($items as $item) {
-            if (! is_string($item)) {
+            if (!is_string($item)) {
                 throw new InvalidArgumentException('PostgreSQL text arrays may contain only strings.');
             }
             $strings[] = $item;

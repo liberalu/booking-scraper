@@ -10,29 +10,32 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\TestDatabase;
 
 final class ReaperCharacterisationTest extends TestCase
 {
-    private const string SPEC = __DIR__.'/../golden/reaper_fixtures.json';
-
-    private const string EXPECTED = __DIR__.'/../golden/reaper_expected.json';
+    private const string SPEC = __DIR__ . '/../golden/reaper_fixtures.json';
+    private const string EXPECTED = __DIR__ . '/../golden/reaper_expected.json';
 
     #[Group('db')]
-    public function test_each_fixture_is_reaped_as_python_reaped_it(): void
+    public function testEachFixtureIsReapedAsPythonReapedIt(): void
     {
         $spec = $this->json(self::SPEC);
         $expected = $this->json(self::EXPECTED);
         $marker = $spec['marker'];
 
-        Database::boot(getenv('TEST_DATABASE_URL')
-            ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test');
+        Database::boot(TestDatabase::dsn());
 
         DB::beginTransaction();
+
         try {
             $shopId = (int) (DB::table('shops')->where('name', 'reaper-char')->value('id')
                 ?? DB::table('shops')->insertGetId(
-                    ['name' => 'reaper-char', 'base_url' => 'https://reaper.test'],
-                    'id'
+                    [
+                        'name' => 'reaper-char',
+                        'base_url' => 'https://reaper.test',
+                    ],
+                    'id',
                 ));
 
             $runIds = [];
@@ -47,7 +50,7 @@ final class ReaperCharacterisationTest extends TestCase
                          0, 0, 0, {$heartbeat}, ?,
                          case when ? in ('completed','failed') then now() end)
                      returning id",
-                    [$shopId, $run['phase'], $run['status'], $marker, $run['status']]
+                    [$shopId, $run['phase'], $run['status'], $marker, $run['status']],
                 )->id;
             }
 
@@ -64,11 +67,11 @@ final class ReaperCharacterisationTest extends TestCase
                         $shopId,
                         "https://example.test/{$marker}/{$index}-{$item['run']}",
                         $item['status'],
-                    ]
+                    ],
                 );
             }
 
-            (new Reaper)->sweep();
+            (new Reaper())->sweep();
 
             $actual = $this->outcome($marker, $shopId);
             self::assertCount(count($expected), $actual);
@@ -76,7 +79,7 @@ final class ReaperCharacterisationTest extends TestCase
                 self::assertSame(
                     $row,
                     $actual[$i],
-                    "reaper behaviour changed for fixture: {$row['fixture']}"
+                    "reaper behaviour changed for fixture: {$row['fixture']}",
                 );
             }
         } finally {
@@ -84,16 +87,16 @@ final class ReaperCharacterisationTest extends TestCase
         }
     }
 
-    public function test_the_fixtures_still_cover_every_rule(): void
+    public function testTheFixturesStillCoverEveryRule(): void
     {
         $expected = $this->json(self::EXPECTED);
 
-        $reasons = array_filter(array_column($expected, 'failure_reasons'));
+        $reasons = array_filter(array_column($expected, 'failure_reasons'), static fn (mixed $reason): bool => (bool) $reason);
         self::assertContains('run_aborted', $reasons, 'no fixture covers run_aborted');
         self::assertContains(
             'stuck_in_processing',
             $reasons,
-            'no fixture covers a hung worker on a live run'
+            'no fixture covers a hung worker on a live run',
         );
 
         $runStates = array_unique(array_column($expected, 'run_status'));
@@ -108,11 +111,11 @@ final class ReaperCharacterisationTest extends TestCase
     }
 
     #[Group('db')]
-    public function test_old_failed_runs_stop_looking_actionable(): void
+    public function testOldFailedRunsStopLookingActionable(): void
     {
-        Database::boot(getenv('TEST_DATABASE_URL')
-            ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test');
+        Database::boot(TestDatabase::dsn());
         DB::beginTransaction();
+
         try {
             $shopId = DB::table('shops')->insertGetId([
                 'name' => 'resumable-retention-test',
@@ -133,7 +136,7 @@ final class ReaperCharacterisationTest extends TestCase
                 'error_count' => 0,
             ], 'id');
 
-            (new Reaper)->sweep();
+            (new Reaper())->sweep();
 
             self::assertFalse((bool) DB::table('scrape_runs')
                 ->where('id', $runId)
@@ -143,6 +146,9 @@ final class ReaperCharacterisationTest extends TestCase
         }
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function outcome(string $marker, int $shopId): array
     {
         return array_map(
@@ -172,8 +178,8 @@ final class ReaperCharacterisationTest extends TestCase
                    join scrape_runs sr on sr.id = sui.run_id
                   where sui.url like ? and sui.shop_id = ?
                   order by sui.url",
-                ["%{$marker}%", $shopId]
-            )
+                ["%{$marker}%", $shopId],
+            ),
         );
     }
 
@@ -182,6 +188,9 @@ final class ReaperCharacterisationTest extends TestCase
         return $age === null ? 'null' : "now() - interval '{$age}'";
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function json(string $path): array
     {
         self::assertFileExists($path, 'run `make reaper-diff FREEZE=1` first');

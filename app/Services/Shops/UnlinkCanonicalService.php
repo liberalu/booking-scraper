@@ -9,9 +9,14 @@ use App\Repositories\ShopBookRepository;
 
 final readonly class UnlinkCanonicalService
 {
-    public function __construct(private ShopBookRepository $shopBooks) {}
+    public function __construct(
+        private ShopBookRepository $shopBooks,
+    ) {
+    }
 
-    /** @return array{shop_book_id: int, previous_book_id: int|null, changed: bool} */
+    /**
+     * @return array{shop_book_id: int, previous_book_id: int|null, changed: bool}
+     */
     public function unlink(ShopBook $shopBook): array
     {
         $shopBookId = $shopBook->id;

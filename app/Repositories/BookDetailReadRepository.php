@@ -12,7 +12,9 @@ use LogicException;
 
 final class BookDetailReadRepository
 {
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function show(Book $bookModel): array
     {
         $bookId = $bookModel->id;
@@ -29,7 +31,10 @@ final class BookDetailReadRepository
         $isbns = [];
         foreach ($isbnRows as $raw) {
             $row = DatabaseRow::from($raw);
-            $isbns[] = ['isbn' => $row->string('isbn'), 'type' => $row->string('isbn_type')];
+            $isbns[] = [
+                'isbn' => $row->string('isbn'),
+                'type' => $row->string('isbn_type'),
+            ];
         }
         $authorRows = DB::table('book_authors')
             ->join('authors', 'authors.id', '=', 'book_authors.author_id')
@@ -41,7 +46,10 @@ final class BookDetailReadRepository
         $authors = [];
         foreach ($authorRows as $raw) {
             $row = DatabaseRow::from($raw);
-            $authors[] = ['name' => $row->string('name'), 'role' => $row->string('role')];
+            $authors[] = [
+                'name' => $row->string('name'),
+                'role' => $row->string('role'),
+            ];
         }
         $shopRows = DB::table('shop_books')
             ->join('shops', 'shops.id', '=', 'shop_books.shop_id')
@@ -132,7 +140,9 @@ final class BookDetailReadRepository
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function prices(Book $book): array
     {
         $bookId = $book->id;
@@ -141,7 +151,7 @@ final class BookDetailReadRepository
             ->join('shops', 'shops.id', '=', 'shop_books.shop_id')
             ->selectRaw(
                 "shops.name as shop, date_trunc('day', prices.scraped_at) as day,"
-                .' max(prices.price) as price',
+                . ' max(prices.price) as price',
             )
             ->where('shop_books.book_id', $bookId)
             ->where('prices.scraped_at', '>=', Date::now('UTC')->subDays(30))
@@ -172,7 +182,9 @@ final class BookDetailReadRepository
         ];
     }
 
-    /** @return array{string|null, string|null} */
+    /**
+     * @return array{string|null, string|null}
+     */
     private function ibibliotekaUrls(DatabaseRow $book): array
     {
         $scrapedUrl = $book->nullableString('source_url');
@@ -182,7 +194,7 @@ final class BookDetailReadRepository
         if ($book->string('data_source') === 'ibiblioteka' && $libisCode !== null && $libisCode !== '') {
             $pageUrl = "https://ibiblioteka.lt/metis/publication/{$libisCode}";
             $scrapedUrl ??= 'https://ibiblioteka.lt/metis-api/bibliographic-records/public/'
-                .$libisCode;
+                . $libisCode;
         } elseif ($scrapedUrl !== null && $scrapedUrl !== '') {
             $last = basename(rtrim($scrapedUrl, '/'));
             if (ctype_digit($last)) {
@@ -193,7 +205,9 @@ final class BookDetailReadRepository
         return [$scrapedUrl, $pageUrl];
     }
 
-    /** @return list<string>|null */
+    /**
+     * @return list<string>|null
+     */
     private function pgArray(mixed $value): ?array
     {
         return $value === null ? null : PostgresTextArray::parse($this->stringValue($value) ?? '');
@@ -214,6 +228,8 @@ final class BookDetailReadRepository
 
     private function stringValue(mixed $value): ?string
     {
-        return DatabaseRow::from(['value' => $value])->nullableString('value');
+        return DatabaseRow::from([
+            'value' => $value,
+        ])->nullableString('value');
     }
 }

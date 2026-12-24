@@ -13,21 +13,21 @@ use SplFileInfo;
 
 final class IssueMetadataTest extends TestCase
 {
-    public function test_every_validator_issue_has_a_severity(): void
+    public function testEveryValidatorIssueHasASeverity(): void
     {
         $missing = array_diff(ValidateService::ISSUE_KEYS, array_keys(IssueMetadata::SEVERITY));
 
         self::assertSame([], array_values($missing));
     }
 
-    public function test_every_validator_issue_has_a_description(): void
+    public function testEveryValidatorIssueHasADescription(): void
     {
         $missing = array_diff(ValidateService::ISSUE_KEYS, array_keys(IssueMetadata::DESCRIPTIONS));
 
         self::assertSame([], array_values($missing));
     }
 
-    public function test_every_issue_the_crawler_emits_is_registered(): void
+    public function testEveryIssueTheCrawlerEmitsIsRegistered(): void
     {
         $emitted = [];
         foreach ($this->sourceFiles() as $file) {
@@ -44,12 +44,25 @@ final class IssueMetadataTest extends TestCase
         }
     }
 
-    /** @return list<string> */
+    public function testEverySeverityIsOneTheUiStyles(): void
+    {
+        foreach (IssueMetadata::SEVERITY as $issue => $severity) {
+            self::assertContains(
+                $severity,
+                ['info', 'warning', 'critical'],
+                "unknown severity for {$issue}",
+            );
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
     private function sourceFiles(): array
     {
         $root = dirname(__DIR__, 2);
-        $files = glob($root.'/bin/*') ?: [];
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/app'));
+        $files = (array) glob($root . '/bin/*');
+        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/app'));
         foreach ($iterator as $file) {
             if ($file instanceof SplFileInfo && $file->getExtension() === 'php') {
                 $files[] = $file->getPathname();
@@ -57,16 +70,5 @@ final class IssueMetadataTest extends TestCase
         }
 
         return array_values(array_filter($files, is_file(...)));
-    }
-
-    public function test_every_severity_is_one_the_ui_styles(): void
-    {
-        foreach (IssueMetadata::SEVERITY as $issue => $severity) {
-            self::assertContains(
-                $severity,
-                ['info', 'warning', 'critical'],
-                "unknown severity for {$issue}"
-            );
-        }
     }
 }

@@ -9,10 +9,11 @@ use Illuminate\Support\Facades\DB;
 final class RepeatedFailureReadRepository
 {
     private const int THRESHOLD = 3;
-
     private const array TERMINAL = ['completed', 'failed'];
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function __invoke(): array
     {
 
@@ -52,7 +53,7 @@ final class RepeatedFailureReadRepository
             $reasons = $this->failureReasons($runIds);
             $observed = array_values(array_unique(array_filter(
                 array_map(static fn (DatabaseRow $row): ?string => $reasons[$row->int('id')] ?? null, $recent),
-                static fn (?string $v): bool => $v !== null
+                static fn (?string $v): bool => $v !== null,
             )));
 
             if (count($observed) !== 1) {
@@ -68,7 +69,9 @@ final class RepeatedFailureReadRepository
             ];
         }
 
-        return ['items' => $items];
+        return [
+            'items' => $items,
+        ];
     }
 
     /**

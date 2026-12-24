@@ -9,13 +9,15 @@ use App\DTO\Request\BookQueryInput;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
-/** @phpstan-import-type BookListRow from BookPage */
+/**
+ * @phpstan-import-type BookListRow from BookPage
+ */
 final class BookListReadRepository
 {
     private const string CONFLICT_HAVING = 'count(distinct lower(title)) > 1'
-        .' or count(distinct lower(author)) > 1'
-        .' or count(distinct year) > 1'
-        .' or count(distinct lower(publisher)) > 1';
+        . ' or count(distinct lower(author)) > 1'
+        . ' or count(distinct year) > 1'
+        . ' or count(distinct lower(publisher)) > 1';
 
     public function index(BookQueryInput $input): BookPage
     {
@@ -163,7 +165,9 @@ final class BookListReadRepository
             ->all();
         $conflicting = [];
         foreach ($conflictingValues as $value) {
-            $conflicting[DatabaseRow::from(['id' => $value])->int('id')] = true;
+            $conflicting[DatabaseRow::from([
+                'id' => $value,
+            ])->int('id')] = true;
         }
         $publisherRows = DB::table('publishers')->get(['id', 'name']);
         $publishers = [];

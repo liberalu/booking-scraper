@@ -14,7 +14,9 @@ use RuntimeException;
 
 final class CrawlSpawner implements RunLauncher
 {
-    /** @return array{log: string, pid: int|null, cmd: list<string>} */
+    /**
+     * @return array{log: string, pid: int|null, cmd: list<string>}
+     */
     public function spawn(
         string $phase,
         string $shop,
@@ -42,7 +44,9 @@ final class CrawlSpawner implements RunLauncher
         ));
     }
 
-    /** @return array{log: string, pid: int|null, cmd: list<string>} */
+    /**
+     * @return array{log: string, pid: int|null, cmd: list<string>}
+     */
     public function spawnRequest(RunLaunchRequest $request): array
     {
         $binary = $this->phpBinary();
@@ -65,19 +69,27 @@ final class CrawlSpawner implements RunLauncher
         $cmd = self::buildCommand($request, $binary, base_path('bin'));
 
         $log = $this->logPath($request->role, $request->shop);
-        $pid = $this->detach($cmd, $log, ['DATABASE_URL' => $this->databaseUrl()]);
+        $pid = $this->detach($cmd, $log, [
+            'DATABASE_URL' => $this->databaseUrl(),
+        ]);
 
-        return ['log' => $log, 'pid' => $pid, 'cmd' => $cmd];
+        return [
+            'log' => $log,
+            'pid' => $pid,
+            'cmd' => $cmd,
+        ];
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function buildCommand(
         RunLaunchRequest $request,
         string $binary,
         string $binDirectory,
     ): array {
-        $artisan = dirname(rtrim($binDirectory, '/')).'/artisan';
-        if (! is_file($artisan)) {
+        $artisan = dirname(rtrim($binDirectory, '/')) . '/artisan';
+        if (!is_file($artisan)) {
             throw new RuntimeException("Run entry point not found at {$artisan}");
         }
 
@@ -136,6 +148,40 @@ final class CrawlSpawner implements RunLauncher
         return is_string($dir) && $dir !== '' ? $dir : storage_path('logs/spawn');
     }
 
+    public function databaseUrl(): string
+    {
+        // A crawl child has no Laravel config — bin/crawl boots only the
+        // Capsule — but it knows the DSN it was itself started with, and the
+        // post-phase validate / chain must go to that same database.
+        $booted = Database::bootedDsn();
+        if ($booted !== null) {
+            return $booted;
+        }
+        $connection = config('database.default');
+        if (!is_string($connection) || $connection === '') {
+            throw new RuntimeException('The default database connection is not configured.');
+        }
+        $configuration = config("database.connections.{$connection}");
+        if (!is_array($configuration)) {
+            throw new RuntimeException("Database connection '{$connection}' is not configured.");
+        }
+
+        $username = $this->configurationString($configuration['username'] ?? null, '');
+        $password = $this->configurationString($configuration['password'] ?? null, '');
+        $host = $this->configurationString($configuration['host'] ?? null, '127.0.0.1');
+        $database = $this->configurationString($configuration['database'] ?? null, '');
+        $port = $this->configurationPort($configuration['port'] ?? null);
+
+        return sprintf(
+            'postgresql://%s:%s@%s:%s/%s',
+            rawurlencode($username),
+            rawurlencode($password),
+            $host,
+            $port,
+            $database,
+        );
+    }
+
     private function logPath(string $role, string $shop): string
     {
 
@@ -147,7 +193,7 @@ final class CrawlSpawner implements RunLauncher
             rtrim(self::logDir(), '/'),
             $stamp,
             $this->slug($role),
-            $this->slug($shop)
+            $this->slug($shop),
         );
     }
 
@@ -174,19 +220,22 @@ final class CrawlSpawner implements RunLauncher
         // log directory the process cannot write to would still yield a pid —
         // a crawl that never started, reported as spawned. Check up front.
         $dir = dirname($log);
-        if (! is_dir($dir) && ! @mkdir($dir, 0700, true) && ! is_dir($dir)) {
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
             throw new RuntimeException("Spawn log directory {$dir} could not be created");
         }
-        if (! is_writable($dir)) {
-            throw new RuntimeException("Spawn log directory {$dir} is not writable by ".get_current_user());
+        if (!is_writable($dir)) {
+            throw new RuntimeException("Spawn log directory {$dir} is not writable by " . get_current_user());
         }
         $script = sprintf(
             'nohup %s >> %s 2>&1 & echo $!',
             $quoted,
-            escapeshellarg($log)
+            escapeshellarg($log),
         );
 
-        $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $descriptors = [
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ];
         $inherited = getenv();
         $process = @proc_open(
             ['/bin/sh', '-c', $script],
@@ -195,7 +244,7 @@ final class CrawlSpawner implements RunLauncher
             null,
             [...$inherited, ...$environment],
         );
-        if (! is_resource($process)) {
+        if (!is_resource($process)) {
             throw new RuntimeException('Could not spawn a crawl process');
         }
         $out = trim((string) stream_get_contents($pipes[1]));
@@ -206,7 +255,7 @@ final class CrawlSpawner implements RunLauncher
         $status = proc_close($process);
         if ($status !== 0) {
             throw new RuntimeException(
-                'Crawl spawn failed'.($err !== '' ? ": {$err}" : '')
+                'Crawl spawn failed' . ($err !== '' ? ": {$err}" : ''),
             );
         }
 
@@ -228,55 +277,23 @@ final class CrawlSpawner implements RunLauncher
         throw new RuntimeException('No PHP binary available to spawn the crawler');
     }
 
-    /** @param list<string> $urls */
+    /**
+     * @param list<string> $urls
+     */
     private function writeUrlManifest(array $urls): string
     {
         $directory = storage_path('app/crawl-input');
-        if (! is_dir($directory) && ! mkdir($directory, 0700, true) && ! is_dir($directory)) {
+        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
             throw new RuntimeException("Could not create crawl input directory at {$directory}");
         }
 
         $path = tempnam($directory, 'urls-');
-        if ($path === false || file_put_contents($path, implode("\n", $urls)."\n", LOCK_EX) === false) {
+        if ($path === false || file_put_contents($path, implode("\n", $urls) . "\n", LOCK_EX) === false) {
             throw new RuntimeException('Could not write crawl URL manifest');
         }
         chmod($path, 0600);
 
         return $path;
-    }
-
-    public function databaseUrl(): string
-    {
-        // A crawl child has no Laravel config — bin/crawl boots only the
-        // Capsule — but it knows the DSN it was itself started with, and the
-        // post-phase validate / chain must go to that same database.
-        $booted = Database::bootedDsn();
-        if ($booted !== null) {
-            return $booted;
-        }
-        $connection = config('database.default');
-        if (! is_string($connection) || $connection === '') {
-            throw new RuntimeException('The default database connection is not configured.');
-        }
-        $configuration = config("database.connections.{$connection}");
-        if (! is_array($configuration)) {
-            throw new RuntimeException("Database connection '{$connection}' is not configured.");
-        }
-
-        $username = $this->configurationString($configuration['username'] ?? null, '');
-        $password = $this->configurationString($configuration['password'] ?? null, '');
-        $host = $this->configurationString($configuration['host'] ?? null, '127.0.0.1');
-        $database = $this->configurationString($configuration['database'] ?? null, '');
-        $port = $this->configurationPort($configuration['port'] ?? null);
-
-        return sprintf(
-            'postgresql://%s:%s@%s:%s/%s',
-            rawurlencode($username),
-            rawurlencode($password),
-            $host,
-            $port,
-            $database,
-        );
     }
 
     private function configurationString(mixed $value, string $default): string

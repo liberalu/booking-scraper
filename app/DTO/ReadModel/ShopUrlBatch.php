@@ -6,9 +6,12 @@ namespace App\DTO\ReadModel;
 
 final readonly class ShopUrlBatch
 {
-    /** @param list<string> $urls */
+    /**
+     * @param list<string> $urls
+     */
     public function __construct(
         public string $shop,
         public array $urls,
-    ) {}
+    ) {
+    }
 }

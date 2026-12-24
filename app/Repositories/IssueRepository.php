@@ -12,7 +12,10 @@ use Illuminate\Support\Facades\Date;
 
 final readonly class IssueRepository
 {
-    public function __construct(private DatabaseManager $database) {}
+    public function __construct(
+        private DatabaseManager $database,
+    ) {
+    }
 
     public function setLifecycle(ValidationIssue $issue, string $state): void
     {
@@ -34,7 +37,9 @@ final readonly class IssueRepository
     {
         $id = $this->connection()->table('shops')->where('name', $name)->value('id');
 
-        return DatabaseRow::from(['id' => $id])->nullableInt('id');
+        return DatabaseRow::from([
+            'id' => $id,
+        ])->nullableInt('id');
     }
 
     public function bulkSetLifecycle(
@@ -57,7 +62,9 @@ final readonly class IssueRepository
         ]);
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public function productUrls(string $issueType, int $shopId): array
     {
         $values = $this->connection()->table('discovered_urls as du')

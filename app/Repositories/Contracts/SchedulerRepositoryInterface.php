@@ -8,7 +8,9 @@ use App\Models\CronJob;
 
 interface SchedulerRepositoryInterface
 {
-    /** @return iterable<CronJob> */
+    /**
+     * @return iterable<CronJob>
+     */
     public function enabledJobs(): iterable;
 
     public function activePhase(CronJob $job): ?string;

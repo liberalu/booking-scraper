@@ -10,36 +10,100 @@ use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\TestDatabase;
 
 final class RunReconcilerTest extends TestCase
 {
     private static bool $booted = false;
-
     private int $shopId;
 
     protected function setUp(): void
     {
-        if (! self::$booted) {
+        if (!self::$booted) {
             Database::boot(
-                getenv('TEST_DATABASE_URL')
-                    ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test'
+                TestDatabase::dsn(),
             );
             self::$booted = true;
         }
         DB::beginTransaction();
 
-        DB::table('scrape_runs')->where('status', 'running')->update(['status' => 'completed']);
+        DB::table('scrape_runs')->where('status', 'running')->update([
+            'status' => 'completed',
+        ]);
 
         $this->shopId = (int) (DB::table('shops')->where('name', 'reconcile-test')->value('id')
             ?? DB::table('shops')->insertGetId(
-                ['name' => 'reconcile-test', 'base_url' => 'https://reconcile.test'],
-                'id'
+                [
+                    'name' => 'reconcile-test',
+                    'base_url' => 'https://reconcile.test',
+                ],
+                'id',
             ));
     }
 
     protected function tearDown(): void
     {
         DB::rollBack();
+    }
+
+    public function testARunningOrphanIsFailedAndFlaggedResumable(): void
+    {
+        $runId = $this->makeRun('running');
+
+        $orphans = (new RunReconciler())->markOrphansFailed();
+
+        self::assertSame([[
+            'id' => $runId,
+            'shop' => 'reconcile-test',
+            'phase' => 'scan',
+        ]], $orphans);
+
+        $row = DB::table('scrape_runs')->where('id', $runId)->first();
+        self::assertSame('failed', $row->status);
+        self::assertSame('orphan_on_boot', $row->close_reason);
+        self::assertTrue(
+            (bool) $row->resumable_after_failure,
+            'an orphan did real work — its pending queue must survive',
+        );
+        self::assertNotNull($row->finished_at);
+    }
+
+    public function testTheTransitionIsRecordedOnTheTimeline(): void
+    {
+
+        $runId = $this->makeRun('running');
+
+        (new RunReconciler())->markOrphansFailed();
+
+        $event = DB::table('scrape_run_events')
+            ->where('run_id', $runId)
+            ->where('event_type', RunEvent::FAILED)
+            ->first();
+        self::assertNotNull($event);
+        self::assertStringContainsString('orphan_on_boot', (string) $event->payload);
+    }
+
+    public function testTerminalAndPausedRunsAreUntouched(): void
+    {
+
+        $ids = [];
+        foreach (['completed', 'failed', 'paused'] as $status) {
+            $ids[$status] = $this->makeRun($status);
+        }
+
+        self::assertSame([], (new RunReconciler())->markOrphansFailed());
+
+        foreach ($ids as $status => $id) {
+            self::assertSame(
+                $status,
+                DB::table('scrape_runs')->where('id', $id)->value('status'),
+            );
+        }
+    }
+
+    public function testReconcilingWithNoOrphansIsANoOp(): void
+    {
+        self::assertSame([], (new RunReconciler())->markOrphansFailed());
     }
 
     private function makeRun(string $status): int
@@ -56,61 +120,5 @@ final class RunReconcilerTest extends TestCase
             'errors_5xx' => 0,
             'error_count' => 0,
         ], 'id');
-    }
-
-    public function test_a_running_orphan_is_failed_and_flagged_resumable(): void
-    {
-        $runId = $this->makeRun('running');
-
-        $orphans = (new RunReconciler)->markOrphansFailed();
-
-        self::assertSame([['id' => $runId, 'shop' => 'reconcile-test', 'phase' => 'scan']], $orphans);
-
-        $row = DB::table('scrape_runs')->where('id', $runId)->first();
-        self::assertSame('failed', $row->status);
-        self::assertSame('orphan_on_boot', $row->close_reason);
-        self::assertTrue(
-            (bool) $row->resumable_after_failure,
-            'an orphan did real work — its pending queue must survive'
-        );
-        self::assertNotNull($row->finished_at);
-    }
-
-    public function test_the_transition_is_recorded_on_the_timeline(): void
-    {
-
-        $runId = $this->makeRun('running');
-
-        (new RunReconciler)->markOrphansFailed();
-
-        $event = DB::table('scrape_run_events')
-            ->where('run_id', $runId)
-            ->where('event_type', RunEvent::FAILED)
-            ->first();
-        self::assertNotNull($event);
-        self::assertStringContainsString('orphan_on_boot', (string) $event->payload);
-    }
-
-    public function test_terminal_and_paused_runs_are_untouched(): void
-    {
-
-        $ids = [];
-        foreach (['completed', 'failed', 'paused'] as $status) {
-            $ids[$status] = $this->makeRun($status);
-        }
-
-        self::assertSame([], (new RunReconciler)->markOrphansFailed());
-
-        foreach ($ids as $status => $id) {
-            self::assertSame(
-                $status,
-                DB::table('scrape_runs')->where('id', $id)->value('status')
-            );
-        }
-    }
-
-    public function test_reconciling_with_no_orphans_is_a_no_op(): void
-    {
-        self::assertSame([], (new RunReconciler)->markOrphansFailed());
     }
 }

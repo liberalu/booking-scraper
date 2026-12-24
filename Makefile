@@ -8,7 +8,7 @@ TEST_DATABASE_URL ?= postgresql://postgres:postgres@localhost:5433/book_scraper_
 DATABASE_URL ?= postgresql://postgres:postgres@localhost:5432/book_scraper
 
 .PHONY: compose-build compose-up compose-up-scheduler compose-down compose-logs frontend \
-        cache-check ci install test test-schema test-offline parse syntax lint dashboard fixture-db crawl discover validate match reconcile reap migrate migrate-status schema-baseline schema-gate schema-gate-sabotage
+        cache-check ci install test test-schema test-offline parse syntax lint lint-fix test-mutate dashboard fixture-db crawl discover validate match reconcile reap migrate migrate-status schema-baseline schema-gate schema-gate-sabotage
 
 install:
 	$(COMPOSER) install
@@ -41,6 +41,12 @@ lint: syntax cache-check
 	npm run lint
 	npm run format:check
 	npm test
+
+lint-fix:
+	$(COMPOSER) lint:fix
+
+test-mutate: test-schema
+	TEST_DATABASE_URL=$(TEST_DATABASE_URL) $(COMPOSER) test:mutate
 
 frontend:
 	npm run build

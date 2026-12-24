@@ -9,5 +9,6 @@ final readonly class ContinueReservation
     public function __construct(
         public string $phase,
         public RunStateSnapshot $previous,
-    ) {}
+    ) {
+    }
 }

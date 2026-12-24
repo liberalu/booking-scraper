@@ -12,7 +12,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class RunSpawnController
 {
-    public function __construct(private RunSpawnService $service) {}
+    public function __construct(
+        private RunSpawnService $service,
+    ) {
+    }
 
     public function store(RunMutationRequest $request): JsonResponse
     {

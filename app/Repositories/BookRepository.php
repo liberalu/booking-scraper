@@ -9,13 +9,18 @@ use Illuminate\Database\DatabaseManager;
 
 final readonly class BookRepository
 {
-    public function __construct(private DatabaseManager $database) {}
+    public function __construct(
+        private DatabaseManager $database,
+    ) {
+    }
 
     public function ownerIdForIsbn(string $isbn): ?int
     {
         $id = $this->connection()->table('book_isbns')->where('isbn', $isbn)->value('book_id');
 
-        return DatabaseRow::from(['id' => $id])->nullableInt('id');
+        return DatabaseRow::from([
+            'id' => $id,
+        ])->nullableInt('id');
     }
 
     public function createManual(
@@ -58,8 +63,12 @@ final readonly class BookRepository
         $id = $this->connection()->table('publishers')->where('name', $name)->value('id');
 
         return $id !== null
-            ? DatabaseRow::from(['id' => $id])->int('id')
-            : $this->connection()->table('publishers')->insertGetId(['name' => $name], 'id');
+            ? DatabaseRow::from([
+                'id' => $id,
+            ])->int('id')
+            : $this->connection()->table('publishers')->insertGetId([
+                'name' => $name,
+            ], 'id');
     }
 
     private function attachAuthor(int $bookId, string $author): void
@@ -74,7 +83,9 @@ final readonly class BookRepository
             ->where('normalized_name', $normalised)
             ->value('id');
         $authorId = $authorId !== null
-            ? DatabaseRow::from(['id' => $authorId])->int('id')
+            ? DatabaseRow::from([
+                'id' => $authorId,
+            ])->int('id')
             : $this->connection()->table('authors')->insertGetId([
                 'name' => $name,
                 'normalized_name' => $normalised,

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Illuminate\Support\Str;
 
 return [
-
     'driver' => env('SESSION_DRIVER', 'database'),
 
     'lifetime' => (int) env('SESSION_LIFETIME', 120),
@@ -26,7 +25,7 @@ return [
 
     'cookie' => env(
         'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
+        Str::slug((string) env('APP_NAME', 'laravel')) . '-session',
     ),
 
     'path' => env('SESSION_PATH', '/'),
@@ -42,5 +41,4 @@ return [
     'partitioned' => env('SESSION_PARTITIONED_COOKIE', false),
 
     'serialization' => 'json',
-
 ];

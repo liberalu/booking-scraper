@@ -12,21 +12,22 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\SyntheticShop;
+use Tests\Support\TestDatabase;
 
 final class ValidateServiceCharacterisationTest extends TestCase
 {
-    private const string GOLDEN = __DIR__.'/../golden/validate_findings.json';
+    private const string GOLDEN = __DIR__ . '/../golden/validate_findings.json';
 
     #[Group('db')]
-    public function test_the_synthetic_shop_yields_the_findings_python_produced(): void
+    public function testTheSyntheticShopYieldsTheFindingsPythonProduced(): void
     {
         $expected = json_decode((string) file_get_contents(self::GOLDEN), true);
         self::assertIsArray($expected, 'golden is missing — run `make validate-diff FREEZE=1`');
 
-        Database::boot(getenv('TEST_DATABASE_URL')
-            ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test');
+        Database::boot(TestDatabase::dsn());
 
         DB::beginTransaction();
+
         try {
             $built = SyntheticShop::build(DB::connection());
             $shopId = $built['shop_id'];
@@ -51,17 +52,20 @@ final class ValidateServiceCharacterisationTest extends TestCase
         }
     }
 
+    /**
+     * @return array<string, array<array<string, mixed>|int>|int>
+     */
     private function findings(int $shopId): array
     {
         $rows = DB::select(
             'select vi.issue, vi.field, vi.url, vi.raw_value, sb.url as shop_book_url, '
-            .'vi.lifecycle_state, vi.run_count, '
-            .'vi.acknowledged_at is not null as acked '
-            .'from validation_issues vi '
-            .'left join shop_books sb on sb.id = vi.shop_book_id '
-            .'where vi.shop_id = ? '
-            .'order by vi.issue, vi.field, sb.url, vi.url',
-            [$shopId]
+            . 'vi.lifecycle_state, vi.run_count, '
+            . 'vi.acknowledged_at is not null as acked '
+            . 'from validation_issues vi '
+            . 'left join shop_books sb on sb.id = vi.shop_book_id '
+            . 'where vi.shop_id = ? '
+            . 'order by vi.issue, vi.field, sb.url, vi.url',
+            [$shopId],
         );
 
         $issues = [];

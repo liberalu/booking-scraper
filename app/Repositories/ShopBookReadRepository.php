@@ -17,18 +17,20 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class ShopBookReadRepository
 {
-    public function __construct(
-        private DashboardStatisticsRepository $statistics = new DashboardStatisticsRepository,
-    ) {}
-
     private const array SORT_COLUMNS = [
         'id', 'title', 'author', 'isbn', 'type', 'price', 'year',
         'is_active', 'inactive_since', 'last_seen_at',
     ];
-
     private const array MISSING_ANY_FIELDS = ['author', 'isbn', 'year', 'publisher', 'format'];
 
-    /** @return array<string, mixed> */
+    public function __construct(
+        private DashboardStatisticsRepository $statistics = new DashboardStatisticsRepository(),
+    ) {
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public function index(ShopBookQueryInput $input): array
     {
         $page = $input->page;
@@ -49,7 +51,9 @@ final readonly class ShopBookReadRepository
         $rawIds = $query->offset(($page - 1) * $perPage)->limit($perPage)->pluck('id')->all();
         $ids = [];
         foreach ($rawIds as $rawId) {
-            $ids[] = DatabaseRow::from(['id' => $rawId])->int('id');
+            $ids[] = DatabaseRow::from([
+                'id' => $rawId,
+            ])->int('id');
         }
         $models = ShopBook::whereIn('id', $ids)->with('shop')->get()->keyBy('id');
         $books = [];
@@ -77,92 +81,15 @@ final readonly class ShopBookReadRepository
                     DB::table('discovered_urls')
                         ->select('shop_book_id')
                         ->whereNotNull('shop_book_id')
-                        ->where('url_type', 'unreachable')
+                        ->where('url_type', 'unreachable'),
                 )->count(),
             ],
         ];
     }
 
-    private function applyFilters(Builder $query, ShopBookQueryInput $input): void
-    {
-        $shop = $input->shop;
-        if ($shop !== '' && $shop !== 'all') {
-
-            $query->where('shop_id', DB::table('shops')->where('name', $shop)->value('id') ?? -1);
-        }
-
-        $search = $input->search;
-        if ($search !== '') {
-            $like = "%{$search}%";
-            $query->where(fn (Builder $q): Builder => $q
-                ->where('title', 'ilike', $like)
-                ->orWhere('author', 'ilike', $like)
-                ->orWhere('isbn', 'ilike', $like));
-        }
-
-        $category = $input->category;
-        if ($category !== '') {
-
-            $query->whereRaw('? = any(categories)', [$category]);
-        }
-
-        $type = $input->type;
-        if ($type !== '' && $type !== 'all') {
-            $query->where('type', $type);
-        }
-
-        $format = $input->format;
-        if ($format !== '' && $format !== 'all') {
-            if ($format === 'none') {
-                $query->whereNull('format');
-            } else {
-                $query->where('format', $format);
-            }
-        }
-
-        $missing = $input->missingField;
-        if ($missing !== '' && $missing !== 'any') {
-            if (in_array($missing, self::MISSING_ANY_FIELDS, true)) {
-                $query->whereNull($missing);
-            }
-        } elseif ($input->missingField === 'any') {
-            $query->where(function (Builder $q): void {
-                foreach (self::MISSING_ANY_FIELDS as $field) {
-                    $q->orWhereNull($field);
-                }
-            });
-        }
-
-        $active = $input->active;
-        if ($active === 'true') {
-            $query->where('is_active', true);
-        } elseif ($active === 'false') {
-            $query->where('is_active', false);
-        }
-
-        if ($input->hasIsbn) {
-            $query->whereNotNull('isbn');
-        }
-
-        $linked = $input->linked;
-        if ($linked === 'linked') {
-            $query->whereNotNull('book_id');
-        } elseif ($linked === 'not_linked') {
-            $query->whereNull('book_id');
-        }
-
-        if ($input->urlUnreachable) {
-            $query->whereIn(
-                'id',
-                DB::table('discovered_urls')
-                    ->select('shop_book_id')
-                    ->whereNotNull('shop_book_id')
-                    ->where('url_type', 'unreachable')
-            );
-        }
-    }
-
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function show(ShopBook $book): array
     {
         $book->load('shop');
@@ -213,14 +140,16 @@ final readonly class ShopBookReadRepository
                 ->latest('started_at')
                 ->limit(20)
                 ->pluck('id')->all() as $rawId) {
-                $orderedIds[] = DatabaseRow::from(['id' => $rawId])->int('id');
+                $orderedIds[] = DatabaseRow::from([
+                    'id' => $rawId,
+                ])->int('id');
             }
             $runs = ScrapeRun::whereIn('id', $orderedIds)->with('shop')->get()->keyBy('id');
             $terminal = $this->statistics->runTerminalCounts($orderedIds);
             $rescrape = $this->statistics->rescrapeFlags($orderedIds);
             foreach ($orderedIds as $id) {
                 $run = $runs->get($id);
-                if (! $run instanceof ScrapeRun) {
+                if (!$run instanceof ScrapeRun) {
                     continue;
                 }
                 $recentRuns[] = RunPresenter::toArray(
@@ -306,12 +235,91 @@ final readonly class ShopBookReadRepository
                 'classified_ago' => RunPresenter::relative(
                     $linked->nullableString('classified_at') !== null
                         ? Date::parse($linked->string('classified_at'))
-                        : null
+                        : null,
                 ),
             ]
             : null;
 
         return $detail;
+    }
+
+    private function applyFilters(Builder $query, ShopBookQueryInput $input): void
+    {
+        $shop = $input->shop;
+        if ($shop !== '' && $shop !== 'all') {
+
+            $query->where('shop_id', DB::table('shops')->where('name', $shop)->value('id') ?? -1);
+        }
+
+        $search = $input->search;
+        if ($search !== '') {
+            $like = "%{$search}%";
+            $query->where(fn (Builder $q): Builder => $q
+                ->where('title', 'ilike', $like)
+                ->orWhere('author', 'ilike', $like)
+                ->orWhere('isbn', 'ilike', $like));
+        }
+
+        $category = $input->category;
+        if ($category !== '') {
+
+            $query->whereRaw('? = any(categories)', [$category]);
+        }
+
+        $type = $input->type;
+        if ($type !== '' && $type !== 'all') {
+            $query->where('type', $type);
+        }
+
+        $format = $input->format;
+        if ($format !== '' && $format !== 'all') {
+            if ($format === 'none') {
+                $query->whereNull('format');
+            } else {
+                $query->where('format', $format);
+            }
+        }
+
+        $missing = $input->missingField;
+        if ($missing !== '' && $missing !== 'any') {
+            if (in_array($missing, self::MISSING_ANY_FIELDS, true)) {
+                $query->whereNull($missing);
+            }
+        } elseif ($input->missingField === 'any') {
+            $query->where(function (Builder $q): void {
+                foreach (self::MISSING_ANY_FIELDS as $field) {
+                    $q->orWhereNull($field);
+                }
+            });
+        }
+
+        $active = $input->active;
+        if ($active === 'true') {
+            $query->where('is_active', true);
+        } elseif ($active === 'false') {
+            $query->where('is_active', false);
+        }
+
+        if ($input->hasIsbn) {
+            $query->whereNotNull('isbn');
+        }
+
+        $linked = $input->linked;
+        if ($linked === 'linked') {
+            $query->whereNotNull('book_id');
+        } elseif ($linked === 'not_linked') {
+            $query->whereNull('book_id');
+        }
+
+        if ($input->urlUnreachable) {
+            $query->whereIn(
+                'id',
+                DB::table('discovered_urls')
+                    ->select('shop_book_id')
+                    ->whereNotNull('shop_book_id')
+                    ->where('url_type', 'unreachable'),
+            );
+        }
     }
 
     private function iso(?string $timestamp): ?string

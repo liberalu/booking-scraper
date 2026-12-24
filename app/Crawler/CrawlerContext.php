@@ -16,43 +16,33 @@ use Throwable;
 final class CrawlerContext
 {
     private ?Persister $persister = null;
-
     private DiscoveredUrlRepository $urls;
-
     private CanonicalBookRepository $canonical;
-
     private readonly CrawlerQueueRepository $queue;
-
     private ?ProgressReporter $progress = null;
-
     private int $shopId = 0;
-
     private ?int $runId = null;
-
     private ?Watchdog $watchdog = null;
-
     private int $filtered;
 
-    /** @var array<string, true> */
+    /**
+     * @var array<string, true>
+     */
     private array $seen = [];
 
     private int $added;
-
     private int $updated;
-
     private int $urlCount;
-
     private int $nonProduct;
-
     private int $canonicalCount;
-
     private int $failed;
 
-    public function __construct(private readonly IssueBuffer $issues = new IssueBuffer)
-    {
-        $this->urls = new DiscoveredUrlRepository;
-        $this->canonical = new CanonicalBookRepository;
-        $this->queue = new CrawlerQueueRepository;
+    public function __construct(
+        private readonly IssueBuffer $issues = new IssueBuffer(),
+    ) {
+        $this->urls = new DiscoveredUrlRepository();
+        $this->canonical = new CanonicalBookRepository();
+        $this->queue = new CrawlerQueueRepository();
         $this->reset();
     }
 
@@ -69,8 +59,8 @@ final class CrawlerContext
         ?ProgressReporter $progress = null,
     ): void {
         $this->persister = $persister;
-        $this->urls = $urls ?? new DiscoveredUrlRepository;
-        $this->canonical = new CanonicalBookRepository;
+        $this->urls = $urls ?? new DiscoveredUrlRepository();
+        $this->canonical = new CanonicalBookRepository();
         $this->progress = $progress;
         $this->shopId = $shopId;
         $this->runId = $runId;
@@ -90,7 +80,9 @@ final class CrawlerContext
         $this->issues->reset();
     }
 
-    /** @return array{added: int, updated: int, urls: int, non_product: int, canonical: int, failed: int} */
+    /**
+     * @return array{added: int, updated: int, urls: int, non_product: int, canonical: int, failed: int}
+     */
     public function tally(): array
     {
         return [
@@ -153,7 +145,9 @@ final class CrawlerContext
         });
     }
 
-    /** An HTTP error answer. Only 404/410 count towards delisting, through markUnreachable(). */
+    /**
+     * An HTTP error answer. Only 404/410 count towards delisting, through markUnreachable().
+     */
     public function markRejected(string $url, int $httpStatus): void
     {
         $this->updateQueue($url, function (int $runId) use ($url, $httpStatus): void {
@@ -161,7 +155,9 @@ final class CrawlerContext
         });
     }
 
-    /** The request never produced a usable answer; repeated failures delist the book. */
+    /**
+     * The request never produced a usable answer; repeated failures delist the book.
+     */
     public function markFetchFailed(string $url, ?int $httpStatus = null, ?string $detail = null): void
     {
         $this->updateQueue($url, function (int $runId) use ($url, $httpStatus, $detail): void {
@@ -177,20 +173,6 @@ final class CrawlerContext
         $this->updateQueue($url, function (int $runId) use ($url, $detail): void {
             $this->queue->markFailed($runId, $url, FailureReason::PERSIST_ERROR, detail: $detail);
         });
-    }
-
-    /** @param Closure(int): void $update */
-    private function updateQueue(string $url, Closure $update): void
-    {
-        if ($this->runId === null) {
-            return;
-        }
-
-        try {
-            $update($this->runId);
-        } catch (Throwable $e) {
-            fwrite(STDERR, sprintf("  queue update failed  %s  %s\n", $url, $e->getMessage()));
-        }
     }
 
     public function bindWatchdog(?Watchdog $watchdog): void
@@ -226,5 +208,21 @@ final class CrawlerContext
         $this->seen[$url] = true;
 
         return true;
+    }
+
+    /**
+     * @param Closure(int): void $update
+     */
+    private function updateQueue(string $url, Closure $update): void
+    {
+        if ($this->runId === null) {
+            return;
+        }
+
+        try {
+            $update($this->runId);
+        } catch (Throwable $throwable) {
+            fwrite(STDERR, sprintf("  queue update failed  %s  %s\n", $url, $throwable->getMessage()));
+        }
     }
 }

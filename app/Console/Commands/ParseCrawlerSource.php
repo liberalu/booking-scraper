@@ -5,23 +5,24 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\Crawler\CrawlerSourceParserService;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use JsonException;
 use RuntimeException;
 
-final class ParseCrawlerSource extends Command
-{
-    protected $signature = 'crawler:parse
+#[Description('Parse a live page, local file, or bundled fixture')]
+#[Signature('crawler:parse
         {--url=}
         {--file=}
         {--kind=}
         {--shop=vaga}
-        {--ua=}';
-
-    protected $description = 'Parse a live page, local file, or bundled fixture';
-
-    public function __construct(private readonly CrawlerSourceParserService $parser)
-    {
+        {--ua=}')]
+final class ParseCrawlerSource extends Command
+{
+    public function __construct(
+        private readonly CrawlerSourceParserService $parser,
+    ) {
         parent::__construct();
     }
 

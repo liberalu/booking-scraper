@@ -7,7 +7,6 @@ namespace App\Support;
 final class UrlUtils
 {
     private const array TRACKING_PREFIXES = ['utm_'];
-
     private const array TRACKING_EXACT = [
         'fbclid', 'gclid', 'msclkid', 'mc_cid', 'mc_eid',
         '_ga', 'yclid', 'ref', 'ref_src', 'ref_url',
@@ -31,7 +30,9 @@ final class UrlUtils
         return self::unsplit($scheme, $authority, $path, self::filterQuery($query));
     }
 
-    /** @return array{string, string, string, string} */
+    /**
+     * @return array{string, string, string, string}
+     */
     private static function split(string $url): array
     {
         $pattern = '%^(?:([^:/?\#]+):)?(?://([^/?\#]*))?([^?\#]*)(?:\?([^\#]*))?%';
@@ -44,7 +45,7 @@ final class UrlUtils
 
     private static function collapseSlashes(string $path): string
     {
-        if (! str_contains($path, '//')) {
+        if (!str_contains($path, '//')) {
             return $path;
         }
 
@@ -67,7 +68,7 @@ final class UrlUtils
             if ($key === '' || self::isTracking($key)) {
                 continue;
             }
-            $pairs[] = rawurlencode($key).'='.rawurlencode(urldecode($rawValue));
+            $pairs[] = rawurlencode($key) . '=' . rawurlencode(urldecode($rawValue));
         }
 
         return str_replace('%20', '+', implode('&', $pairs));
@@ -90,15 +91,15 @@ final class UrlUtils
         $out = '';
         if ($netloc !== '' || str_starts_with($path, '//')) {
             if ($scheme !== '') {
-                $out .= $scheme.':';
+                $out .= $scheme . ':';
             }
-            $out .= '//'.$netloc;
+            $out .= '//' . $netloc;
         } elseif ($scheme !== '') {
-            $out .= $scheme.':';
+            $out .= $scheme . ':';
         }
         $out .= $path;
         if ($query !== '') {
-            $out .= '?'.$query;
+            $out .= '?' . $query;
         }
 
         return $out;

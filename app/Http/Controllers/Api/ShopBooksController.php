@@ -16,7 +16,8 @@ final readonly class ShopBooksController
     public function __construct(
         private ShopBooksQuery $query,
         private UnlinkCanonicalService $unlinkCanonical,
-    ) {}
+    ) {
+    }
 
     public function index(ShopBookQueryRequest $request): JsonResponse
     {

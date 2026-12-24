@@ -85,6 +85,8 @@ Route::patch('/issues/{issue}/lifecycle', [IssueMutationsController::class, 'lif
 Route::patch('/issues/{issue}/snooze', [IssueMutationsController::class, 'snooze']);
 
 Route::fallback(static fn (): JsonResponse => new JsonResponse(
-    ['detail' => 'Not found'],
+    [
+        'detail' => 'Not found',
+    ],
     Response::HTTP_NOT_FOUND,
 ));

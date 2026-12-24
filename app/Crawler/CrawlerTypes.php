@@ -13,4 +13,6 @@ namespace App\Crawler;
  * @phpstan-type BookScoreReason array{key: string, points: int}
  * @phpstan-type DiscoveryResult array{products: list<ParsedItem>, total: int|null}
  */
-final class CrawlerTypes {}
+final class CrawlerTypes
+{
+}

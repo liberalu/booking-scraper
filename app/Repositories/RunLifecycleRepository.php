@@ -14,9 +14,10 @@ use Illuminate\Support\Facades\DB;
 final readonly class RunLifecycleRepository implements RunLifecycleRepositoryInterface
 {
     public function __construct(
-        private RunFinisherRepository $finisher = new RunFinisherRepository,
-        private RunFailsafeRepository $events = new RunFailsafeRepository,
-    ) {}
+        private RunFinisherRepository $finisher = new RunFinisherRepository(),
+        private RunFailsafeRepository $events = new RunFailsafeRepository(),
+    ) {
+    }
 
     public function start(int $shopId, string $phase, ?int $urlsTotal): ScrapeRun
     {
@@ -89,6 +90,8 @@ final readonly class RunLifecycleRepository implements RunLifecycleRepositoryInt
             // (CronJob::launchStrategy); only discover rows are really keyed by it.
             $query->where('strategy', $strategy);
         }
-        $query->update(['last_run_at' => Date::now('UTC')]);
+        $query->update([
+            'last_run_at' => Date::now('UTC'),
+        ]);
     }
 }

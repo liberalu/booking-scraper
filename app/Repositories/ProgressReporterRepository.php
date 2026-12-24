@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\Date;
 
 final class ProgressReporterRepository
 {
-    /** @param array<string, int> $tally */
+    /**
+     * @param array<string, int> $tally
+     */
     public function write(int $runId, int $processed, array $tally): void
     {
         ScrapeRun::whereKey($runId)->update([

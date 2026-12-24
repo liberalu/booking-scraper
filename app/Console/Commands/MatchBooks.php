@@ -9,19 +9,19 @@ use App\Repositories\CliRunRepository;
 use App\Repositories\ShopRepository;
 use App\Services\MatchService;
 use App\Support\Database;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Throwable;
 
-final class MatchBooks extends Command
-{
-    protected $signature = 'books:match
+#[Description('Link shop books to canonical books and backfill authors')]
+#[Signature('books:match
         {--shop=vaga}
         {--synthesis}
         {--run-id=}
-        {--database=}';
-
-    protected $description = 'Link shop books to canonical books and backfill authors';
-
+        {--database=}')]
+final class MatchBooks extends Command
+{
     public function __construct(
         private readonly MatchService $matching,
         private readonly ShopRepository $shops,
@@ -59,9 +59,9 @@ final class MatchBooks extends Command
 
         try {
             $counters = $this->matching->run($shopName, $synthesis);
-        } catch (Throwable $exception) {
-            $lifecycle?->fail($exception);
-            $this->error($exception->getMessage());
+        } catch (Throwable $throwable) {
+            $lifecycle?->fail($throwable);
+            $this->error($throwable->getMessage());
 
             return self::FAILURE;
         }

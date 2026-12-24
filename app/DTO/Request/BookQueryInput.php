@@ -18,7 +18,8 @@ final readonly class BookQueryInput
         public ?string $dataSource,
         public string $search,
         public ?string $format,
-    ) {}
+    ) {
+    }
 
     public function withPagination(int $page, int $perPage): self
     {

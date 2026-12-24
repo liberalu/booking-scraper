@@ -12,7 +12,9 @@ use Illuminate\Support\Facades\DB;
 
 final class DiscoveredUrlRepository
 {
-    /** How many misses in a row before a URL is unreachable and its book delisted. */
+    /**
+     * How many misses in a row before a URL is unreachable and its book delisted.
+     */
     private const int UNREACHABLE_AFTER = 3;
 
     public function upsert(
@@ -38,8 +40,8 @@ final class DiscoveredUrlRepository
             $bindings[] = $shopBookId;
 
             $sets[] = 'url_type = coalesce('
-                ."case when discovered_urls.url_type = 'unknown' then 'product' "
-                ."else discovered_urls.url_type end, 'product')";
+                . "case when discovered_urls.url_type = 'unknown' then 'product' "
+                . "else discovered_urls.url_type end, 'product')";
         }
 
         $sql = sprintf(
@@ -49,7 +51,7 @@ final class DiscoveredUrlRepository
              values (?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
              on conflict (shop_id, normalized_url) do update set %s
              returning id',
-            implode(', ', $sets)
+            implode(', ', $sets),
         );
 
         $row = DB::selectOne($sql, [
@@ -82,7 +84,7 @@ final class DiscoveredUrlRepository
             }
             if ($existing->url_type === 'unknown' || $existing->url_type === 'unreachable') {
                 $existing->url_type = $targetType;
-            } elseif ($existing->url_type === 'product_partial' && ! $isPartial) {
+            } elseif ($existing->url_type === 'product_partial' && !$isPartial) {
                 $existing->url_type = 'product';
             }
             $existing->fail_count = 0;
@@ -100,7 +102,7 @@ final class DiscoveredUrlRepository
             return $existing;
         }
 
-        $record = new DiscoveredUrl;
+        $record = new DiscoveredUrl();
         $record->shop_id = $shopId;
         $record->url = $url;
         $record->normalized_url = $normalized;
@@ -134,7 +136,9 @@ final class DiscoveredUrlRepository
                 'last_http_status' => 200,
                 'last_checked_at' => $now,
                 'last_seen_at' => $now,
-                ...($runId === null ? [] : ['last_seen_run_id' => $runId]),
+                ...($runId === null ? [] : [
+                    'last_seen_run_id' => $runId,
+                ]),
             ]);
         $this->resolveOpenFailures($shopId, $url);
     }
@@ -150,7 +154,9 @@ final class DiscoveredUrlRepository
             ->where('shop_id', $shopId)
             ->whereIn('url', array_unique([$url, UrlUtils::normalize($url)]))
             ->where('lifecycle_state', 'new')
-            ->update(['lifecycle_state' => 'resolved']);
+            ->update([
+                'lifecycle_state' => 'resolved',
+            ]);
     }
 
     /**
@@ -161,13 +167,123 @@ final class DiscoveredUrlRepository
     public function markUnreachable(int $shopId, string $url, int $httpStatus, ?int $runId = null): ?DiscoveredUrl
     {
         $row = $this->find($shopId, $url);
-        if (! $row instanceof DiscoveredUrl) {
+        if (!$row instanceof DiscoveredUrl) {
             return null;
         }
         $this->recordMiss($row, $httpStatus, $runId);
         $row->save();
 
         return $row;
+    }
+
+    /**
+     * @param list<array{key: string, points: int}> $reasons
+     */
+    public function markNonProduct(
+        int $shopId,
+        string $url,
+        ?int $runId = null,
+        int $bookScore = 0,
+        array $reasons = [],
+    ): ?DiscoveredUrl {
+        $now = Date::now('UTC');
+        $row = $this->find($shopId, $url);
+        if (!$row instanceof DiscoveredUrl) {
+            return null;
+        }
+
+        if ($row->url_type === 'product') {
+            // A page that used to be a product and now is not: the shop replaced
+            // or removed it (WooCommerce and Cloudflare both answer 200 with a
+            // "nothing here" page). Count it like a 404 rather than flip the type.
+            $this->recordMiss($row, 200, $runId);
+        } else {
+            $row->url_type = 'non_product';
+            $row->fail_count = 0;
+            $row->last_checked_at = $now;
+            $row->last_seen_at = $now;
+            $row->last_http_status = 200;
+            if ($runId !== null) {
+                $row->last_seen_run_id = $runId;
+            }
+        }
+        $row->save();
+
+        DB::table('url_classifications')->updateOrInsert(
+            [
+                'discovered_url_id' => $row->id,
+            ],
+            [
+                'book_score' => $bookScore,
+                'is_book_product' => false,
+                'reasons' => json_encode($reasons),
+                'classified_at' => $now,
+            ],
+        );
+
+        return $row;
+    }
+
+    /**
+     * The request failed, so unlike recordMiss() nobody saw the page: last_seen_at stays.
+     */
+    public function recordFetchFailure(
+        int $shopId,
+        string $url,
+        ?int $httpStatus = null,
+        ?int $runId = null,
+    ): ?DiscoveredUrl {
+        $now = Date::now('UTC');
+        $row = $this->find($shopId, $url);
+        if (!$row instanceof DiscoveredUrl) {
+            return null;
+        }
+
+        $row->fail_count++;
+        $row->last_checked_at = $now;
+        if ($httpStatus !== null) {
+            $row->last_http_status = $httpStatus;
+        }
+        if ($runId !== null) {
+            $row->last_seen_run_id = $runId;
+        }
+
+        if ($row->fail_count >= self::UNREACHABLE_AFTER
+            && !in_array($row->url_type, ['non_product', 'unreachable'], true)) {
+            $this->retire($row);
+        }
+        $row->save();
+
+        return $row;
+    }
+
+    /**
+     * @param array<string, true> $activeUrls
+     */
+    public function deactivateMissing(int $shopId, array $activeUrls): int
+    {
+        $now = Date::now('UTC');
+        $deactivated = 0;
+
+        ShopBook::select(['id', 'url'])
+            ->where('shop_id', $shopId)
+            ->where('is_active', true)
+            ->chunkById(1000, function ($books) use ($activeUrls, $now, &$deactivated): void {
+                $stale = $books
+                    ->reject(fn ($book): bool => isset($activeUrls[$book->url]))
+                    ->pluck('id')
+                    ->all();
+                if ($stale !== []) {
+                    ShopBook::whereIn('id', $stale)
+                        ->update([
+                            'is_active' => false,
+                            'inactive_since' => $now,
+                        ]);
+                    $deactivated += count($stale);
+                }
+            });
+
+        return $deactivated;
     }
 
     private function recordMiss(DiscoveredUrl $row, int $httpStatus, ?int $runId): void
@@ -191,7 +307,10 @@ final class DiscoveredUrlRepository
         if ($row->shop_book_id !== null) {
             ShopBook::whereKey($row->shop_book_id)
                 ->where('is_active', true)
-                ->update(['is_active' => false, 'inactive_since' => Date::now('UTC')]);
+                ->update([
+                    'is_active' => false,
+                    'inactive_since' => Date::now('UTC'),
+                ]);
         }
         $this->resolveOpenFailures($row->shop_id, $row->url);
     }
@@ -201,104 +320,5 @@ final class DiscoveredUrlRepository
         return DiscoveredUrl::where('shop_id', $shopId)
             ->where('normalized_url', UrlUtils::normalize($url))
             ->first();
-    }
-
-    /** @param list<array{key: string, points: int}> $reasons */
-    public function markNonProduct(
-        int $shopId,
-        string $url,
-        ?int $runId = null,
-        int $bookScore = 0,
-        array $reasons = [],
-    ): ?DiscoveredUrl {
-        $now = Date::now('UTC');
-        $row = $this->find($shopId, $url);
-        if (! $row instanceof DiscoveredUrl) {
-            return null;
-        }
-
-        if ($row->url_type === 'product') {
-            // A page that used to be a product and now is not: the shop replaced
-            // or removed it (WooCommerce and Cloudflare both answer 200 with a
-            // "nothing here" page). Count it like a 404 rather than flip the type.
-            $this->recordMiss($row, 200, $runId);
-        } else {
-            $row->url_type = 'non_product';
-            $row->fail_count = 0;
-            $row->last_checked_at = $now;
-            $row->last_seen_at = $now;
-            $row->last_http_status = 200;
-            if ($runId !== null) {
-                $row->last_seen_run_id = $runId;
-            }
-        }
-        $row->save();
-
-        DB::table('url_classifications')->updateOrInsert(
-            ['discovered_url_id' => $row->id],
-            [
-                'book_score' => $bookScore,
-                'is_book_product' => false,
-                'reasons' => json_encode($reasons),
-                'classified_at' => $now,
-            ]
-        );
-
-        return $row;
-    }
-
-    /** The request failed, so unlike recordMiss() nobody saw the page: last_seen_at stays. */
-    public function recordFetchFailure(
-        int $shopId,
-        string $url,
-        ?int $httpStatus = null,
-        ?int $runId = null,
-    ): ?DiscoveredUrl {
-        $now = Date::now('UTC');
-        $row = $this->find($shopId, $url);
-        if (! $row instanceof DiscoveredUrl) {
-            return null;
-        }
-
-        $row->fail_count++;
-        $row->last_checked_at = $now;
-        if ($httpStatus !== null) {
-            $row->last_http_status = $httpStatus;
-        }
-        if ($runId !== null) {
-            $row->last_seen_run_id = $runId;
-        }
-
-        if ($row->fail_count >= self::UNREACHABLE_AFTER
-            && ! in_array($row->url_type, ['non_product', 'unreachable'], true)) {
-            $this->retire($row);
-        }
-        $row->save();
-
-        return $row;
-    }
-
-    /** @param array<string, true> $activeUrls */
-    public function deactivateMissing(int $shopId, array $activeUrls): int
-    {
-        $now = Date::now('UTC');
-        $deactivated = 0;
-
-        ShopBook::select(['id', 'url'])
-            ->where('shop_id', $shopId)
-            ->where('is_active', true)
-            ->chunkById(1000, function ($books) use ($activeUrls, $now, &$deactivated): void {
-                $stale = $books
-                    ->reject(fn ($book): bool => isset($activeUrls[$book->url]))
-                    ->pluck('id')
-                    ->all();
-                if ($stale !== []) {
-                    ShopBook::whereIn('id', $stale)
-                        ->update(['is_active' => false, 'inactive_since' => $now]);
-                    $deactivated += count($stale);
-                }
-            });
-
-        return $deactivated;
     }
 }

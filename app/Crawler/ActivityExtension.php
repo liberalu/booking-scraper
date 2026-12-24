@@ -15,7 +15,10 @@ final class ActivityExtension implements ExtensionInterface
 {
     use Configurable;
 
-    public function __construct(private readonly CrawlerContext $context = new CrawlerContext) {}
+    public function __construct(
+        private readonly CrawlerContext $context = new CrawlerContext(),
+    ) {
+    }
 
     public static function getSubscribedEvents(): array
     {

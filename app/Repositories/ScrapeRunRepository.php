@@ -16,7 +16,8 @@ final readonly class ScrapeRunRepository
     public function __construct(
         private DatabaseManager $database,
         private RunFailsafeRepository $failsafe,
-    ) {}
+    ) {
+    }
 
     public function requestStop(ScrapeRun $run): void
     {
@@ -25,7 +26,9 @@ final readonly class ScrapeRunRepository
 
     public function pause(ScrapeRun $run): void
     {
-        $this->transition($run, 'paused', RunEvent::PAUSED, ['previous_status' => 'running']);
+        $this->transition($run, 'paused', RunEvent::PAUSED, [
+            'previous_status' => 'running',
+        ]);
     }
 
     public function resume(ScrapeRun $run): void
@@ -38,7 +41,9 @@ final readonly class ScrapeRunRepository
             $this->failsafe->recordEvent(
                 $run->id,
                 RunEvent::RESUMED,
-                ['previous_status' => 'paused'],
+                [
+                    'previous_status' => 'paused',
+                ],
                 RunEvent::ACTOR_OPERATOR,
             );
         });
@@ -76,7 +81,9 @@ final readonly class ScrapeRunRepository
         return $matches;
     }
 
-    /** @param array<string, mixed>|null $payload */
+    /**
+     * @param array<string, mixed>|null $payload
+     */
     private function transition(
         ScrapeRun $run,
         string $status,
@@ -85,7 +92,9 @@ final readonly class ScrapeRunRepository
     ): void {
         $runId = $run->id;
         $this->connection()->transaction(function () use ($runId, $status, $event, $payload): void {
-            ScrapeRun::whereKey($runId)->update(['status' => $status]);
+            ScrapeRun::whereKey($runId)->update([
+                'status' => $status,
+            ]);
             $this->failsafe->recordEvent($runId, $event, $payload, RunEvent::ACTOR_OPERATOR);
         });
     }

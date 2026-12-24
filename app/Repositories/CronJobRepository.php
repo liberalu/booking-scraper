@@ -11,7 +11,10 @@ use Illuminate\Database\DatabaseManager;
 
 final readonly class CronJobRepository
 {
-    public function __construct(private DatabaseManager $database) {}
+    public function __construct(
+        private DatabaseManager $database,
+    ) {
+    }
 
     public function shopByName(string $name): ?Shop
     {
@@ -30,7 +33,7 @@ final readonly class CronJobRepository
         string $expression,
         ?int $chainToId,
     ): CronJob {
-        $job = new CronJob;
+        $job = new CronJob();
         $job->shop_id = $shop->id;
         $job->phase = $phase;
         $job->strategy = $strategy;
@@ -43,7 +46,9 @@ final readonly class CronJobRepository
         return $job;
     }
 
-    /** @param array<string, bool|int|string|null> $fields */
+    /**
+     * @param array<string, bool|int|string|null> $fields
+     */
     public function update(CronJob $job, array $fields): void
     {
         CronJob::whereKey($job->getKey())->update($fields);
@@ -54,7 +59,9 @@ final readonly class CronJobRepository
         CronJob::whereKey($job->getKey())->delete();
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function dependents(CronJob $job): array
     {
         $rows = $this->connection()->table('cron_jobs as cj')
@@ -69,7 +76,7 @@ final readonly class CronJobRepository
             $strategy = $row->nullableString('strategy');
             $dependents[] = [
                 'id' => $row->int('id'),
-                'name' => $row->string('name').'.'.$row->string('phase').'.'.($strategy ?? 'default'),
+                'name' => $row->string('name') . '.' . $row->string('phase') . '.' . ($strategy ?? 'default'),
             ];
         }
 

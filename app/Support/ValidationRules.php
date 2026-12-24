@@ -22,24 +22,19 @@ final class ValidationRules
         'lavinam',
         'stalo zaid',
     ];
-
     private const string NON_BOOK_TITLE = '/\((DVD|Blu[-\s]?ray|CD|MP3|VHS|USB|Vinyl)\)'
-        .'|\b(rinkinys|komplektas|set|bundle)\b'
-        .'|kompaktine|audioknyga|audio kasete|garsine knyga/i';
-
+        . '|\b(rinkinys|komplektas|set|bundle)\b'
+        . '|kompaktine|audioknyga|audio kasete|garsine knyga/i';
     private const string OPENCART_ROUTE = '/index\.php\?route=product(?:\/|%2F)product&product_id=\d+/i';
-
     private const string TRAILING_ID = '/-(\d{4,})$/';
-
     private const string LT_DIACRITICS = 'ąčęėįšųūžĄČĘĖĮŠŲŪŽ';
-
     private const string TRUNCATED_TITLE = '/(?:…|\.\.\.)\s*$/u';
-
     private const string SLUG_SKU_SUFFIX = '/-\d+$/';
-
     private const string TOKEN_DEDUP_DIGIT = '/^([a-z]{2,})\d+$/';
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function tokenize(?string $value): array
     {
         if ($value === null || $value === '') {
@@ -54,7 +49,7 @@ final class ValidationRules
     public static function foldAscii(string $value): string
     {
         $lower = mb_strtolower($value, 'UTF-8');
-        $nfd = Normalizer::normalize($lower, Normalizer::FORM_D);
+        $nfd = normalizer_normalize($lower, Normalizer::FORM_D);
 
         return preg_replace('/\p{Mn}/u', '', $nfd === false ? $lower : $nfd) ?? $lower;
     }
@@ -102,12 +97,12 @@ final class ValidationRules
             return false;
         }
 
-        $nfc = Normalizer::normalize($title, Normalizer::FORM_C);
+        $nfc = normalizer_normalize($title, Normalizer::FORM_C);
         preg_match_all('/[^\W\d_]+/u', $nfc === false ? $title : $nfc, $matches);
 
         $diacriticWords = array_values(array_filter(
             self::strings($matches[0]),
-            self::hasLithuanianDiacritic(...)
+            self::hasLithuanianDiacritic(...),
         ));
         if ($diacriticWords === []) {
             return false;
@@ -116,13 +111,13 @@ final class ValidationRules
         $cleaned = preg_replace(
             self::SLUG_SKU_SUFFIX,
             '',
-            trim(mb_strtolower($slug, 'UTF-8'), '/')
+            trim(mb_strtolower($slug, 'UTF-8'), '/'),
         ) ?? '';
 
         $pieces = array_values(array_filter(
             explode('-', $cleaned),
             static fn (string $piece): bool => $piece !== ''
-                && preg_match('/^\p{L}+$/u', $piece) === 1
+                && preg_match('/^\p{L}+$/u', $piece) === 1,
         ));
         $count = count($pieces);
         if ($count < 2) {
@@ -155,14 +150,9 @@ final class ValidationRules
         return false;
     }
 
-    private static function hasLithuanianDiacritic(string $word): bool
-    {
-        $characters = preg_split('//u', self::LT_DIACRITICS, -1, PREG_SPLIT_NO_EMPTY);
-
-        return array_any($characters !== false ? $characters : [], fn ($char): bool => str_contains($word, $char));
-    }
-
-    /** @param list<string>|null $categories */
+    /**
+     * @param list<string>|null $categories
+     */
     public static function categoriesIndicateNonBook(?array $categories): bool
     {
         if ($categories === null || $categories === []) {
@@ -213,10 +203,19 @@ final class ValidationRules
         return preg_replace(self::TRAILING_ID, '', $canonSlug) !== preg_replace(self::TRAILING_ID, '', $aliasSlug);
     }
 
-    /** @return list<string> */
+    private static function hasLithuanianDiacritic(string $word): bool
+    {
+        $characters = preg_split('//u', self::LT_DIACRITICS, -1, PREG_SPLIT_NO_EMPTY);
+
+        return array_any($characters !== false ? $characters : [], fn ($char): bool => str_contains($word, $char));
+    }
+
+    /**
+     * @return list<string>
+     */
     private static function strings(mixed $values): array
     {
-        if (! is_array($values)) {
+        if (!is_array($values)) {
             return [];
         }
 

@@ -13,17 +13,22 @@ final class ProgressReporter
 
     private ?int $runId = null;
 
-    /** @var (Closure(array<string, int>): int)|null */
+    /**
+     * @var (Closure(array<string, int>): int)|null
+     */
     private ?Closure $processedFrom = null;
 
-    /** @var array<string, int> */
+    /**
+     * @var array<string, int>
+     */
     private array $baseline = [];
 
     private int $ticks = 0;
 
     public function __construct(
-        private readonly ProgressReporterRepository $repository = new ProgressReporterRepository,
-    ) {}
+        private readonly ProgressReporterRepository $repository = new ProgressReporterRepository(),
+    ) {
+    }
 
     /**
      * @param  callable(array<string, int>): int  $processedFrom
@@ -45,7 +50,9 @@ final class ProgressReporter
         $this->ticks = 0;
     }
 
-    /** @param array<string, int> $tally */
+    /**
+     * @param array<string, int> $tally
+     */
     public function tick(array $tally): void
     {
         $this->ticks++;
@@ -54,10 +61,12 @@ final class ProgressReporter
         }
     }
 
-    /** @param array<string, int> $tally */
+    /**
+     * @param array<string, int> $tally
+     */
     public function flush(array $tally): void
     {
-        if ($this->runId === null || ! $this->processedFrom instanceof Closure) {
+        if ($this->runId === null || !$this->processedFrom instanceof Closure) {
             return;
         }
 

@@ -9,33 +9,35 @@ use App\Runs\ScanLock;
 use App\Support\Database;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\TestDatabase;
 
 final class RunLifecycleTest extends TestCase
 {
     private static bool $booted = false;
-
     private int $shopId;
 
     protected function setUp(): void
     {
-        if (! self::$booted) {
-            Database::boot(getenv('TEST_DATABASE_URL')
-                ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test');
+        if (!self::$booted) {
+            Database::boot(TestDatabase::dsn());
             self::$booted = true;
         }
         DB::beginTransaction();
-        $this->shopId = DB::table('shops')->insertGetId(['name' => 'lifecycle-test', 'base_url' => 'https://lifecycle.test'], 'id');
+        $this->shopId = DB::table('shops')->insertGetId([
+            'name' => 'lifecycle-test',
+            'base_url' => 'https://lifecycle.test',
+        ], 'id');
     }
 
     protected function tearDown(): void
     {
         DB::rollBack();
-        $lock = new ScanLock;
+        $lock = new ScanLock();
         $lock->release($this->shopId);
         $lock->release($this->shopId, postPhase: true);
     }
 
-    public function test_the_cron_job_is_stamped_when_the_run_boots_not_when_it_ends(): void
+    public function testTheCronJobIsStampedWhenTheRunBootsNotWhenItEnds(): void
     {
         $jobId = DB::table('cron_jobs')->insertGetId([
             'shop_id' => $this->shopId,
@@ -58,12 +60,12 @@ final class RunLifecycleTest extends TestCase
         $lifecycle->finish();
     }
 
-    public function test_a_validate_run_does_not_hold_the_crawl_lock(): void
+    public function testAValidateRunDoesNotHoldTheCrawlLock(): void
     {
         $lifecycle = new RunLifecycle($this->shopId, 'validate');
         $lifecycle->start();
 
-        $lock = new ScanLock;
+        $lock = new ScanLock();
         self::assertSame(0, $this->advisoryLocks($lock->key()), 'validate must not keep a scheduled scan from starting');
         self::assertSame(1, $this->advisoryLocks($lock->key(postPhase: true)), 'but two validates still serialise');
 
@@ -71,20 +73,20 @@ final class RunLifecycleTest extends TestCase
         self::assertSame(0, $this->advisoryLocks($lock->key(postPhase: true)));
     }
 
-    public function test_a_scan_holds_the_crawl_lock_until_it_finishes(): void
+    public function testAScanHoldsTheCrawlLockUntilItFinishes(): void
     {
         $lifecycle = new RunLifecycle($this->shopId, 'scan');
         $lifecycle->start(1);
 
-        self::assertSame(1, $this->advisoryLocks((new ScanLock)->key()));
+        self::assertSame(1, $this->advisoryLocks((new ScanLock())->key()));
 
         $lifecycle->finish();
-        self::assertSame(0, $this->advisoryLocks((new ScanLock)->key()));
+        self::assertSame(0, $this->advisoryLocks((new ScanLock())->key()));
     }
 
     private function advisoryLocks(int $key): int
     {
-        return (int) DB::table('pg_locks')
+        return DB::table('pg_locks')
             ->where('locktype', 'advisory')
             ->where('classid', $this->shopId)
             ->where('objid', $key)

@@ -11,5 +11,6 @@ final readonly class RetryReservation
         public bool $terminal,
         public string $status,
         public ?RunStateSnapshot $previous,
-    ) {}
+    ) {
+    }
 }

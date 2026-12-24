@@ -9,25 +9,23 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Tests\Support\TestDatabase;
 
-/** Interrupts a real `bin/crawl scan` and resumes it, against a fake FlareSolverr. */
+/**
+ * Interrupts a real `bin/crawl scan` and resumes it, against a fake FlareSolverr.
+ */
 final class ScanResumeEndToEndTest extends TestCase
 {
-    /** More than bin/crawl's default --max-urls, which once capped every resume. */
+    /**
+     * More than bin/crawl's default --max-urls, which once capped every resume.
+     */
     private const int URLS = 30;
 
-    private const string DSN = 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test';
-
     private int $shopId;
-
     private bool $createdShop = false;
-
     private int $lastRunId;
-
     private string $hits;
-
     private Process $flare;
-
     private int $port;
 
     protected function setUp(): void
@@ -36,11 +34,17 @@ final class ScanResumeEndToEndTest extends TestCase
         $existing = DB::table('shops')->where('name', 'humanitas')->value('id');
         $this->createdShop = $existing === null;
         $this->shopId = (int) ($existing ?? DB::table('shops')->insertGetId(
-            ['name' => 'humanitas', 'base_url' => 'https://www.humanitas.lt'],
+            [
+                'name' => 'humanitas',
+                'base_url' => 'https://www.humanitas.lt',
+            ],
             'id',
         ));
         DB::table('shop_settings')->insert([
-            'shop_id' => $this->shopId, 'key' => 'download_delay', 'value' => '0', 'type' => 'float',
+            'shop_id' => $this->shopId,
+            'key' => 'download_delay',
+            'value' => '0',
+            'type' => 'float',
         ]);
         $this->lastRunId = (int) DB::table('scrape_runs')->max('id');
 
@@ -50,8 +54,10 @@ final class ScanResumeEndToEndTest extends TestCase
         $this->port = (int) substr((string) strrchr((string) stream_socket_get_name($socket, false), ':'), 1);
         fclose($socket);
         $this->flare = new Process(
-            [PHP_BINARY, '-S', "127.0.0.1:{$this->port}", __DIR__.'/../Support/fake-flaresolverr.php'],
-            env: ['FAKE_FLARE_LOG' => $this->hits],
+            [PHP_BINARY, '-S', "127.0.0.1:{$this->port}", __DIR__ . '/../Support/fake-flaresolverr.php'],
+            env: [
+                'FAKE_FLARE_LOG' => $this->hits,
+            ],
         );
         $this->flare->start();
         $this->waitUntil(fn (): bool => @fsockopen('127.0.0.1', $this->port) !== false, 'fake FlareSolverr');
@@ -77,14 +83,14 @@ final class ScanResumeEndToEndTest extends TestCase
         }
     }
 
-    public function test_an_interrupted_scan_resumes_with_everything_it_had_left(): void
+    public function testAnInterruptedScanResumesWithEverythingItHadLeft(): void
     {
         $urls = array_map(
             static fn (int $i): string => "https://www.humanitas.lt/produktas/resume-{$i}",
             range(1, self::URLS),
         );
 
-        $scan = $this->crawl('--max-urls=0', '--urls='.implode(',', $urls));
+        $scan = $this->crawl('--max-urls=0', '--urls=' . implode(',', $urls));
         $scan->start();
         $this->waitUntil(fn (): bool => $this->countItems('done') >= 3, 'three scanned URLs', $scan);
         $scan->signal(SIGTERM);
@@ -102,12 +108,12 @@ final class ScanResumeEndToEndTest extends TestCase
         self::assertSame(self::URLS, $this->countItems('done'));
         self::assertSame(self::URLS, $run->urls_processed);
 
-        $hits = array_filter(explode("\n", (string) file_get_contents($this->hits)));
+        $hits = array_filter(explode("\n", (string) file_get_contents($this->hits)), static fn (string $hit): bool => $hit !== '');
         self::assertEqualsCanonicalizing($urls, array_values(array_unique($hits)));
         self::assertLessThanOrEqual(self::URLS + 1, count($hits), 'only the URL in flight may be fetched twice');
     }
 
-    public function test_the_whole_queue_is_written_before_the_first_fetch(): void
+    public function testTheWholeQueueIsWrittenBeforeTheFirstFetch(): void
     {
         $queueSize = 501; // one more than the batch the crawl works through
         DB::insert(
@@ -130,7 +136,7 @@ final class ScanResumeEndToEndTest extends TestCase
     private function crawl(string ...$arguments): Process
     {
         return new Process(
-            [PHP_BINARY, __DIR__.'/../../bin/crawl', 'scan', '--shop=humanitas', ...$arguments],
+            [PHP_BINARY, __DIR__ . '/../../bin/crawl', 'scan', '--shop=humanitas', ...$arguments],
             env: [
                 'DATABASE_URL' => $this->dsn(),
                 'FLARESOLVERR_ENDPOINT' => "http://127.0.0.1:{$this->port}/v1",
@@ -149,13 +155,15 @@ final class ScanResumeEndToEndTest extends TestCase
             ->count();
     }
 
-    /** @param callable(): bool $condition */
+    /**
+     * @param callable(): bool $condition
+     */
     private function waitUntil(callable $condition, string $what, ?Process $process = null): void
     {
         $deadline = microtime(true) + 15;
-        while (! $condition()) {
-            if (microtime(true) > $deadline || ($process instanceof Process && ! $process->isRunning())) {
-                self::fail("gave up waiting for {$what}\n".$process?->getOutput().$process?->getErrorOutput());
+        while (!$condition()) {
+            if (microtime(true) > $deadline || ($process instanceof Process && !$process->isRunning())) {
+                self::fail("gave up waiting for {$what}\n" . $process?->getOutput() . $process?->getErrorOutput());
             }
             Sleep::usleep(20_000);
         }
@@ -163,6 +171,6 @@ final class ScanResumeEndToEndTest extends TestCase
 
     private function dsn(): string
     {
-        return getenv('TEST_DATABASE_URL') ?: self::DSN;
+        return TestDatabase::dsn();
     }
 }

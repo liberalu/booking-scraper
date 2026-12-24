@@ -7,6 +7,7 @@ namespace Tests\Crawler;
 use App\Crawler\Scheduling\SubSecondClock;
 use App\Crawler\Scheduling\SubSecondRequestScheduler;
 use Generator;
+use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RoachPHP\Http\Request;
@@ -16,19 +17,17 @@ use RoachPHP\Scheduling\Timing\SystemClock;
 
 final class SubSecondSchedulerTest extends TestCase
 {
-    public static function delays(): array
+    public static function delays(): Iterator
     {
-        return [
-            'vaga 0.2s' => [0.2, 4],
-            'ibiblioteka 0.1s' => [0.1, 4],
-            'almalittera 0.3s' => [0.3, 2],
-        ];
+        yield 'vaga 0.2s' => [0.2, 4];
+        yield 'ibiblioteka 0.1s' => [0.1, 4];
+        yield 'almalittera 0.3s' => [0.3, 2];
     }
 
     #[DataProvider('delays')]
-    public function test_paces_in_fractional_seconds(float $delay, int $waits): void
+    public function testPacesInFractionalSeconds(float $delay, int $waits): void
     {
-        $scheduler = new SubSecondRequestScheduler(new SubSecondClock);
+        $scheduler = new SubSecondRequestScheduler(new SubSecondClock());
         $scheduler->setDelaySeconds($delay);
         for ($i = 0; $i <= $waits; $i++) {
             $scheduler->schedule($this->request("https://example.test/{$i}"));
@@ -47,10 +46,10 @@ final class SubSecondSchedulerTest extends TestCase
         self::assertLessThan($expected + 0.5, $elapsed);
     }
 
-    public function test_roach_scheduler_truncates_sub_second_delay_to_zero(): void
+    public function testRoachSchedulerTruncatesSubSecondDelayToZero(): void
     {
 
-        $scheduler = new ArrayRequestScheduler(new SystemClock);
+        $scheduler = new ArrayRequestScheduler(new SystemClock());
         $scheduler->setDelay((int) 0.2);
 
         for ($i = 0; $i < 5; $i++) {
@@ -65,9 +64,9 @@ final class SubSecondSchedulerTest extends TestCase
         self::assertLessThan(0.05, microtime(true) - $started);
     }
 
-    public function test_spider_int_does_not_clobber_configured_float(): void
+    public function testSpiderIntDoesNotClobberConfiguredFloat(): void
     {
-        $scheduler = new SubSecondRequestScheduler(new SubSecondClock);
+        $scheduler = new SubSecondRequestScheduler(new SubSecondClock());
         $scheduler->setDelaySeconds(0.2);
 
         $scheduler->setDelay(1);
@@ -75,9 +74,9 @@ final class SubSecondSchedulerTest extends TestCase
         self::assertSame(0.2, $scheduler->delaySeconds());
     }
 
-    public function test_falls_back_to_int_delay_when_no_float_configured(): void
+    public function testFallsBackToIntDelayWhenNoFloatConfigured(): void
     {
-        $scheduler = new SubSecondRequestScheduler(new SubSecondClock);
+        $scheduler = new SubSecondRequestScheduler(new SubSecondClock());
         $scheduler->setDelay(2);
 
         self::assertSame(2.0, $scheduler->delaySeconds());

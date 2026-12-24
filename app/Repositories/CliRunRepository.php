@@ -10,6 +10,8 @@ final class CliRunRepository
 {
     public function setItemsUpdated(int $runId, int $count): void
     {
-        ScrapeRun::whereKey($runId)->update(['items_updated' => $count]);
+        ScrapeRun::whereKey($runId)->update([
+            'items_updated' => $count,
+        ]);
     }
 }

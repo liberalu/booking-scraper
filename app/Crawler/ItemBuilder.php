@@ -11,7 +11,6 @@ namespace App\Crawler;
 final class ItemBuilder
 {
     private const array PROPERTY_KEYS = ['pages', 'cover_type', 'duration', 'narrator', 'translator'];
-
     private const array DATA_KEYS = [
         'type', 'author', 'sku', 'isbn', 'publisher', 'year', 'format',
         'description', 'image_url', 'categories', 'price', 'price_original',
@@ -42,11 +41,14 @@ final class ItemBuilder
             }
         }
         foreach (self::PROPERTY_KEYS as $key) {
-            if (($parsed[$key] ?? null) !== null && ! array_key_exists($key, $properties)) {
+            if (($parsed[$key] ?? null) !== null && !array_key_exists($key, $properties)) {
                 $properties[$key] = $parsed[$key];
             }
         }
 
-        return ['data' => $data, 'properties' => $properties === [] ? null : $properties];
+        return [
+            'data' => $data,
+            'properties' => $properties === [] ? null : $properties,
+        ];
     }
 }

@@ -1,0 +1,20 @@
+{
+    $schema: 'vendor/infection/infection/resources/schema.json',
+    source: {
+        directories: ['app'],
+    },
+    testFramework: 'phpunit',
+    // Feature and Crawler rebuild databases and fork processes: too slow to repeat per mutant.
+    testFrameworkExtraArgs: '--testsuite=Library,Unit',
+    // Measured on adoption; only ever raise it. ordaze-backend holds 100.
+    minCoveredMsi: 74,
+    threads: 'max',
+    timeout: 30,
+    logs: {
+        text: 'storage/logs/infection.log',
+    },
+    mutators: {
+        '@default': true,
+        PublicVisibility: false,
+    },
+}

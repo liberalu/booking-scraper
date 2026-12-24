@@ -6,6 +6,9 @@ namespace App\Models;
 
 use App\Casts\PostgresTextArray;
 use App\Models\Concerns\HasSqlAlchemyDefaults;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -44,12 +47,18 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $inactive_since
  * @property Shop $shop
  */
+#[Fillable([
+    'shop_id', 'url', 'title', 'author', 'sku', 'isbn', 'publisher',
+    'year', 'format', 'type', 'description', 'image_url', 'categories',
+    'price', 'price_original', 'in_stock', 'planned_availability_date',
+    'rating', 'review_count', 'last_run_id', 'last_run_action',
+    'created_run_id', 'is_active', 'inactive_since',
+    'first_seen_at', 'last_seen_at',
+])]
+#[Table(name: 'shop_books')]
+#[WithoutTimestamps]
 final class ShopBook extends Model
 {
-    protected $table = 'shop_books';
-
-    public $timestamps = false;
-
     use HasSqlAlchemyDefaults;
 
     public const array TIMESTAMP_DEFAULTS = ['first_seen_at', 'last_seen_at'];
@@ -61,36 +70,34 @@ final class ShopBook extends Model
         'type' => 'book',
     ];
 
-    protected $fillable = [
-        'shop_id', 'url', 'title', 'author', 'sku', 'isbn', 'publisher',
-        'year', 'format', 'type', 'description', 'image_url', 'categories',
-        'price', 'price_original', 'in_stock', 'planned_availability_date',
-        'rating', 'review_count', 'last_run_id', 'last_run_action',
-        'created_run_id', 'is_active', 'inactive_since',
-        'first_seen_at', 'last_seen_at',
-    ];
-
-    protected $casts = [
-        'categories' => PostgresTextArray::class,
-        'year' => 'integer',
-        'review_count' => 'integer',
-        'in_stock' => 'boolean',
-        'is_active' => 'boolean',
-        'planned_availability_date' => 'date',
-        'first_seen_at' => 'datetime',
-        'last_seen_at' => 'datetime',
-        'inactive_since' => 'datetime',
-    ];
-
-    /** @return BelongsTo<Shop, $this> */
+    /**
+     * @return BelongsTo<Shop, $this>
+     */
     public function shop(): BelongsTo
     {
         return $this->belongsTo(Shop::class, 'shop_id');
     }
 
-    /** @return HasMany<Price, $this> */
+    /**
+     * @return HasMany<Price, $this>
+     */
     public function prices(): HasMany
     {
         return $this->hasMany(Price::class, 'shop_book_id');
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'categories' => PostgresTextArray::class,
+            'year' => 'integer',
+            'review_count' => 'integer',
+            'in_stock' => 'boolean',
+            'is_active' => 'boolean',
+            'planned_availability_date' => 'date',
+            'first_seen_at' => 'datetime',
+            'last_seen_at' => 'datetime',
+            'inactive_since' => 'datetime',
+        ];
     }
 }

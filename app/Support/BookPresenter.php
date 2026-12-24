@@ -8,7 +8,9 @@ use App\Models\ShopBook;
 
 final class BookPresenter
 {
-    /** @return array<string, bool|float|int|string|null> */
+    /**
+     * @return array<string, bool|float|int|string|null>
+     */
     public static function toArray(ShopBook $sb): array
     {
         return [
@@ -18,7 +20,7 @@ final class BookPresenter
             'shop' => $sb->shop->name ?? '—',
             'isbn' => $sb->isbn,
             'sku' => $sb->sku,
-            'price' => $sb->price !== null ? '€'.number_format((float) $sb->price, 2, '.', '') : '—',
+            'price' => $sb->price !== null ? '€' . number_format((float) $sb->price, 2, '.', '') : '—',
             'price_raw' => $sb->price !== null ? (float) $sb->price : null,
             'status' => self::status($sb),
 

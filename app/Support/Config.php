@@ -9,9 +9,6 @@ use RuntimeException;
 
 final class Config
 {
-    /** @var array<string, int|float> */
-    private array $overrides = [];
-
     private const array FALLBACKS = [
         'download_delay' => 1.0,
         'concurrent_requests_per_domain' => 1,
@@ -22,6 +19,11 @@ final class Config
     ];
 
     /**
+     * @var array<string, int|float>
+     */
+    private array $overrides = [];
+
+    /**
      * @param  array<string, mixed>  $shop
      * @param  array<string, mixed>  $default
      */
@@ -29,13 +31,14 @@ final class Config
         public readonly string $name,
         private readonly array $shop,
         private readonly array $default,
-    ) {}
+    ) {
+    }
 
     public static function forShop(string $shop, ?string $configDir = null): self
     {
-        $dir = $configDir ?? dirname(__DIR__, 2).'/config';
+        $dir = $configDir ?? dirname(__DIR__, 2) . '/config';
         $shopPath = "{$dir}/shops/{$shop}.toml";
-        if (! is_file($shopPath)) {
+        if (!is_file($shopPath)) {
             throw new RuntimeException("Shop config not found: {$shopPath}");
         }
 
@@ -51,7 +54,7 @@ final class Config
     public function baseUrl(): string
     {
         $url = $this->map($this->shop['shop'] ?? null)['base_url'] ?? null;
-        if (! is_string($url) || $url === '') {
+        if (!is_string($url) || $url === '') {
             throw new RuntimeException("[shop].base_url missing for {$this->name}");
         }
 
@@ -90,12 +93,14 @@ final class Config
         return is_numeric($trust) ? (int) $trust : $default;
     }
 
-    /** @return array{endpoint: string, max_timeout_ms: int, session_ttl_minutes: int}|null */
+    /**
+     * @return array{endpoint: string, max_timeout_ms: int, session_ttl_minutes: int}|null
+     */
     public function flaresolverr(): ?array
     {
         $block = $this->map($this->shop['flaresolverr'] ?? null);
         $configuredEndpoint = $block['endpoint'] ?? null;
-        if (! is_string($configuredEndpoint) || $configuredEndpoint === '') {
+        if (!is_string($configuredEndpoint) || $configuredEndpoint === '') {
             return null;
         }
 
@@ -111,20 +116,24 @@ final class Config
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function strategy(string $name): array
     {
         $strategy = $this->map($this->shop['discover'] ?? null)[$name] ?? null;
-        if (! is_array($strategy)) {
+        if (!is_array($strategy)) {
             throw new RuntimeException(
-                "No [discover.{$name}] block in config/shops/{$this->name}.toml"
+                "No [discover.{$name}] block in config/shops/{$this->name}.toml",
             );
         }
 
         return $this->map($strategy);
     }
 
-    /** @return non-empty-list<string> */
+    /**
+     * @return non-empty-list<string>
+     */
     public function strategyUrls(string $name): array
     {
         $url = $this->strategy($name)['url'] ?? null;
@@ -147,7 +156,7 @@ final class Config
             'download_delay' => ShopSettings::downloadDelay($shop, $this->downloadDelay()),
             'concurrent_requests_per_domain' => ShopSettings::concurrency(
                 $shop,
-                $this->concurrency()
+                $this->concurrency(),
             ),
         ];
     }
@@ -165,7 +174,7 @@ final class Config
     public function attributes(): ?array
     {
         $rawBlock = $this->shop['attributes'] ?? null;
-        if (! is_array($rawBlock)) {
+        if (!is_array($rawBlock)) {
             return null;
         }
         $block = $this->map($rawBlock);
@@ -221,7 +230,7 @@ final class Config
     private function floatSetting(string $key): float
     {
         $value = $this->setting($key);
-        if (! is_int($value) && ! is_float($value) && (! is_string($value) || ! is_numeric($value))) {
+        if (!is_int($value) && !is_float($value) && (!is_string($value) || !is_numeric($value))) {
             throw new RuntimeException("Setting '{$key}' must be numeric.");
         }
 
@@ -231,7 +240,7 @@ final class Config
     private function intSetting(string $key): int
     {
         $value = $this->setting($key);
-        if (! is_int($value) && (! is_string($value) || ! is_numeric($value))) {
+        if (!is_int($value) && (!is_string($value) || !is_numeric($value))) {
             throw new RuntimeException("Setting '{$key}' must be an integer.");
         }
 
@@ -250,10 +259,12 @@ final class Config
         return $default;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     private function map(mixed $value): array
     {
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return [];
         }
 

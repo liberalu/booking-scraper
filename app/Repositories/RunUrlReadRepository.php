@@ -14,18 +14,18 @@ use Illuminate\Support\Facades\DB;
 final class RunUrlReadRepository
 {
     private const array STATUSES = ['pending', 'processing', 'done', 'failed'];
-
     private const array SORT_KEYS = [
         'id', 'started', 'done', 'duration', 'status', 'http', 'url_type', 'url', 'title',
     ];
-
     private const array PHASE_TO_SOURCE = [
         'discover_sitemap' => 'sitemap',
         'discover_categories' => 'category',
         'discover_full_crawl' => 'full_crawl',
     ];
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function __invoke(RunQueryInput $input, ScrapeRun $run): array
     {
         $runId = $run->id;
@@ -40,7 +40,7 @@ final class RunUrlReadRepository
         $hasLive = array_sum($breakdown) > 0;
 
         if ($hasLive) {
-            if (! in_array($status, ['all', ...self::STATUSES], true)) {
+            if (!in_array($status, ['all', ...self::STATUSES], true)) {
                 $status = 'all';
             }
             [$rows, $total] = $this->liveRows($input, $runId, $status, $sort, $order, $page, $perPage);
@@ -66,7 +66,9 @@ final class RunUrlReadRepository
         ];
     }
 
-    /** @return array<string, int> */
+    /**
+     * @return array<string, int>
+     */
     private function breakdown(int $runId): array
     {
         $counts = array_fill_keys(self::STATUSES, 0);
@@ -83,7 +85,9 @@ final class RunUrlReadRepository
         return $counts;
     }
 
-    /** @return array{list<array<string, mixed>>, int} */
+    /**
+     * @return array{list<array<string, mixed>>, int}
+     */
     private function liveRows(
         RunQueryInput $input,
         int $runId,
@@ -105,7 +109,7 @@ final class RunUrlReadRepository
             ->select('scrape_url_item_id', 'error_reason', 'http_status')
             ->selectRaw(
                 'row_number() over (partition by scrape_url_item_id '
-                .'order by occurred_at desc, id desc) as rn'
+                . 'order by occurred_at desc, id desc) as rn',
             )
             ->where('run_id', $runId);
 
@@ -142,7 +146,7 @@ final class RunUrlReadRepository
 
         $total = (clone $query)->count();
 
-        if (! in_array($sort, self::SORT_KEYS, true)) {
+        if (!in_array($sort, self::SORT_KEYS, true)) {
             $sort = 'started';
         }
         $rows = $query
@@ -187,10 +191,12 @@ final class RunUrlReadRepository
         ];
     }
 
-    /** @return array{list<array<string, mixed>>, int} */
+    /**
+     * @return array{list<array<string, mixed>>, int}
+     */
     private function historyRows(ScrapeRun $run, int $page, int $perPage): array
     {
-        if (! str_starts_with($run->phase, 'discover')) {
+        if (!str_starts_with($run->phase, 'discover')) {
             return [[], 0];
         }
 
@@ -228,7 +234,7 @@ final class RunUrlReadRepository
 
     private function iso(?CarbonImmutable $dt): ?string
     {
-        if (! $dt instanceof CarbonImmutable) {
+        if (!$dt instanceof CarbonImmutable) {
             return null;
         }
         $utc = $dt->utc();
@@ -238,7 +244,9 @@ final class RunUrlReadRepository
             : $utc->format('Y-m-d\TH:i:s.uP');
     }
 
-    /** @return literal-string */
+    /**
+     * @return literal-string
+     */
     private function orderExpression(string $sort, string $order): string
     {
         if ($order === 'asc') {

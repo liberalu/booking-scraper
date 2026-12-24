@@ -13,9 +13,14 @@ final readonly class ValidationIssueRepository
 {
     private const array OPEN_STATES = ['new', 'acknowledged', 'snoozed'];
 
-    public function __construct(private DatabaseManager $database) {}
+    public function __construct(
+        private DatabaseManager $database,
+    ) {
+    }
 
-    /** @param list<array<string, mixed>> $issues */
+    /**
+     * @param list<array<string, mixed>> $issues
+     */
     public function upsert(array $issues, int $shopId, int $runId): void
     {
         if ($issues === []) {
@@ -40,6 +45,18 @@ final readonly class ValidationIssueRepository
         $this->upsertBatch($byShopBook, $shopId, $runId, '(shop_book_id, field, issue) where shop_book_id is not null');
         $this->upsertBatch($byDiscoveredUrl, $shopId, $runId, '(discovered_url_id, field, issue) where discovered_url_id is not null');
         $this->upsertBatch($byUrl, $shopId, $runId, '(url, field, issue) where shop_book_id is null and discovered_url_id is null');
+    }
+
+    public function resolveGone(int $shopId, int $runId): int
+    {
+        return $this->connection()->table('validation_issues')
+            ->where('shop_id', $shopId)
+            ->where('last_seen_run_id', '!=', $runId)
+            ->whereIn('lifecycle_state', self::OPEN_STATES)
+            ->update([
+                'lifecycle_state' => 'resolved',
+                'resolved_at' => Date::now('UTC'),
+            ]);
     }
 
     /**
@@ -75,7 +92,7 @@ final readonly class ValidationIssueRepository
 
         $leftover = array_values(array_filter(
             $urls,
-            static fn (string $url): bool => ! array_key_exists($url, $shopBookByUrl)
+            static fn (string $url): bool => !array_key_exists($url, $shopBookByUrl),
         ));
         $discoveredByUrl = [];
         if ($leftover !== []) {
@@ -114,7 +131,9 @@ final readonly class ValidationIssueRepository
         return $issues;
     }
 
-    /** @param list<array<string, mixed>> $batch */
+    /**
+     * @param list<array<string, mixed>> $batch
+     */
     private function upsertBatch(array $batch, int $shopId, int $runId, string $conflictTarget): void
     {
         if ($batch === []) {
@@ -174,23 +193,11 @@ final readonly class ValidationIssueRepository
                              else validation_issues.acknowledged_at
                          end',
                     implode(', ', $rows),
-                    $conflictTarget
+                    $conflictTarget,
                 ),
-                $bindings
+                $bindings,
             );
         }
-    }
-
-    public function resolveGone(int $shopId, int $runId): int
-    {
-        return $this->connection()->table('validation_issues')
-            ->where('shop_id', $shopId)
-            ->where('last_seen_run_id', '!=', $runId)
-            ->whereIn('lifecycle_state', self::OPEN_STATES)
-            ->update([
-                'lifecycle_state' => 'resolved',
-                'resolved_at' => Date::now('UTC'),
-            ]);
     }
 
     private function connection(): ConnectionInterface

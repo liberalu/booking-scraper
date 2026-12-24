@@ -14,11 +14,8 @@ use App\Support\Markdown;
 final class ItemValidator
 {
     private const int MIN_YEAR = 1800;
-
     private const int MAX_YEAR = 2030;
-
     private const string HTML_TAG = '/<[a-zA-Z\/][^>]*>/';
-
     private const array PAGED_FORMATS = ['book', 'hardcover', 'paperback'];
 
     /**
@@ -30,7 +27,7 @@ final class ItemValidator
         array $parsed,
         string $url,
         ?array $attributeSchema = null,
-        IssueBuffer $issues = new IssueBuffer,
+        IssueBuffer $issues = new IssueBuffer(),
     ): array {
         $parsed = self::scrubEncoding($parsed);
 
@@ -40,7 +37,10 @@ final class ItemValidator
                 $rawPrice = self::displayValue($parsed['price']);
                 $issues->add('invalid_price', 'price', $url, $rawPrice);
 
-                return ['item' => $parsed, 'reject' => "Invalid price: {$rawPrice}"];
+                return [
+                    'item' => $parsed,
+                    'reject' => "Invalid price: {$rawPrice}",
+                ];
             }
             $parsed['price'] = $price;
         }
@@ -52,7 +52,7 @@ final class ItemValidator
                     'invalid_price_original',
                     'price_original',
                     $url,
-                    self::displayValue($parsed['price_original'])
+                    self::displayValue($parsed['price_original']),
                 );
 
                 $parsed['price_original'] = null;
@@ -71,7 +71,10 @@ final class ItemValidator
         if (($parsed['title'] ?? null) === null || $parsed['title'] === '') {
             $issues->add('missing_title', 'title', $url);
 
-            return ['item' => $parsed, 'reject' => 'Missing title'];
+            return [
+                'item' => $parsed,
+                'reject' => 'Missing title',
+            ];
         }
 
         $parsed = self::validateYear($parsed, $url, $issues);
@@ -94,10 +97,13 @@ final class ItemValidator
             }
         }
 
-        if ($url === '' || ! str_starts_with($url, 'http://') && ! str_starts_with($url, 'https://')) {
+        if ($url === '' || !str_starts_with($url, 'http://') && !str_starts_with($url, 'https://')) {
             $issues->add('invalid_url', 'url', $url);
 
-            return ['item' => $parsed, 'reject' => "Invalid URL: {$url}"];
+            return [
+                'item' => $parsed,
+                'reject' => "Invalid URL: {$url}",
+            ];
         }
 
         self::checkContentQuality($parsed, $url, $issues);
@@ -106,10 +112,15 @@ final class ItemValidator
             self::checkAttributes($parsed, $url, $attributeSchema, $issues);
         }
 
-        return ['item' => $parsed, 'reject' => null];
+        return [
+            'item' => $parsed,
+            'reject' => null,
+        ];
     }
 
-    /** @param ParsedItem $parsed */
+    /**
+     * @param ParsedItem $parsed
+     */
     private static function checkPriceAnomalies(array $parsed, string $url, IssueBuffer $issues): void
     {
         $price = $parsed['price'] ?? null;
@@ -142,7 +153,7 @@ final class ItemValidator
                 'price_higher_than_original',
                 'price',
                 $url,
-                "{$decimalPrice}>{$decimalOriginal}"
+                "{$decimalPrice}>{$decimalOriginal}",
             );
         }
     }
@@ -153,7 +164,7 @@ final class ItemValidator
      */
     private static function validateYear(array $parsed, string $url, IssueBuffer $issues): array
     {
-        if (! array_key_exists('year', $parsed) || $parsed['year'] === null) {
+        if (!array_key_exists('year', $parsed) || $parsed['year'] === null) {
             return $parsed;
         }
         $before = $parsed['year'];
@@ -176,7 +187,7 @@ final class ItemValidator
 
             return;
         }
-        if (! is_numeric($before) || (int) $before !== $after) {
+        if (!is_numeric($before) || (int) $before !== $after) {
             $issues->add('year_pages_swap', 'year', $url, self::displayValue($before));
         }
     }
@@ -188,7 +199,7 @@ final class ItemValidator
     private static function normaliseYear(array $parsed): array
     {
         $raw = $parsed['year'];
-        if (! is_numeric($raw)) {
+        if (!is_numeric($raw)) {
             $parsed['year'] = null;
 
             return $parsed;
@@ -228,7 +239,9 @@ final class ItemValidator
         return $parsed;
     }
 
-    /** @param ParsedItem $parsed */
+    /**
+     * @param ParsedItem $parsed
+     */
     private static function checkContentQuality(array $parsed, string $url, IssueBuffer $issues): void
     {
 
@@ -240,7 +253,7 @@ final class ItemValidator
         }
 
         $title = $parsed['title'] ?? null;
-        if (! is_string($title)) {
+        if (!is_string($title)) {
             return;
         }
         $length = mb_strlen($title);
@@ -251,7 +264,9 @@ final class ItemValidator
         }
     }
 
-    /** @param ParsedItem $parsed */
+    /**
+     * @param ParsedItem $parsed
+     */
     private static function checkFormatConsistency(array $parsed, string $url, IssueBuffer $issues): void
     {
         $format = $parsed['format'] ?? null;
@@ -276,28 +291,28 @@ final class ItemValidator
         IssueBuffer $issues,
     ): void {
         $properties = $parsed['properties'] ?? null;
-        if (! is_array($properties)) {
+        if (!is_array($properties)) {
             return;
         }
         $allowed = $schema['allowed_keys'];
 
         foreach ($properties as $key => $value) {
-            if (! is_string($key)) {
+            if (!is_string($key)) {
                 $issues->add(
                     'attribute_unknown_key',
                     'properties',
                     $url,
-                    self::displayValue($key).'='.self::displayValue($value),
+                    self::displayValue($key) . '=' . self::displayValue($value),
                 );
 
                 continue;
             }
-            if (! in_array($key, $allowed, true)) {
+            if (!in_array($key, $allowed, true)) {
                 $issues->add(
                     'attribute_unknown_key',
                     'properties',
                     $url,
-                    $key.'='.self::displayValue($value),
+                    $key . '=' . self::displayValue($value),
                 );
 
                 continue;
@@ -313,22 +328,22 @@ final class ItemValidator
                 continue;
             }
             $enum = self::stringList($rule['enum'] ?? null);
-            if ($enum !== null && ! in_array($stringValue, $enum, true)) {
+            if ($enum !== null && !in_array($stringValue, $enum, true)) {
                 $issues->add(
                     'attribute_invalid_value',
                     $key,
                     $url,
-                    "not in enum: {$stringValue}"
+                    "not in enum: {$stringValue}",
                 );
             }
             $pattern = $rule['pattern'] ?? null;
             if (is_string($pattern)
-                && preg_match('/^(?:'.$pattern.')$/u', $stringValue) !== 1) {
+                && preg_match('/^(?:' . $pattern . ')$/u', $stringValue) !== 1) {
                 $issues->add(
                     'attribute_invalid_value',
                     $key,
                     $url,
-                    "pattern mismatch: {$stringValue}"
+                    "pattern mismatch: {$stringValue}",
                 );
             }
         }
@@ -339,7 +354,7 @@ final class ItemValidator
         if (is_int($value) || is_float($value)) {
             return (string) $value;
         }
-        if (! is_string($value)) {
+        if (!is_string($value)) {
             return null;
         }
         $trimmed = trim($value);
@@ -379,16 +394,18 @@ final class ItemValidator
         return is_string($encoded) ? $encoded : get_debug_type($value);
     }
 
-    /** @return list<string>|null */
+    /**
+     * @return list<string>|null
+     */
     private static function stringList(mixed $value): ?array
     {
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return null;
         }
 
         $strings = [];
         foreach ($value as $item) {
-            if (! is_string($item)) {
+            if (!is_string($item)) {
                 return null;
             }
             $strings[] = $item;

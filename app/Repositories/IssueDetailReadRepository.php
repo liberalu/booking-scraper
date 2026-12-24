@@ -15,7 +15,9 @@ final class IssueDetailReadRepository
 {
     private const string KIND_VALIDATION = 'validation';
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function show(ValidationIssue $issue): array
     {
         $issueId = $issue->id;
@@ -52,7 +54,7 @@ final class IssueDetailReadRepository
         }
 
         $shopBook = $row->nullableInt('sb_id') !== null ? $row : null;
-        if (! $shopBook instanceof DatabaseRow) {
+        if (!$shopBook instanceof DatabaseRow) {
             $viaUrl = $discovered?->nullableInt('shop_book_id')
                 ?? ($discoveredUrlId !== null
                     ? DatabaseRow::from([
@@ -93,17 +95,19 @@ final class IssueDetailReadRepository
             'severity' => IssueMetadata::severity($issueType),
             'added_at' => $this->iso($runStartedAt),
             'added_ago' => RunPresenter::relative(
-                $runStartedAt === null ? null : Date::parse($runStartedAt)
+                $runStartedAt === null ? null : Date::parse($runStartedAt),
             ),
             'description' => IssueMetadata::description($issueType),
             'match_context' => $this->matchContext($row, $shopBook),
         ];
     }
 
-    /** @return array<string, mixed>|null */
+    /**
+     * @return array<string, mixed>|null
+     */
     private function matchContext(DatabaseRow $row, ?DatabaseRow $shopBook): ?array
     {
-        if ($row->string('issue') !== 'match_isbn_drift' || ! $shopBook instanceof DatabaseRow
+        if ($row->string('issue') !== 'match_isbn_drift' || !$shopBook instanceof DatabaseRow
             || $shopBook->nullableInt('sb_book_id') === null) {
             return null;
         }

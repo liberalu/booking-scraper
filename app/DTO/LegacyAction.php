@@ -8,13 +8,18 @@ use LogicException;
 
 final readonly class LegacyAction
 {
-    /** @param array<string, mixed>|string $payload */
+    /**
+     * @param array<string, mixed>|string $payload
+     */
     private function __construct(
         public LegacyActionKind $kind,
         public array|string $payload,
-    ) {}
+    ) {
+    }
 
-    /** @param array<string, mixed> $payload */
+    /**
+     * @param array<string, mixed> $payload
+     */
     public static function accepted(array $payload): self
     {
         return new self(LegacyActionKind::Accepted, $payload);
@@ -32,7 +37,7 @@ final readonly class LegacyAction
 
     public function stringPayload(): string
     {
-        if (! is_string($this->payload)) {
+        if (!is_string($this->payload)) {
             throw new LogicException('This legacy action does not contain a string payload.');
         }
 

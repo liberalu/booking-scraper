@@ -14,7 +14,10 @@ use Illuminate\Database\Query\Builder;
 
 final readonly class LegacyFormsRepository
 {
-    public function __construct(private DatabaseManager $database) {}
+    public function __construct(
+        private DatabaseManager $database,
+    ) {
+    }
 
     public function saveRateSettings(int $shopId, float $delay, int $concurrency): void
     {
@@ -36,7 +39,9 @@ final readonly class LegacyFormsRepository
         return is_string($name) ? $name : null;
     }
 
-    /** @return list<ShopUrlBatch> */
+    /**
+     * @return list<ShopUrlBatch>
+     */
     public function unknownUrlBatches(string $shopName): array
     {
         $query = $this->connection()->table('discovered_urls as du')
@@ -54,7 +59,9 @@ final readonly class LegacyFormsRepository
         return $this->toBatches($rows);
     }
 
-    /** @return list<ShopUrlBatch> */
+    /**
+     * @return list<ShopUrlBatch>
+     */
     public function filteredShopBookBatches(LegacyFormInput $input, int $limit): array
     {
         $query = $this->connection()->table('shop_books as sb')
@@ -64,16 +71,19 @@ final readonly class LegacyFormsRepository
             $query->where('s.name', $input->shop);
         }
         if ($input->search !== '') {
-            $term = '%'.$input->search.'%';
+            $term = '%' . $input->search . '%';
             $query->where(function (Builder $nested) use ($term): void {
                 $nested->where('sb.title', 'ilike', $term)
                     ->orWhere('sb.author', 'ilike', $term);
             });
         }
-        foreach (['author' => 'author', 'publisher' => 'publisher'] as $property => $column) {
+        foreach ([
+            'author' => 'author',
+            'publisher' => 'publisher',
+        ] as $property => $column) {
             $value = $input->{$property};
             if ($value !== '') {
-                $query->where('sb.'.$column, 'ilike', '%'.$value.'%');
+                $query->where('sb.' . $column, 'ilike', '%' . $value . '%');
             }
         }
         if ($input->category !== '') {
@@ -85,7 +95,7 @@ final readonly class LegacyFormsRepository
         if (in_array($input->missing, [
             'title', 'author', 'isbn', 'publisher', 'year', 'price', 'format', 'image_url',
         ], true)) {
-            $query->whereNull('sb.'.$input->missing);
+            $query->whereNull('sb.' . $input->missing);
         }
         if ($input->active === 'true') {
             $query->where('sb.is_active', true);
@@ -111,8 +121,14 @@ final readonly class LegacyFormsRepository
     private function upsertSetting(int $shopId, string $key, string $value, string $type): void
     {
         $this->connection()->table('shop_settings')->updateOrInsert(
-            ['shop_id' => $shopId, 'key' => $key],
-            ['value' => $value, 'type' => $type],
+            [
+                'shop_id' => $shopId,
+                'key' => $key,
+            ],
+            [
+                'value' => $value,
+                'type' => $type,
+            ],
         );
     }
 
@@ -120,7 +136,7 @@ final readonly class LegacyFormsRepository
     {
         $text = json_encode($value, JSON_THROW_ON_ERROR);
 
-        return str_contains($text, '.') || str_contains($text, 'e') ? $text : $text.'.0';
+        return str_contains($text, '.') || str_contains($text, 'e') ? $text : $text . '.0';
     }
 
     /**

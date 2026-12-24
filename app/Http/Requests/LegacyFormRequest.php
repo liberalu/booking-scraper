@@ -9,7 +9,9 @@ use Illuminate\Validation\Rule;
 
 final class LegacyFormRequest extends ApiFormRequest
 {
-    /** @return array<string, list<mixed>> */
+    /**
+     * @return array<string, list<mixed>>
+     */
     public function rules(): array
     {
         return [

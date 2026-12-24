@@ -18,14 +18,14 @@ final class SerialScannerActivityTest extends TestCase
     {
         parent::setUp();
 
-        $this->configDir = sys_get_temp_dir().'/serial-activity-'.getmypid();
-        @mkdir($this->configDir.'/shops', 0777, true);
-        file_put_contents($this->configDir.'/default.toml', <<<'TOML'
+        $this->configDir = sys_get_temp_dir() . '/serial-activity-' . getmypid();
+        @mkdir($this->configDir . '/shops', 0777, true);
+        file_put_contents($this->configDir . '/default.toml', <<<'TOML'
             [scraping]
             download_delay = 0.0
             concurrent_requests_per_domain = 1
             TOML);
-        file_put_contents($this->configDir.'/shops/humanitas.toml', <<<'TOML'
+        file_put_contents($this->configDir . '/shops/humanitas.toml', <<<'TOML'
             base_url = "https://www.humanitas.lt"
 
             [flaresolverr]
@@ -38,16 +38,16 @@ final class SerialScannerActivityTest extends TestCase
     protected function tearDown(): void
     {
         foreach (['/shops/humanitas.toml', '/default.toml'] as $f) {
-            @unlink($this->configDir.$f);
+            @unlink($this->configDir . $f);
         }
-        @rmdir($this->configDir.'/shops');
+        @rmdir($this->configDir . '/shops');
         @rmdir($this->configDir);
         parent::tearDown();
     }
 
-    public function test_a_failed_fetch_records_activity(): void
+    public function testAFailedFetchRecordsActivity(): void
     {
-        $marker = sys_get_temp_dir().'/serial-activity-marker-'.getmypid();
+        $marker = sys_get_temp_dir() . '/serial-activity-marker-' . getmypid();
         @unlink($marker);
 
         $watchdog = new Watchdog(
@@ -63,7 +63,7 @@ final class SerialScannerActivityTest extends TestCase
         $tally = (new SerialScanner(
             'humanitas',
             Config::forShop('humanitas', $this->configDir),
-            new Persister,
+            new Persister(),
             shopId: 1,
             runId: null,
             watchdog: $watchdog,
@@ -73,16 +73,16 @@ final class SerialScannerActivityTest extends TestCase
         self::assertFileExists(
             $marker,
             'a failed fetch recorded no activity — two consecutive timeouts on a '
-            .'serial shop will fail a healthy run'
+            . 'serial shop will fail a healthy run',
         );
 
         @unlink($marker);
     }
 
-    public function test_every_failed_url_keeps_the_marker_fresh(): void
+    public function testEveryFailedUrlKeepsTheMarkerFresh(): void
     {
 
-        $marker = sys_get_temp_dir().'/serial-activity-many-'.getmypid();
+        $marker = sys_get_temp_dir() . '/serial-activity-many-' . getmypid();
         @unlink($marker);
 
         $watchdog = new Watchdog(
@@ -96,7 +96,7 @@ final class SerialScannerActivityTest extends TestCase
         $tally = (new SerialScanner(
             'humanitas',
             Config::forShop('humanitas', $this->configDir),
-            new Persister,
+            new Persister(),
             shopId: 1,
             runId: null,
             watchdog: $watchdog,

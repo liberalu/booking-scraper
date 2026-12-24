@@ -9,55 +9,56 @@ use PHPUnit\Framework\TestCase;
 
 final class HumanitasParserDifferentialTest extends TestCase
 {
-    private const string FIXTURES = __DIR__.'/../fixtures/humanitas';
+    private const string FIXTURES = __DIR__ . '/../fixtures/humanitas';
+    private const string GOLDEN = __DIR__ . '/../golden';
 
-    private const string GOLDEN = __DIR__.'/../golden';
-
-    public function test_index_page_urls_match_python(): void
+    public function testIndexPageUrlsMatchPython(): void
     {
         $this->assertMatchesGolden(
             'humanitas_index',
-            Parser::parseSitemapUrls(self::fixture('index_page.html'))
+            Parser::parseSitemapUrls(self::fixture('index_page.html')),
         );
     }
 
-    public function test_category_cards_match_python(): void
+    public function testCategoryCardsMatchPython(): void
     {
         $this->assertMatchesGolden(
             'humanitas_category',
-            Parser::parseCategoryPage(self::fixture('index_page.html'))
+            Parser::parseCategoryPage(self::fixture('index_page.html')),
         );
     }
 
-    public function test_product_page_matches_python(): void
+    public function testProductPageMatchesPython(): void
     {
         $this->assertMatchesGolden(
             'humanitas_product',
-            Parser::parseProductPage(self::fixture('product_with_book_info.html'))
+            Parser::parseProductPage(self::fixture('product_with_book_info.html')),
         );
     }
 
-    public function test_a_page_without_the_book_info_block_matches_python(): void
+    public function testAPageWithoutTheBookInfoBlockMatchesPython(): void
     {
 
         $this->assertMatchesGolden(
             'humanitas_product_bare',
-            Parser::parseProductPage(self::fixture('product_without_book_info.html'))
+            Parser::parseProductPage(self::fixture('product_without_book_info.html')),
         );
     }
 
-    public function test_parse_index_page_wraps_the_same_urls(): void
+    public function testParseIndexPageWrapsTheSameUrls(): void
     {
         $urls = Parser::parseSitemapUrls(self::fixture('index_page.html'));
         $wrapped = Parser::parseIndexPage(self::fixture('index_page.html'));
 
         self::assertSame(
-            array_map(static fn (string $u): array => ['url' => $u], $urls),
-            $wrapped
+            array_map(static fn (string $u): array => [
+                'url' => $u,
+            ], $urls),
+            $wrapped,
         );
     }
 
-    public function test_the_pagination_query_is_stripped_from_card_urls(): void
+    public function testThePaginationQueryIsStrippedFromCardUrls(): void
     {
 
         foreach (Parser::parseSitemapUrls(self::fixture('index_page.html')) as $url) {
@@ -66,25 +67,25 @@ final class HumanitasParserDifferentialTest extends TestCase
         }
     }
 
-    public function test_only_product_paths_are_accepted(): void
+    public function testOnlyProductPathsAreAccepted(): void
     {
         $html = '<a class="book-item" href="/produktas/kategorija/knyga/">ok</a>'
-            .'<a class="book-item" href="/kategorija/not-a-product/">no</a>'
-            .'<a class="book-item" href="https://elsewhere.test/produktas/x/">no</a>';
+            . '<a class="book-item" href="/kategorija/not-a-product/">no</a>'
+            . '<a class="book-item" href="https://elsewhere.test/produktas/x/">no</a>';
 
         self::assertSame(
             ['https://www.humanitas.lt/produktas/kategorija/knyga'],
-            Parser::parseSitemapUrls($html)
+            Parser::parseSitemapUrls($html),
         );
     }
 
-    public function test_the_inline_out_of_stock_script_variable_is_not_a_stock_signal(): void
+    public function testTheInlineOutOfStockScriptVariableIsNotAStockSignal(): void
     {
 
-        $html = '<script>var out_of_stock = \'Likutis nepakankamas\';</script>'
-            .'<div class="cart-container"><div class="cart-price">'
-            .'<div class="price-container"><div class="discount">14.25 €</div>'
-            .'<div class="price">15.00 €</div></div></div></div></div></div>';
+        $html = "<script>var out_of_stock = 'Likutis nepakankamas';</script>"
+            . '<div class="cart-container"><div class="cart-price">'
+            . '<div class="price-container"><div class="discount">14.25 €</div>'
+            . '<div class="price">15.00 €</div></div></div></div></div></div>';
 
         $result = Parser::parseProductPage($html);
 
@@ -93,38 +94,38 @@ final class HumanitasParserDifferentialTest extends TestCase
         self::assertSame('15.00', $result['price_original']);
     }
 
-    public function test_a_hidden_price_block_means_out_of_stock(): void
+    public function testAHiddenPriceBlockMeansOutOfStock(): void
     {
         $result = Parser::parseProductPage('<div class="cart-price price-hidden" data-cart-price=""></div>');
 
         self::assertFalse($result['in_stock']);
     }
 
-    public function test_a_disabled_cart_button_means_out_of_stock(): void
+    public function testADisabledCartButtonMeansOutOfStock(): void
     {
         $result = Parser::parseProductPage(
-            '<a href="#" class="ext_button orange-style uppercase disabled">į krepšelį</a>'
+            '<a href="#" class="ext_button orange-style uppercase disabled">į krepšelį</a>',
         );
 
         self::assertFalse($result['in_stock']);
     }
 
-    public function test_a_priced_but_unbuyable_listing_is_out_of_stock(): void
+    public function testAPricedButUnbuyableListingIsOutOfStock(): void
     {
 
         $result = Parser::parseProductPage(
-            '<div class="cart-price"><div class="label">Kaina:</div></div>'
+            '<div class="cart-price"><div class="label">Kaina:</div></div>',
         );
 
         self::assertFalse($result['in_stock']);
     }
 
-    public function test_dimensions_in_the_format_field_do_not_become_a_format(): void
+    public function testDimensionsInTheFormatFieldDoNotBecomeAFormat(): void
     {
 
         foreach (['240 x 202', '9.25×7.5', '23,5x18 cm.', '170 × 230 mm'] as $dimension) {
             $result = Parser::parseProductPage(
-                '<div class="book-info"><b>Formatas:</b> '.$dimension.' <br></div>'
+                '<div class="book-info"><b>Formatas:</b> ' . $dimension . ' <br></div>',
             );
 
             self::assertNull($result['format'], "dimensions leaked as format: {$dimension}");
@@ -133,58 +134,58 @@ final class HumanitasParserDifferentialTest extends TestCase
         }
     }
 
-    public function test_a_real_binding_becomes_the_format(): void
+    public function testARealBindingBecomesTheFormat(): void
     {
         $result = Parser::parseProductPage(
-            '<div class="book-info"><b>Formatas:</b> Kieti viršeliai <br></div>'
+            '<div class="book-info"><b>Formatas:</b> Kieti viršeliai <br></div>',
         );
 
         self::assertSame('hardcover', $result['format']);
         self::assertSame('Kieti viršeliai', $result['cover_type']);
     }
 
-    public function test_the_empty_selector_placeholder_is_ignored(): void
+    public function testTheEmptySelectorPlaceholderIsIgnored(): void
     {
         $result = Parser::parseProductPage(
-            '<div class="book-info"><b>Formatas:</b> pasirinkite <br></div>'
+            '<div class="book-info"><b>Formatas:</b> pasirinkite <br></div>',
         );
 
         self::assertNull($result['format']);
         self::assertNull($result['cover_type']);
     }
 
-    public function test_a_non_lithuanian_book_is_blocked(): void
+    public function testANonLithuanianBookIsBlocked(): void
     {
 
         $result = Parser::parseProductPage(
             '<meta property="og:title" content="Some English Book"/>'
-            .'<div class="book-info"><b>ISBN:</b> 9786094802966 <br>'
-            .'<b>Autorius:</b> An Author <br>'
-            .'<b>Leidinio kalba:</b> Anglų <br></div>'
+            . '<div class="book-info"><b>ISBN:</b> 9786094802966 <br>'
+            . '<b>Autorius:</b> An Author <br>'
+            . '<b>Leidinio kalba:</b> Anglų <br></div>',
         );
 
         self::assertFalse($result['is_book_product']);
         self::assertGreaterThan(0, $result['book_score'], 'score should still reflect the signals');
         self::assertContains(
             'blocked_non_lt_language',
-            array_column($result['book_score_reasons'], 'key')
+            array_column($result['book_score_reasons'], 'key'),
         );
     }
 
-    public function test_a_missing_language_lets_the_book_through(): void
+    public function testAMissingLanguageLetsTheBookThrough(): void
     {
 
         $result = Parser::parseProductPage(
             '<meta property="og:title" content="Lietuviška knyga"/>'
-            .'<div class="book-info"><b>ISBN:</b> 9786094802966 <br>'
-            .'<b>Autorius:</b> An Author <br>'
-            .'<b>Leidimo metai:</b> 2022 <br></div>'
+            . '<div class="book-info"><b>ISBN:</b> 9786094802966 <br>'
+            . '<b>Autorius:</b> An Author <br>'
+            . '<b>Leidimo metai:</b> 2022 <br></div>',
         );
 
         self::assertTrue($result['is_book_product']);
     }
 
-    public function test_lithuanian_passes_the_gate(): void
+    public function testLithuanianPassesTheGate(): void
     {
         $result = Parser::parseProductPage(self::fixture('product_with_book_info.html'));
 
@@ -195,9 +196,9 @@ final class HumanitasParserDifferentialTest extends TestCase
     private function assertMatchesGolden(string $name, mixed $actual): void
     {
         $golden = json_decode(
-            (string) file_get_contents(self::GOLDEN."/{$name}.json"),
+            (string) file_get_contents(self::GOLDEN . "/{$name}.json"),
             true,
-            flags: JSON_THROW_ON_ERROR
+            flags: JSON_THROW_ON_ERROR,
         );
 
         self::assertSame(self::sorted($golden), self::sorted($actual));
@@ -205,11 +206,11 @@ final class HumanitasParserDifferentialTest extends TestCase
 
     private static function sorted(mixed $value): mixed
     {
-        if (! is_array($value)) {
+        if (!is_array($value)) {
             return $value;
         }
         $value = array_map([self::class, 'sorted'], $value);
-        if (! array_is_list($value)) {
+        if (!array_is_list($value)) {
             ksort($value);
         }
 
@@ -218,6 +219,6 @@ final class HumanitasParserDifferentialTest extends TestCase
 
     private static function fixture(string $name): string
     {
-        return (string) file_get_contents(self::FIXTURES.'/'.$name);
+        return (string) file_get_contents(self::FIXTURES . '/' . $name);
     }
 }

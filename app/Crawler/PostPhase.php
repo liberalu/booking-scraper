@@ -23,7 +23,8 @@ final readonly class PostPhase
         private MatchService $matcher,
         private RunFailsafe $failsafe,
         private RunLauncher $launcher,
-    ) {}
+    ) {
+    }
 
     public function after(
         string $phase,
@@ -41,7 +42,7 @@ final readonly class PostPhase
             }
         }
 
-        if (! $this->autoTriggerEnabled()) {
+        if (!$this->autoTriggerEnabled()) {
             fwrite(STDOUT, "post-phase: disabled via env, skipping\n");
 
             return;
@@ -57,8 +58,8 @@ final readonly class PostPhase
                 printf("post-phase: synthesised %d canonical(s)\n", $synthesised);
             }
             printf("post-phase: ISBN-match linked %d shop_book(s)\n", $linked);
-        } catch (Throwable $e) {
-            fwrite(STDERR, "post-phase: ISBN-match failed: {$e->getMessage()}\n");
+        } catch (Throwable $throwable) {
+            fwrite(STDERR, "post-phase: ISBN-match failed: {$throwable->getMessage()}\n");
         }
 
         $this->spawnValidate($shopName);
@@ -69,13 +70,14 @@ final readonly class PostPhase
         if ($cronJobId === null) {
             return;
         }
+
         try {
             $this->failsafe->recordEvent($runId, RunEvent::CHAIN_SKIPPED, [
                 'parent_reason' => $reason,
                 'cron_job_id' => $cronJobId,
             ]);
-        } catch (Throwable $e) {
-            fwrite(STDERR, "post-phase: could not record chain_skipped: {$e->getMessage()}\n");
+        } catch (Throwable $throwable) {
+            fwrite(STDERR, "post-phase: could not record chain_skipped: {$throwable->getMessage()}\n");
         }
     }
 
@@ -83,8 +85,8 @@ final readonly class PostPhase
     {
         try {
             return $this->repository->chainTarget($cronJobId);
-        } catch (Throwable $e) {
-            fwrite(STDERR, "post-phase: chain lookup failed: {$e->getMessage()}\n");
+        } catch (Throwable $throwable) {
+            fwrite(STDERR, "post-phase: chain lookup failed: {$throwable->getMessage()}\n");
 
             return null;
         }
@@ -96,7 +98,7 @@ final readonly class PostPhase
         $phase = $job->phase;
         $translated = CronSchedule::translateArgs($job->args ?? '');
         if ($translated['unknown'] !== []) {
-            fwrite(STDERR, 'post-phase: unsupported chain arguments: '.implode(', ', $translated['unknown'])."\n");
+            fwrite(STDERR, 'post-phase: unsupported chain arguments: ' . implode(', ', $translated['unknown']) . "\n");
 
             return;
         }
@@ -111,8 +113,8 @@ final readonly class PostPhase
                 role: 'cron-chain',
             );
             printf("post-phase: spawned chain job %d (%s) log=%s\n", $job->id, $phase, $result['log']);
-        } catch (Throwable $exception) {
-            fwrite(STDERR, "post-phase: chain spawn failed: {$exception->getMessage()}\n");
+        } catch (Throwable $throwable) {
+            fwrite(STDERR, "post-phase: chain spawn failed: {$throwable->getMessage()}\n");
         }
     }
 
@@ -121,8 +123,8 @@ final readonly class PostPhase
         try {
             $result = $this->launcher->spawn('validate', $shopName, role: self::SPAWN_CONTEXT);
             printf("post-phase: spawned validate for %s log=%s\n", $shopName, $result['log']);
-        } catch (Throwable $exception) {
-            fwrite(STDERR, "post-phase: validate spawn failed: {$exception->getMessage()}\n");
+        } catch (Throwable $throwable) {
+            fwrite(STDERR, "post-phase: validate spawn failed: {$throwable->getMessage()}\n");
         }
     }
 
@@ -130,10 +132,10 @@ final readonly class PostPhase
     {
 
         $raw = getenv('POST_PHASE_AUTO_TRIGGER');
-        if (! is_string($raw) || $raw === '') {
+        if (!is_string($raw) || $raw === '') {
             $raw = getenv('POST_SCAN_AUTO_TRIGGER');
         }
-        if (! is_string($raw) || $raw === '') {
+        if (!is_string($raw) || $raw === '') {
             return true;
         }
 

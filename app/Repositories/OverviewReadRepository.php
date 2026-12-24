@@ -11,10 +11,13 @@ use App\Support\RunPresenter;
 final readonly class OverviewReadRepository
 {
     public function __construct(
-        private DashboardStatisticsRepository $statistics = new DashboardStatisticsRepository,
-    ) {}
+        private DashboardStatisticsRepository $statistics = new DashboardStatisticsRepository(),
+    ) {
+    }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function __invoke(): array
     {
         $stats = $this->statistics->overviewStats();
@@ -28,7 +31,10 @@ final readonly class OverviewReadRepository
         $shopStats = $this->statistics->shopStatsByShop();
         $shopCards = Shop::query()->with('latestScrapeRun')->get()->sortBy('name')->map(function (Shop $shop) use ($shopStats): array {
             $stats = $shopStats[$shop->id] ?? [
-                'shop_books' => 0, 'active' => 0, 'discovered_urls' => 0, 'prices' => 0,
+                'shop_books' => 0,
+                'active' => 0,
+                'discovered_urls' => 0,
+                'prices' => 0,
                 'issues' => 0,
             ];
             $last = $shop->latestScrapeRun;
@@ -52,8 +58,11 @@ final readonly class OverviewReadRepository
                 'open_issues' => array_sum(array_column($clusters, 'count')),
             ],
             'completeness' => array_map(
-                static fn (array $c): array => ['field' => $c['field'], 'pct' => $c['pct']],
-                $this->statistics->dataCompleteness()
+                static fn (array $c): array => [
+                    'field' => $c['field'],
+                    'pct' => $c['pct'],
+                ],
+                $this->statistics->dataCompleteness(),
             ),
             'recent_runs' => array_map(
                 static fn (ScrapeRun $run): array => RunPresenter::toArray(

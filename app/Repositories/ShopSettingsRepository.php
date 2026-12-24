@@ -9,7 +9,9 @@ use UnexpectedValueException;
 
 final class ShopSettingsRepository
 {
-    /** @return array<string, array{value: string, type: string}> */
+    /**
+     * @return array<string, array{value: string, type: string}>
+     */
     public function forShop(string $shop): array
     {
         $rows = DB::table('shop_settings')
@@ -19,7 +21,7 @@ final class ShopSettingsRepository
 
         $resolved = [];
         foreach ($rows as $row) {
-            if (! is_string($row->key) || ! is_string($row->value) || ! is_string($row->type)) {
+            if (!is_string($row->key) || !is_string($row->value) || !is_string($row->type)) {
                 throw new UnexpectedValueException('Invalid shop setting row returned by the database.');
             }
             $resolved[$row->key] = [

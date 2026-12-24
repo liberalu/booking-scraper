@@ -24,8 +24,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web: __DIR__.'/../routes/web.php',
-        api: __DIR__.'/../routes/api.php',
+        web: __DIR__ . '/../routes/web.php',
+        api: __DIR__ . '/../routes/api.php',
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
@@ -49,7 +49,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (NotFoundHttpException $exception, Request $request): ?JsonResponse {
             $previous = $exception->getPrevious();
-            if (! $previous instanceof ModelNotFoundException) {
+            if (!$previous instanceof ModelNotFoundException) {
                 return null;
             }
 
@@ -66,7 +66,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 default => 'Not found',
             };
 
-            return new JsonResponse(['detail' => $detail], Response::HTTP_NOT_FOUND);
+            return new JsonResponse([
+                'detail' => $detail,
+            ], Response::HTTP_NOT_FOUND);
         });
 
         $exceptions->shouldRenderJsonWhen(

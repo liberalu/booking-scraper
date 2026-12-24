@@ -11,29 +11,29 @@ use App\Support\Database;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\TestDatabase;
 
 final class CanonicalBookCharacterisationTest extends TestCase
 {
-    private const string GOLDEN = __DIR__.'/../golden/canonical_expected.json';
-
-    private const string FIXTURES = __DIR__.'/../fixtures/ibiblioteka/canonical';
+    private const string GOLDEN = __DIR__ . '/../golden/canonical_expected.json';
+    private const string FIXTURES = __DIR__ . '/../fixtures/ibiblioteka/canonical';
 
     #[Group('db')]
-    public function test_each_frozen_record_still_writes_the_same_rows(): void
+    public function testEachFrozenRecordStillWritesTheSameRows(): void
     {
         $golden = $this->golden();
 
-        Database::boot(getenv('TEST_DATABASE_URL')
-            ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test');
+        Database::boot(TestDatabase::dsn());
 
         DB::beginTransaction();
+
         try {
             $urls = array_column($golden['records'], 'url');
 
-            DB::delete('delete from books where source_url = any(?)', ['{'.implode(',', $urls).'}']);
+            DB::delete('delete from books where source_url = any(?)', ['{' . implode(',', $urls) . '}']);
 
             foreach ($golden['records'] as $record) {
-                $path = self::FIXTURES.'/'.$record['fixture'];
+                $path = self::FIXTURES . '/' . $record['fixture'];
                 self::assertFileExists($path, "missing frozen record: {$record['fixture']}");
 
                 $parsed = Parser::parseProductPage((string) file_get_contents($path));
@@ -41,11 +41,11 @@ final class CanonicalBookCharacterisationTest extends TestCase
                     'book',
                     $parsed['_emit_as'] ?? null,
                     'the parser stopped tagging this as a canonical book — it would '
-                    .'be stored as a shop_book instead'
+                    . 'be stored as a shop_book instead',
                 );
                 $parsed['source_url'] = $record['url'];
 
-                (new CanonicalBookRepository)->upsert($parsed);
+                (new CanonicalBookRepository())->upsert($parsed);
             }
 
             self::assertEquals($golden['expected'], $this->snapshot($urls));
@@ -55,38 +55,41 @@ final class CanonicalBookCharacterisationTest extends TestCase
     }
 
     #[Group('db')]
-    public function test_reapplying_a_record_is_idempotent(): void
+    public function testReapplyingARecordIsIdempotent(): void
     {
         $golden = $this->golden();
 
-        Database::boot(getenv('TEST_DATABASE_URL')
-            ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test');
+        Database::boot(TestDatabase::dsn());
 
         DB::beginTransaction();
+
         try {
             $urls = array_column($golden['records'], 'url');
-            DB::delete('delete from books where source_url = any(?)', ['{'.implode(',', $urls).'}']);
+            DB::delete('delete from books where source_url = any(?)', ['{' . implode(',', $urls) . '}']);
 
             foreach ([1, 2] as $_pass) {
                 foreach ($golden['records'] as $record) {
                     $parsed = Parser::parseProductPage(
-                        (string) file_get_contents(self::FIXTURES.'/'.$record['fixture'])
+                        (string) file_get_contents(self::FIXTURES . '/' . $record['fixture']),
                     );
                     $parsed['source_url'] = $record['url'];
-                    (new CanonicalBookRepository)->upsert($parsed);
+                    (new CanonicalBookRepository())->upsert($parsed);
                 }
             }
 
             self::assertEquals(
                 $golden['expected'],
                 $this->snapshot($urls),
-                'a second pass changed the rows — the upsert is not idempotent'
+                'a second pass changed the rows — the upsert is not idempotent',
             );
         } finally {
             DB::rollBack();
         }
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function decodeArrays(object $row): array
     {
         $out = (array) $row;
@@ -99,9 +102,13 @@ final class CanonicalBookCharacterisationTest extends TestCase
         return $out;
     }
 
+    /**
+     * @param array<mixed> $urls
+     * @return array<string, mixed[][]>
+     */
     private function snapshot(array $urls): array
     {
-        $array = '{'.implode(',', $urls).'}';
+        $array = '{' . implode(',', $urls) . '}';
 
         return [
 
@@ -116,12 +123,14 @@ final class CanonicalBookCharacterisationTest extends TestCase
                    from books b
                    left join publishers p on p.id = b.publisher_id
                    left join series s on s.id = b.series_id
-                  where b.source_url = any(?) order by b.source_url', [$array]
+                  where b.source_url = any(?) order by b.source_url',
+                [$array],
             )),
             'isbns' => array_map(fn (object $r): array => array_values((array) $r), DB::select(
                 'select b.source_url, i.isbn, i.isbn_type from book_isbns i
                    join books b on b.id = i.book_id
-                  where b.source_url = any(?) order by b.source_url, i.isbn', [$array]
+                  where b.source_url = any(?) order by b.source_url, i.isbn',
+                [$array],
             )),
             'authors' => array_map(fn (object $r): array => array_values((array) $r), DB::select(
                 'select b.source_url, a.name, a.normalized_name,
@@ -130,11 +139,15 @@ final class CanonicalBookCharacterisationTest extends TestCase
                    join books b on b.id = ba.book_id
                    join authors a on a.id = ba.author_id
                   where b.source_url = any(?)
-                  order by b.source_url, ba.position, a.name, ba.role', [$array]
+                  order by b.source_url, ba.position, a.name, ba.role',
+                [$array],
             )),
         ];
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function golden(): array
     {
         self::assertFileExists(self::GOLDEN, 'run `make canonical-diff FREEZE=1` first');
@@ -142,7 +155,11 @@ final class CanonicalBookCharacterisationTest extends TestCase
         $golden = json_decode((string) file_get_contents(self::GOLDEN), true, 512, JSON_THROW_ON_ERROR);
 
         // Python read a language code the API does not send, so the frozen rows have null.
-        $languages = ['2097094' => 'lenkų', '2113082' => 'vokiečių', '2126803' => 'lenkų'];
+        $languages = [
+            '2097094' => 'lenkų',
+            '2113082' => 'vokiečių',
+            '2126803' => 'lenkų',
+        ];
         foreach ($golden['expected']['books'] as &$book) {
             self::assertNull($book['language']);
             $book['language'] = $languages[basename($book['source_url'])];

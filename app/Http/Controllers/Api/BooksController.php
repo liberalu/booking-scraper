@@ -17,7 +17,8 @@ final readonly class BooksController
     public function __construct(
         private BooksQuery $query,
         private CreateBookService $createBook,
-    ) {}
+    ) {
+    }
 
     public function index(BookQueryRequest $request): JsonResponse
     {

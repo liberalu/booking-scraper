@@ -5,19 +5,20 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Runs\Reaper;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Sleep;
 
+#[Description('Fail runs whose heartbeat has gone stale')]
+#[Signature('runs:reap
+        {--watch : keep sweeping instead of exiting after one pass}
+        {--interval=30 : seconds between sweeps in --watch mode}')]
 final class ReapRuns extends Command
 {
-    protected $signature = 'runs:reap
-        {--watch : keep sweeping instead of exiting after one pass}
-        {--interval=30 : seconds between sweeps in --watch mode}';
-
-    protected $description = 'Fail runs whose heartbeat has gone stale';
-
-    public function __construct(private readonly Reaper $reaper)
-    {
+    public function __construct(
+        private readonly Reaper $reaper,
+    ) {
         parent::__construct();
     }
 

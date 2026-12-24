@@ -11,7 +11,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class ShopsController
 {
-    public function __construct(private ShopsQuery $query) {}
+    public function __construct(
+        private ShopsQuery $query,
+    ) {
+    }
 
     public function index(): JsonResponse
     {

@@ -12,6 +12,7 @@
         </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
+            <directory>tests/Repositories</directory>
         </testsuite>
         <testsuite name="Library">
             <directory>tests/Library</directory>

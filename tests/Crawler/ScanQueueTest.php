@@ -17,27 +17,24 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
 use RoachPHP\Http\Response;
 use RoachPHP\ItemPipeline\ItemInterface;
+use Tests\Support\TestDatabase;
 
 final class ScanQueueTest extends TestCase
 {
     private static bool $booted = false;
-
     private int $shopId;
-
     private int $runId;
-
     private CrawlerQueueRepository $queue;
 
     protected function setUp(): void
     {
-        if (! self::$booted) {
-            Database::boot(getenv('TEST_DATABASE_URL')
-                ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test');
+        if (!self::$booted) {
+            Database::boot(TestDatabase::dsn());
             self::$booted = true;
         }
         DB::beginTransaction();
 
-        $this->queue = new CrawlerQueueRepository;
+        $this->queue = new CrawlerQueueRepository();
         $this->shopId = DB::table('shops')->insertGetId([
             'name' => 'queue-test',
             'base_url' => 'https://queue.test',
@@ -71,7 +68,7 @@ final class ScanQueueTest extends TestCase
         DB::rollBack();
     }
 
-    public function test_enqueue_creates_pending_rows_linked_to_discovered_urls_once(): void
+    public function testEnqueueCreatesPendingRowsLinkedToDiscoveredUrlsOnce(): void
     {
         $urls = ['https://queue.test/known', 'https://queue.test/explicit'];
 
@@ -88,7 +85,7 @@ final class ScanQueueTest extends TestCase
         self::assertSame($urls, $this->queue->pendingRunUrls($this->runId));
     }
 
-    public function test_claiming_marks_rows_processing_and_counts_the_attempt(): void
+    public function testClaimingMarksRowsProcessingAndCountsTheAttempt(): void
     {
         $this->queue->enqueue($this->runId, $this->shopId, ['https://queue.test/a', 'https://queue.test/b']);
 
@@ -101,7 +98,7 @@ final class ScanQueueTest extends TestCase
         self::assertSame(['https://queue.test/b'], $this->queue->pendingRunUrls($this->runId));
     }
 
-    public function test_a_fetched_url_is_done_and_cannot_be_reopened(): void
+    public function testAFetchedUrlIsDoneAndCannotBeReopened(): void
     {
         $this->queue->enqueue($this->runId, $this->shopId, ['https://queue.test/a']);
         $this->queue->claim($this->runId, ['https://queue.test/a']);
@@ -116,7 +113,7 @@ final class ScanQueueTest extends TestCase
         self::assertNotNull($row->done_at);
     }
 
-    public function test_a_failed_url_records_a_scrape_failure_event(): void
+    public function testAFailedUrlRecordsAScrapeFailureEvent(): void
     {
         $this->queue->enqueue($this->runId, $this->shopId, ['https://queue.test/known']);
         $this->queue->claim($this->runId, ['https://queue.test/known']);
@@ -136,7 +133,7 @@ final class ScanQueueTest extends TestCase
         self::assertSame('new', $failure->lifecycle_state);
     }
 
-    public function test_a_persist_error_after_a_successful_fetch_still_fails_the_row(): void
+    public function testAPersistErrorAfterASuccessfulFetchStillFailsTheRow(): void
     {
         $this->queue->enqueue($this->runId, $this->shopId, ['https://queue.test/a']);
         $this->queue->markDone($this->runId, 'https://queue.test/a', 200, 10);
@@ -145,17 +142,19 @@ final class ScanQueueTest extends TestCase
         self::assertSame('failed', DB::table('scrape_url_items')->where('url', 'https://queue.test/a')->value('status'));
     }
 
-    public function test_an_aborted_row_is_not_resurrected_by_a_late_response(): void
+    public function testAnAbortedRowIsNotResurrectedByALateResponse(): void
     {
         $this->queue->enqueue($this->runId, $this->shopId, ['https://queue.test/a']);
-        DB::table('scrape_url_items')->where('run_id', $this->runId)->update(['status' => 'failed']);
+        DB::table('scrape_url_items')->where('run_id', $this->runId)->update([
+            'status' => 'failed',
+        ]);
 
         self::assertFalse($this->queue->markDone($this->runId, 'https://queue.test/a', 200, 10));
         self::assertFalse($this->queue->markFailed($this->runId, 'https://queue.test/a', 'http_500', 500));
         self::assertSame(0, DB::table('scrape_failures')->where('run_id', $this->runId)->count());
     }
 
-    public function test_a_stalled_run_with_pending_rows_is_what_the_watchdog_resumes(): void
+    public function testAStalledRunWithPendingRowsIsWhatTheWatchdogResumes(): void
     {
         $this->queue->enqueue($this->runId, $this->shopId, ['https://queue.test/a', 'https://queue.test/b']);
         $this->queue->markDone($this->runId, 'https://queue.test/a', 200, 10);
@@ -173,18 +172,30 @@ final class ScanQueueTest extends TestCase
         self::assertNull($policy->findResumable($this->shopId, 'scan'), 'nothing pending, nothing to resume');
     }
 
-    public function test_an_http_error_fails_the_row_of_the_url_that_was_queued_without_counting_towards_delisting(): void
+    public function testAnHttpErrorFailsTheRowOfTheUrlThatWasQueuedWithoutCountingTowardsDelisting(): void
     {
         $url = 'https://vaga.lt/miško-x';
         DB::table('discovered_urls')->insert([
-            'shop_id' => $this->shopId, 'url' => $url, 'normalized_url' => $url, 'source' => 'sitemap',
-            'url_type' => 'product', 'fail_count' => 0, 'first_seen_at' => Date::now('UTC'), 'last_seen_at' => Date::now('UTC'),
+            'shop_id' => $this->shopId,
+            'url' => $url,
+            'normalized_url' => $url,
+            'source' => 'sitemap',
+            'url_type' => 'product',
+            'fail_count' => 0,
+            'first_seen_at' => Date::now('UTC'),
+            'last_seen_at' => Date::now('UTC'),
         ]);
         $this->queue->enqueue($this->runId, $this->shopId, [$url]);
-        $context = new CrawlerContext;
-        $context->bind(new Persister, $this->shopId, $this->runId);
+        $context = new CrawlerContext();
+        $context->bind(new Persister(), $this->shopId, $this->runId);
+
         $spider = new ScanSpider($context);
-        $spider->withContext(['shop' => 'vaga', 'urls' => [$url], 'base_url' => 'https://vaga.lt']);
+        $spider->withContext([
+            'shop' => 'vaga',
+            'urls' => [$url],
+            'base_url' => 'https://vaga.lt',
+        ]);
+
         $request = $spider->getInitialRequests()[0];
 
         iterator_to_array($spider->parse(new Response(new PsrResponse(403, [], 'blocked'), $request)), false);
@@ -196,18 +207,30 @@ final class ScanQueueTest extends TestCase
         self::assertSame(1, $context->tally()['failed']);
     }
 
-    public function test_a_vanished_page_counts_once_and_fails_its_row(): void
+    public function testAVanishedPageCountsOnceAndFailsItsRow(): void
     {
         $url = 'https://vaga.lt/dingo';
         DB::table('discovered_urls')->insert([
-            'shop_id' => $this->shopId, 'url' => $url, 'normalized_url' => $url, 'source' => 'sitemap',
-            'url_type' => 'product', 'fail_count' => 0, 'first_seen_at' => Date::now('UTC'), 'last_seen_at' => Date::now('UTC'),
+            'shop_id' => $this->shopId,
+            'url' => $url,
+            'normalized_url' => $url,
+            'source' => 'sitemap',
+            'url_type' => 'product',
+            'fail_count' => 0,
+            'first_seen_at' => Date::now('UTC'),
+            'last_seen_at' => Date::now('UTC'),
         ]);
         $this->queue->enqueue($this->runId, $this->shopId, [$url]);
-        $context = new CrawlerContext;
-        $context->bind(new Persister, $this->shopId, $this->runId);
+        $context = new CrawlerContext();
+        $context->bind(new Persister(), $this->shopId, $this->runId);
+
         $spider = new ScanSpider($context);
-        $spider->withContext(['shop' => 'vaga', 'urls' => [$url], 'base_url' => 'https://vaga.lt']);
+        $spider->withContext([
+            'shop' => 'vaga',
+            'urls' => [$url],
+            'base_url' => 'https://vaga.lt',
+        ]);
+
         $request = $spider->getInitialRequests()[0];
 
         foreach ($spider->parse(new Response(new PsrResponse(404, [], ''), $request)) as $result) {

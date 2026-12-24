@@ -12,7 +12,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class IssueMutationsController
 {
-    public function __construct(private IssueMutationsService $service) {}
+    public function __construct(
+        private IssueMutationsService $service,
+    ) {
+    }
 
     public function lifecycle(IssueMutationRequest $request, ValidationIssue $issue): JsonResponse
     {

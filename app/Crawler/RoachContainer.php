@@ -38,7 +38,6 @@ use Throwable;
 final readonly class RoachContainer implements ContainerInterface
 {
     private LeagueContainer $container;
-
     private SubSecondRequestScheduler $scheduler;
 
     public function __construct(
@@ -47,11 +46,11 @@ final readonly class RoachContainer implements ContainerInterface
         private float $connectTimeout,
         private string $userAgent,
         private ?int $runId = null,
-        private CrawlerRetryRepository $retries = new CrawlerRetryRepository,
-        private CrawlerContext $crawler = new CrawlerContext,
+        private CrawlerRetryRepository $retries = new CrawlerRetryRepository(),
+        private CrawlerContext $crawler = new CrawlerContext(),
     ) {
-        $this->container = (new LeagueContainer)->delegate(new ReflectionContainer);
-        $this->scheduler = new SubSecondRequestScheduler(new SubSecondClock);
+        $this->container = (new LeagueContainer())->delegate(new ReflectionContainer());
+        $this->scheduler = new SubSecondRequestScheduler(new SubSecondClock());
         $this->scheduler->setDelaySeconds($this->requestDelaySeconds);
 
         $this->registerBindings();
@@ -88,7 +87,7 @@ final readonly class RoachContainer implements ContainerInterface
         $this->container->addShared(EventDispatcher::class, EventDispatcher::class);
         $this->container->addShared(EventDispatcherInterface::class, EventDispatcher::class);
 
-        $this->container->addShared(ClockInterface::class, fn (): ClockInterface => new SubSecondClock);
+        $this->container->addShared(ClockInterface::class, fn (): ClockInterface => new SubSecondClock());
         $this->container->addShared(RequestSchedulerInterface::class, fn (): RequestSchedulerInterface => $this->scheduler);
 
         $this->container->addShared(
@@ -151,14 +150,16 @@ final readonly class RoachContainer implements ContainerInterface
             'handler' => $stack,
             'timeout' => $this->requestTimeout,
             'connect_timeout' => $this->connectTimeout,
-            'headers' => ['User-Agent' => $this->userAgent],
+            'headers' => [
+                'User-Agent' => $this->userAgent,
+            ],
         ]);
     }
 
     private function itemPipeline(): ItemPipelineInterface
     {
         $pipeline = $this->container->get(ItemPipeline::class);
-        if (! $pipeline instanceof ItemPipelineInterface) {
+        if (!$pipeline instanceof ItemPipelineInterface) {
             throw new RuntimeException('Roach item pipeline binding is invalid.');
         }
 
@@ -168,7 +169,7 @@ final readonly class RoachContainer implements ContainerInterface
     private function engine(): EngineInterface
     {
         $engine = $this->container->get(Engine::class);
-        if (! $engine instanceof EngineInterface) {
+        if (!$engine instanceof EngineInterface) {
             throw new RuntimeException('Roach engine binding is invalid.');
         }
 

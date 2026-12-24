@@ -13,9 +13,10 @@ final readonly class RecordingClient implements ClientInterface
 {
     public function __construct(
         private ClientInterface $inner,
-        private IssueBuffer $issues = new IssueBuffer,
+        private IssueBuffer $issues = new IssueBuffer(),
         private ?CrawlerContext $context = null,
-    ) {}
+    ) {
+    }
 
     public function pool(
         array $requests,
@@ -59,7 +60,7 @@ final readonly class RecordingClient implements ClientInterface
     {
         $previous = $exception->getPrevious();
         if ($previous instanceof BadResponseException) {
-            return 'HTTP '.$previous->getResponse()->getStatusCode();
+            return 'HTTP ' . $previous->getResponse()->getStatusCode();
         }
         $class = $previous ?? $exception;
 

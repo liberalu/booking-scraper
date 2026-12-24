@@ -12,7 +12,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class RunMutationsController
 {
-    public function __construct(private RunMutationsService $service) {}
+    public function __construct(
+        private RunMutationsService $service,
+    ) {
+    }
 
     public function stop(ScrapeRun $run): JsonResponse
     {

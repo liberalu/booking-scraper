@@ -12,7 +12,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class CronMutationsController
 {
-    public function __construct(private CronMutationsService $service) {}
+    public function __construct(
+        private CronMutationsService $service,
+    ) {
+    }
 
     public function store(CronMutationRequest $request): JsonResponse
     {

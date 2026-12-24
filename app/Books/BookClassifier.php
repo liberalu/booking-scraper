@@ -15,15 +15,10 @@ final class BookClassifier
         'knygos anglų kalba',
         'audioknygos',
     ];
-
     private const array NON_BOOK_CATEGORY_KEYWORDS = ['žaisl', 'album'];
-
     private const array AUDIO_FORMATS = ['audiobook', 'audio', 'audiobookas'];
-
     private const array EBOOK_FORMATS = ['ebook', 'e-book', 'eknyga', 'e-knyga', 'elektroninė knyga'];
-
     private const array BOOK_FORMATS = ['book', 'hardcover', 'paperback'];
-
     private const array GAME_OR_TOY_PATTERNS = [
         '/^\s*stalo\s+žaidim/u',
         '/^\s*kort[ųu]\s+žaidim/u',
@@ -41,11 +36,14 @@ final class BookClassifier
     public static function classify(array $data): array
     {
         $title = $data['title'] ?? null;
-        if (! is_string($title) || trim($title) === '') {
+        if (!is_string($title) || trim($title) === '') {
             return [
                 'score' => 0,
                 'is_book_product' => false,
-                'reasons' => [['key' => 'no_title', 'points' => 0]],
+                'reasons' => [[
+                    'key' => 'no_title',
+                    'points' => 0,
+                ]],
                 'has_primary_book_signal' => false,
             ];
         }
@@ -66,6 +64,7 @@ final class BookClassifier
             $value = $data[$field] ?? null;
             if ($value !== null && $value !== '') {
                 $hasBookMetadata = true;
+
                 break;
             }
         }
@@ -85,11 +84,17 @@ final class BookClassifier
         foreach ($signals as [$key, $fired, $points]) {
             $awarded = $fired ? $points : 0;
             $score += $awarded;
-            $reasons[] = ['key' => $key, 'points' => $awarded];
+            $reasons[] = [
+                'key' => $key,
+                'points' => $awarded,
+            ];
         }
 
-        if ($hasNonBookCategory && ! ($hasBookCategory || $validIsbn || $hasAuthor)) {
-            $reasons[] = ['key' => 'blocked_non_book_category', 'points' => 0];
+        if ($hasNonBookCategory && !($hasBookCategory || $validIsbn || $hasAuthor)) {
+            $reasons[] = [
+                'key' => 'blocked_non_book_category',
+                'points' => 0,
+            ];
 
             return [
                 'score' => $score,
@@ -98,8 +103,11 @@ final class BookClassifier
                 'has_primary_book_signal' => false,
             ];
         }
-        if ($titleIsNonBook && ! ($hasBookCategory || $validIsbn || $hasBookMetadata)) {
-            $reasons[] = ['key' => 'blocked_game_toy_title', 'points' => 0];
+        if ($titleIsNonBook && !($hasBookCategory || $validIsbn || $hasBookMetadata)) {
+            $reasons[] = [
+                'key' => 'blocked_game_toy_title',
+                'points' => 0,
+            ];
 
             return [
                 'score' => $score,
@@ -140,7 +148,9 @@ final class BookClassifier
         return false;
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * @param array<string, mixed> $data
+     */
     public static function inferType(array $data): string
     {
         $format = $data['format'] ?? null;
@@ -177,14 +187,16 @@ final class BookClassifier
         return array_any(self::GAME_OR_TOY_PATTERNS, fn ($pattern): bool => preg_match($pattern, $normalized) === 1);
     }
 
-    /** @param list<string> $keywords */
+    /**
+     * @param list<string> $keywords
+     */
     private static function categoriesContainKeywords(mixed $categories, array $keywords): bool
     {
-        if (! is_array($categories)) {
+        if (!is_array($categories)) {
             return false;
         }
         foreach ($categories as $category) {
-            if (! is_string($category)) {
+            if (!is_string($category)) {
                 continue;
             }
             $normalized = self::normalizeText($category);
@@ -198,10 +210,12 @@ final class BookClassifier
         return false;
     }
 
-    /** @param list<string> $labels */
+    /**
+     * @param list<string> $labels
+     */
     private static function categoriesContainLabels(mixed $categories, array $labels): bool
     {
-        if (! is_array($categories)) {
+        if (!is_array($categories)) {
             return false;
         }
         $normalized = [];

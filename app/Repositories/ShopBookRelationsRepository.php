@@ -13,7 +13,9 @@ final class ShopBookRelationsRepository
 {
     private const string MULTI_AUTHOR_PATTERN = '/(?:,\s|;|\s&\s|\s\/\s|\s+and\s+|\s+ir\s+)/iu';
 
-    /** @param array<string, mixed> $properties */
+    /**
+     * @param array<string, mixed> $properties
+     */
     public function syncAttributes(int $shopBookId, array $properties): void
     {
         if ($properties === []) {
@@ -66,13 +68,13 @@ final class ShopBookRelationsRepository
             $existing[$row->int('author_id')] = $row->int('position');
         }
         foreach ($existing as $authorId => $currentPosition) {
-            if (! array_key_exists($authorId, $desired)) {
+            if (!array_key_exists($authorId, $desired)) {
                 DB::table('shop_book_authors')->where('shop_book_id', $shopBookId)
                     ->where('author_id', $authorId)->delete();
             }
         }
         foreach ($desired as $authorId => $wanted) {
-            if (! array_key_exists($authorId, $existing)) {
+            if (!array_key_exists($authorId, $existing)) {
                 DB::table('shop_book_authors')->insert([
                     'shop_book_id' => $shopBookId,
                     'author_id' => $authorId,
@@ -80,12 +82,16 @@ final class ShopBookRelationsRepository
                 ]);
             } elseif ($existing[$authorId] !== $wanted) {
                 DB::table('shop_book_authors')->where('shop_book_id', $shopBookId)
-                    ->where('author_id', $authorId)->update(['position' => $wanted]);
+                    ->where('author_id', $authorId)->update([
+                        'position' => $wanted,
+                    ]);
             }
         }
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function splitAuthors(?string $raw): array
     {
         if ($raw === null || trim($raw) === '') {
@@ -122,7 +128,7 @@ final class ShopBookRelationsRepository
             }
             $text = json_encode($value, JSON_THROW_ON_ERROR);
 
-            return preg_match('/[.eE]/', $text) === 1 ? $text : $text.'.0';
+            return preg_match('/[.eE]/', $text) === 1 ? $text : $text . '.0';
         }
         if (is_array($value)) {
             return json_encode($value, JSON_THROW_ON_ERROR);

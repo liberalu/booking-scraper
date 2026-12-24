@@ -19,5 +19,6 @@ final readonly class LegacyFormInput
         public string $active,
         public bool $hasIsbn,
         public string $output,
-    ) {}
+    ) {
+    }
 }

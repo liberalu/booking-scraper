@@ -18,5 +18,6 @@ final readonly class RunMutationInput
         public ?int $httpStatus,
         public bool $httpStatusIsNull,
         public string $note,
-    ) {}
+    ) {
+    }
 }

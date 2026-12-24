@@ -14,9 +14,14 @@ use RuntimeException;
 
 final readonly class CrawlerSourceParserService
 {
-    public function __construct(private Client $http) {}
+    public function __construct(
+        private Client $http,
+    ) {
+    }
 
-    /** @return array<string, mixed>|list<string> */
+    /**
+     * @return array<string, mixed>|list<string>
+     */
     public function parse(
         string $shop,
         ?string $url,
@@ -41,7 +46,9 @@ final readonly class CrawlerSourceParserService
         };
     }
 
-    /** @return array{string, string} */
+    /**
+     * @return array{string, string}
+     */
     private function source(
         string $shop,
         ?string $url,
@@ -56,12 +63,14 @@ final readonly class CrawlerSourceParserService
             try {
                 $response = $this->http->get($url, [
                     'connect_timeout' => $config->connectTimeout(),
-                    'headers' => ['User-Agent' => $userAgent ?? 'BookScraper/1.0'],
+                    'headers' => [
+                        'User-Agent' => $userAgent ?? 'BookScraper/1.0',
+                    ],
                     'http_errors' => false,
                     'timeout' => $config->requestTimeout(),
                 ]);
             } catch (GuzzleException $exception) {
-                throw new RuntimeException('Request failed: '.$exception->getMessage(), 0, $exception);
+                throw new RuntimeException('Request failed: ' . $exception->getMessage(), 0, $exception);
             }
 
             if ($response->getStatusCode() >= 400) {
@@ -72,7 +81,7 @@ final readonly class CrawlerSourceParserService
         }
 
         if ($file !== null) {
-            if (! is_file($file)) {
+            if (!is_file($file)) {
                 throw new RuntimeException("No such file: {$file}");
             }
             $source = file_get_contents($file);

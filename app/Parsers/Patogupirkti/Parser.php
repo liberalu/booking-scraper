@@ -14,33 +14,24 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 
-/** @phpstan-import-type ParsedItem from CrawlerTypes */
+/**
+ * @phpstan-import-type ParsedItem from CrawlerTypes
+ */
 final class Parser implements DiscoveryParser, ProductParser
 {
     private const string SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
-
     private const string CARD_OPEN = '/<div\s+class="product">/i';
-
     private const string CARD_LINK = '/href="(https?:\/\/www\.patogupirkti\.lt\/knyga\/[^"]+\.html)"/i';
-
     private const string TRACKING_DATA = '/var\s+product_tracking_data_(\d+)\s*=\s*(\{.*?\})\s*;/s';
-
     private const string PRICE_VALUE = '/([\d ]+[.,]\d+)\s*(?:<[^>]+>)?\s*€/u';
-
     private const string NEW_PRICE = '/<div\s+class="new-price"[^>]*>(.*?)<\/div>/si';
-
     private const string OLD_PRICE = '/<strong[^>]*\bclass="[^"]*\bold-price\b[^"]*"[^>]*>(.*?)<\/strong>/si';
-
     private const string STOCK = '/<div\s+class="(instock|outstock)\s+stock-status/i';
-
     private const string NOT_FOR_SALE = '/neparduodama/i';
-
     private const string SPEC_ROW = '/<td\s+class="title"[^>]*>\s*([^<]+?)\s*:?\s*<\/td>\s*'
-        .'<td\s+class="value"[^>]*>(.*?)<\/td>/si';
-
+        . '<td\s+class="value"[^>]*>(.*?)<\/td>/si';
     private const string BREADCRUMB = '/itemprop=["\']itemListElement["\'][^>]*>.*?'
-        .'itemprop=["\']name["\'][^>]*>\s*([^<]+?)\s*</si';
-
+        . 'itemprop=["\']name["\'][^>]*>\s*([^<]+?)\s*</si';
     private const string BREADCRUMB_ROOT = 'pirmas';
 
     /**
@@ -50,12 +41,12 @@ final class Parser implements DiscoveryParser, ProductParser
     public static function parseSitemapUrls(string $xml, ?callable $fetchChild = null): array
     {
         $doc = self::loadXml($xml);
-        if (! $doc instanceof DOMDocument) {
+        if (!$doc instanceof DOMDocument) {
             return [];
         }
 
         $root = $doc->documentElement;
-        if (! $root instanceof DOMElement) {
+        if (!$root instanceof DOMElement) {
             return [];
         }
 
@@ -70,7 +61,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
             foreach ($nodes as $node) {
                 $loc = trim($node->nodeValue ?? '');
-                if ($loc === '' || ! str_contains($loc, 'sitemap_product')) {
+                if ($loc === '' || !str_contains($loc, 'sitemap_product')) {
                     continue;
                 }
                 if ($fetchChild === null) {
@@ -85,33 +76,9 @@ final class Parser implements DiscoveryParser, ProductParser
         return self::parseUrlset($xml);
     }
 
-    /** @return list<string> */
-    private static function parseUrlset(string $xml): array
-    {
-        $doc = self::loadXml($xml);
-        if (! $doc instanceof DOMDocument) {
-            return [];
-        }
-        $xpath = new DOMXPath($doc);
-        $xpath->registerNamespace('s', self::SITEMAP_NS);
-
-        $urls = [];
-        $nodes = $xpath->query('//s:loc');
-        if ($nodes === false) {
-            return [];
-        }
-
-        foreach ($nodes as $node) {
-            $url = trim($node->nodeValue ?? '');
-            if ($url !== '') {
-                $urls[] = $url;
-            }
-        }
-
-        return $urls;
-    }
-
-    /** @return array{products: list<ParsedItem>, total: int|null} */
+    /**
+     * @return array{products: list<ParsedItem>, total: int|null}
+     */
     public static function parseCategoryPage(string $html): array
     {
         $products = [];
@@ -123,7 +90,7 @@ final class Parser implements DiscoveryParser, ProductParser
                 continue;
             }
             $data = json_decode($tracking[2], true);
-            if (! is_array($data)) {
+            if (!is_array($data)) {
                 continue;
             }
 
@@ -166,7 +133,9 @@ final class Parser implements DiscoveryParser, ProductParser
                 $inStock = true;
             }
 
-            $properties = ['magento_id' => $tracking[1]];
+            $properties = [
+                'magento_id' => $tracking[1],
+            ];
             if (is_string($data['variant'] ?? null) && trim($data['variant']) !== '') {
                 $properties['variant_raw'] = trim($data['variant']);
             }
@@ -188,22 +157,43 @@ final class Parser implements DiscoveryParser, ProductParser
             ];
         }
 
-        return ['products' => $products, 'total' => null];
+        return [
+            'products' => $products,
+            'total' => null,
+        ];
     }
 
-    /** @return ParsedItem */
+    /**
+     * @return ParsedItem
+     */
     public static function parseProductPage(string $html): array
     {
         $data = [
-            'title' => null, 'description' => null, 'price' => null,
-            'price_original' => null, 'in_stock' => null, 'isbn' => null,
-            'sku' => null, 'publisher' => null, 'image_url' => null,
-            'categories' => [], 'year' => null, 'pages' => null,
-            'author' => null, 'cover_type' => null, 'format' => null,
-            'duration' => null, 'narrator' => null, 'translator' => null,
-            'schema_types' => [], 'is_book_product' => false, 'book_score' => 0,
-            'book_score_reasons' => [], 'type' => 'book',
-            'planned_availability_date' => null, 'rating' => null,
+            'title' => null,
+            'description' => null,
+            'price' => null,
+            'price_original' => null,
+            'in_stock' => null,
+            'isbn' => null,
+            'sku' => null,
+            'publisher' => null,
+            'image_url' => null,
+            'categories' => [],
+            'year' => null,
+            'pages' => null,
+            'author' => null,
+            'cover_type' => null,
+            'format' => null,
+            'duration' => null,
+            'narrator' => null,
+            'translator' => null,
+            'schema_types' => [],
+            'is_book_product' => false,
+            'book_score' => 0,
+            'book_score_reasons' => [],
+            'type' => 'book',
+            'planned_availability_date' => null,
+            'rating' => null,
             'review_count' => null,
         ];
 
@@ -245,7 +235,7 @@ final class Parser implements DiscoveryParser, ProductParser
         $priceRaw = self::itempropText($html, 'price');
         if ($priceRaw !== null) {
 
-            $data['price'] = self::normalizePrice($priceRaw.' €');
+            $data['price'] = self::normalizePrice($priceRaw . ' €');
             if ($data['price'] === null) {
                 $trimmedPrice = trim($priceRaw);
                 $data['price'] = $trimmedPrice === '' ? null : $trimmedPrice;
@@ -308,7 +298,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
         $categories = self::extractCategories($html);
         $genre = $spec['Žanras'] ?? null;
-        if ($genre !== null && ! in_array($genre, $categories, true)) {
+        if ($genre !== null && !in_array($genre, $categories, true)) {
             $categories[] = $genre;
         }
         $data['categories'] = $categories;
@@ -322,7 +312,37 @@ final class Parser implements DiscoveryParser, ProductParser
         return $data;
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
+    private static function parseUrlset(string $xml): array
+    {
+        $doc = self::loadXml($xml);
+        if (!$doc instanceof DOMDocument) {
+            return [];
+        }
+        $xpath = new DOMXPath($doc);
+        $xpath->registerNamespace('s', self::SITEMAP_NS);
+
+        $urls = [];
+        $nodes = $xpath->query('//s:loc');
+        if ($nodes === false) {
+            return [];
+        }
+
+        foreach ($nodes as $node) {
+            $url = trim($node->nodeValue ?? '');
+            if ($url !== '') {
+                $urls[] = $url;
+            }
+        }
+
+        return $urls;
+    }
+
+    /**
+     * @return list<string>
+     */
     private static function splitCards(string $html): array
     {
         $parts = preg_split(self::CARD_OPEN, $html);
@@ -337,7 +357,7 @@ final class Parser implements DiscoveryParser, ProductParser
     {
         $pattern = sprintf(
             '/itemprop=["\'][^"\']*\b%s\b[^"\']*["\'][^>]*>\s*([^<]*)/i',
-            preg_quote($prop, '/')
+            preg_quote($prop, '/'),
         );
 
         return preg_match($pattern, $html, $m) === 1 ? self::unescape($m[1]) : null;
@@ -347,13 +367,15 @@ final class Parser implements DiscoveryParser, ProductParser
     {
         $pattern = sprintf(
             '/itemprop=["\'][^"\']*\b%s\b[^"\']*["\'][^>]*(?:content|href)=["\']([^"\']*)["\']/i',
-            preg_quote($prop, '/')
+            preg_quote($prop, '/'),
         );
 
         return preg_match($pattern, $html, $m) === 1 ? self::unescape($m[1]) : null;
     }
 
-    /** @return array<string, string> */
+    /**
+     * @return array<string, string>
+     */
     private static function extractSpecTable(string $html): array
     {
         preg_match_all(self::SPEC_ROW, $html, $rows, PREG_SET_ORDER);
@@ -371,7 +393,9 @@ final class Parser implements DiscoveryParser, ProductParser
         return $out;
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     private static function extractCategories(string $html): array
     {
         preg_match_all(self::BREADCRUMB, $html, $matches);
@@ -390,7 +414,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
         return array_values(array_filter(
             $names,
-            static fn (string $n): bool => mb_strtolower($n, 'UTF-8') !== self::BREADCRUMB_ROOT
+            static fn (string $n): bool => mb_strtolower($n, 'UTF-8') !== self::BREADCRUMB_ROOT,
         ));
     }
 
@@ -398,7 +422,7 @@ final class Parser implements DiscoveryParser, ProductParser
     {
         $pattern = sprintf(
             '/<meta[^>]+property=["\']%s["\'][^>]+content=["\']([^"\']*)["\']/i',
-            preg_quote($property, '/')
+            preg_quote($property, '/'),
         );
 
         return preg_match($pattern, $html, $m) === 1 ? self::unescape($m[1]) : null;
@@ -454,7 +478,7 @@ final class Parser implements DiscoveryParser, ProductParser
             return null;
         }
 
-        $doc = new DOMDocument;
+        $doc = new DOMDocument();
         $previous = libxml_use_internal_errors(true);
         $ok = $doc->loadXML($xml);
         libxml_use_internal_errors($previous);

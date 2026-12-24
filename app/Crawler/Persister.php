@@ -17,14 +17,17 @@ use InvalidArgumentException;
  */
 final readonly class Persister
 {
-    /** @param AttributeSchema|null $attributeSchema */
+    /**
+     * @param AttributeSchema|null $attributeSchema
+     */
     public function __construct(
-        private ShopBookRepository $shopBooks = new ShopBookRepository,
-        private DiscoveredUrlRepository $urls = new DiscoveredUrlRepository,
-        private CrawlerPersistenceRepositoryInterface $persistence = new CrawlerPersistenceRepository,
+        private ShopBookRepository $shopBooks = new ShopBookRepository(),
+        private DiscoveredUrlRepository $urls = new DiscoveredUrlRepository(),
+        private CrawlerPersistenceRepositoryInterface $persistence = new CrawlerPersistenceRepository(),
         private ?array $attributeSchema = null,
-        private IssueBuffer $issues = new IssueBuffer,
-    ) {}
+        private IssueBuffer $issues = new IssueBuffer(),
+    ) {
+    }
 
     /**
      * @param  ParsedItem  $parsed
@@ -49,7 +52,7 @@ final readonly class Persister
         }
 
         $title = $parsed['title'] ?? null;
-        if (! is_string($title) || trim($title) === '') {
+        if (!is_string($title) || trim($title) === '') {
             throw new InvalidArgumentException("Parsed page for {$url} has no title");
         }
         $title = trim($title);
@@ -81,7 +84,10 @@ final readonly class Persister
                 $this->shopBooks->delistAliases($shopId, $url, $result->shopBook->id);
             }
 
-            return ['result' => $result, 'price_written' => $priceWritten];
+            return [
+                'result' => $result,
+                'price_written' => $priceWritten,
+            ];
         });
     }
 
@@ -97,7 +103,7 @@ final readonly class Persister
                     'field_cleared',
                     $change['field'],
                     $url,
-                    'was: '.$this->displayValue($change['old'])
+                    'was: ' . $this->displayValue($change['old']),
                 );
             }
         }

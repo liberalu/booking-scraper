@@ -11,7 +11,6 @@ final class CoverType
     private const array CANONICAL = [
         'hardcover', 'paperback', 'ebook', 'audiobook', 'cd', 'dvd', 'book',
     ];
-
     private const string DIMENSION = '/^\s*\d+\s*[xX×]\s*\d+(\s*(mm|cm))?\s*$/iu';
 
     public static function toFormat(?string $coverType): ?string
@@ -27,6 +26,13 @@ final class CoverType
         }
 
         return null;
+    }
+
+    public static function stripDiacritics(string $s): string
+    {
+        $nfd = normalizer_normalize($s, Normalizer::FORM_D);
+
+        return preg_replace('/\p{Mn}/u', '', $nfd === false ? $s : $nfd) ?? $s;
     }
 
     private static function mapSegment(string $segment): ?string
@@ -54,12 +60,5 @@ final class CoverType
         }
 
         return null;
-    }
-
-    public static function stripDiacritics(string $s): string
-    {
-        $nfd = Normalizer::normalize($s, Normalizer::FORM_D);
-
-        return preg_replace('/\p{Mn}/u', '', $nfd === false ? $s : $nfd) ?? $s;
     }
 }

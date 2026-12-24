@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 $path = $argv[1] ?? '';
 $minimum = isset($argv[2]) ? (float) $argv[2] : 50.0;
-if ($path === '' || ! is_file($path)) {
+if ($path === '' || !is_file($path)) {
     fwrite(STDERR, "Coverage report not found\n");
     exit(1);
 }

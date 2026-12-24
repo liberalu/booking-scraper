@@ -20,8 +20,8 @@ final class DashboardBasicAuth
 
         $username = config('dashboard.username');
         $password = config('dashboard.password');
-        if (! is_string($username) || $username === ''
-            || ! is_string($password) || $password === '') {
+        if (!is_string($username) || $username === ''
+            || !is_string($password) || $password === '') {
             return $this->misconfigured($request);
         }
 
@@ -30,10 +30,14 @@ final class DashboardBasicAuth
             return $this->response($next($request));
         }
 
-        $headers = ['WWW-Authenticate' => 'Basic realm="Book Scraper"'];
+        $headers = [
+            'WWW-Authenticate' => 'Basic realm="Book Scraper"',
+        ];
         if ($request->is('api/*') || $request->expectsJson()) {
             return new JsonResponse(
-                ['detail' => 'Authentication required'],
+                [
+                    'detail' => 'Authentication required',
+                ],
                 Response::HTTP_UNAUTHORIZED,
                 $headers,
             );
@@ -46,7 +50,9 @@ final class DashboardBasicAuth
     {
         if ($request->is('api/*') || $request->expectsJson()) {
             return new JsonResponse(
-                ['detail' => 'Dashboard authentication is not configured'],
+                [
+                    'detail' => 'Dashboard authentication is not configured',
+                ],
                 Response::HTTP_SERVICE_UNAVAILABLE,
             );
         }
@@ -59,7 +65,7 @@ final class DashboardBasicAuth
 
     private function response(mixed $response): Response
     {
-        if (! $response instanceof Response) {
+        if (!$response instanceof Response) {
             throw new LogicException('Dashboard middleware received an invalid response');
         }
 

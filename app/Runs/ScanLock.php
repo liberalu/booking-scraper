@@ -9,8 +9,9 @@ use App\Repositories\ScanLockRepository;
 final readonly class ScanLock
 {
     public function __construct(
-        private ScanLockRepository $repository = new ScanLockRepository,
-    ) {}
+        private ScanLockRepository $repository = new ScanLockRepository(),
+    ) {
+    }
 
     public function tryAcquire(int $shopId): bool
     {

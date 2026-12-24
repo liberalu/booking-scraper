@@ -10,7 +10,9 @@ use PHPUnit\Framework\TestCase;
 
 final class ValidationRulesAliasTest extends TestCase
 {
-    /** @return iterable<string, array{string, string, bool}> */
+    /**
+     * @return iterable<string, array{string, string, bool}>
+     */
     public static function aliases(): iterable
     {
         // Magento keeps the numeric product id when a URL key is renamed.
@@ -22,12 +24,12 @@ final class ValidationRulesAliasTest extends TestCase
     }
 
     #[DataProvider('aliases')]
-    public function test_platform_url_rewrites_are_not_genuine_aliases(string $canon, string $alias, bool $genuine): void
+    public function testPlatformUrlRewritesAreNotGenuineAliases(string $canon, string $alias, bool $genuine): void
     {
         self::assertSame($genuine, ValidationRules::isGenuineUrlAlias($canon, $alias));
     }
 
-    public function test_a_url_without_a_slug_has_no_slug_to_mismatch(): void
+    public function testAUrlWithoutASlugHasNoSlugToMismatch(): void
     {
         $slug = ValidationRules::slugFromUrl('https://vaga.lt/index.php?route=product%2Fproduct&product_id=179298');
 

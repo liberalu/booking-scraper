@@ -11,21 +11,24 @@ use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\TestDatabase;
 
 final class DiscoveredUrlUnreachableTest extends TestCase
 {
     private static ?Capsule $capsule = null;
-
     private int $shopId;
 
     protected function setUp(): void
     {
         self::$capsule ??= Database::boot(
-            getenv('TEST_DATABASE_URL')
-                ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test'
+            TestDatabase::dsn(),
         );
         DB::beginTransaction();
-        $this->shopId = Shop::firstOrCreate(['name' => 'unreachable-test'], ['base_url' => 'https://unreachable.test'])->id;
+        $this->shopId = Shop::firstOrCreate([
+            'name' => 'unreachable-test',
+        ], [
+            'base_url' => 'https://unreachable.test',
+        ])->id;
     }
 
     protected function tearDown(): void
@@ -33,20 +36,32 @@ final class DiscoveredUrlUnreachableTest extends TestCase
         DB::rollBack();
     }
 
-    public function test_three_404s_delist_the_book_and_a_200_brings_it_back(): void
+    public function testThree404sDelistTheBookAndA200BringsItBack(): void
     {
         $url = 'https://unreachable.test/gone';
         $bookId = DB::table('shop_books')->insertGetId([
-            'shop_id' => $this->shopId, 'url' => $url, 'title' => 'Gone', 'type' => 'book',
-            'match_status' => 'unmatched', 'is_active' => true, 'in_stock' => true,
-            'first_seen_at' => Date::now('UTC'), 'last_seen_at' => Date::now('UTC'),
+            'shop_id' => $this->shopId,
+            'url' => $url,
+            'title' => 'Gone',
+            'type' => 'book',
+            'match_status' => 'unmatched',
+            'is_active' => true,
+            'in_stock' => true,
+            'first_seen_at' => Date::now('UTC'),
+            'last_seen_at' => Date::now('UTC'),
         ], 'id');
         DB::table('discovered_urls')->insert([
-            'shop_id' => $this->shopId, 'url' => $url, 'normalized_url' => $url, 'source' => 'sitemap',
-            'url_type' => 'product', 'fail_count' => 0, 'first_seen_at' => Date::now('UTC'),
-            'last_seen_at' => Date::now('UTC'), 'shop_book_id' => $bookId,
+            'shop_id' => $this->shopId,
+            'url' => $url,
+            'normalized_url' => $url,
+            'source' => 'sitemap',
+            'url_type' => 'product',
+            'fail_count' => 0,
+            'first_seen_at' => Date::now('UTC'),
+            'last_seen_at' => Date::now('UTC'),
+            'shop_book_id' => $bookId,
         ]);
-        $urls = new DiscoveredUrlRepository;
+        $urls = new DiscoveredUrlRepository();
 
         $urls->markUnreachable($this->shopId, $url, 404);
         $urls->markUnreachable($this->shopId, $url, 404);
@@ -56,27 +71,39 @@ final class DiscoveredUrlUnreachableTest extends TestCase
         self::assertNotNull($row);
         self::assertSame('unreachable', $row->url_type);
         self::assertSame(404, $row->last_http_status);
-        self::assertFalse((bool) DB::table('shop_books')->where('id', $bookId)->value('is_active'));
+        self::assertTrue(DB::table('shop_books')->where('id', $bookId)->where('is_active', false)->exists());
 
         $back = $urls->linkToShopBook($this->shopId, $url, $bookId);
         self::assertSame('product', $back->url_type);
         self::assertSame(0, $back->fail_count);
     }
 
-    public function test_a_product_page_that_stops_being_a_product_counts_as_a_miss(): void
+    public function testAProductPageThatStopsBeingAProductCountsAsAMiss(): void
     {
         $url = 'https://unreachable.test/replaced';
         $bookId = DB::table('shop_books')->insertGetId([
-            'shop_id' => $this->shopId, 'url' => $url, 'title' => 'Replaced', 'type' => 'book',
-            'match_status' => 'unmatched', 'is_active' => true, 'in_stock' => true,
-            'first_seen_at' => Date::now('UTC'), 'last_seen_at' => Date::now('UTC'),
+            'shop_id' => $this->shopId,
+            'url' => $url,
+            'title' => 'Replaced',
+            'type' => 'book',
+            'match_status' => 'unmatched',
+            'is_active' => true,
+            'in_stock' => true,
+            'first_seen_at' => Date::now('UTC'),
+            'last_seen_at' => Date::now('UTC'),
         ], 'id');
         DB::table('discovered_urls')->insert([
-            'shop_id' => $this->shopId, 'url' => $url, 'normalized_url' => $url, 'source' => 'sitemap',
-            'url_type' => 'product', 'fail_count' => 0, 'first_seen_at' => Date::now('UTC'),
-            'last_seen_at' => Date::now('UTC'), 'shop_book_id' => $bookId,
+            'shop_id' => $this->shopId,
+            'url' => $url,
+            'normalized_url' => $url,
+            'source' => 'sitemap',
+            'url_type' => 'product',
+            'fail_count' => 0,
+            'first_seen_at' => Date::now('UTC'),
+            'last_seen_at' => Date::now('UTC'),
+            'shop_book_id' => $bookId,
         ]);
-        $urls = new DiscoveredUrlRepository;
+        $urls = new DiscoveredUrlRepository();
 
         $urls->markNonProduct($this->shopId, $url);
         $urls->markNonProduct($this->shopId, $url);
@@ -88,34 +115,62 @@ final class DiscoveredUrlUnreachableTest extends TestCase
         self::assertFalse((bool) DB::table('shop_books')->where('id', $bookId)->value('is_active'));
     }
 
-    public function test_a_decision_about_the_url_resolves_its_open_scrape_failures(): void
+    public function testADecisionAboutTheUrlResolvesItsOpenScrapeFailures(): void
     {
         $url = 'https://unreachable.test/failed-once';
         $bookId = DB::table('shop_books')->insertGetId([
-            'shop_id' => $this->shopId, 'url' => $url, 'title' => 'Failed once', 'type' => 'book',
-            'match_status' => 'unmatched', 'is_active' => true, 'in_stock' => true,
-            'first_seen_at' => Date::now('UTC'), 'last_seen_at' => Date::now('UTC'),
+            'shop_id' => $this->shopId,
+            'url' => $url,
+            'title' => 'Failed once',
+            'type' => 'book',
+            'match_status' => 'unmatched',
+            'is_active' => true,
+            'in_stock' => true,
+            'first_seen_at' => Date::now('UTC'),
+            'last_seen_at' => Date::now('UTC'),
         ], 'id');
         $urlId = DB::table('discovered_urls')->insertGetId([
-            'shop_id' => $this->shopId, 'url' => $url, 'normalized_url' => $url, 'source' => 'sitemap',
-            'url_type' => 'product', 'fail_count' => 0, 'first_seen_at' => Date::now('UTC'),
-            'last_seen_at' => Date::now('UTC'), 'shop_book_id' => $bookId,
+            'shop_id' => $this->shopId,
+            'url' => $url,
+            'normalized_url' => $url,
+            'source' => 'sitemap',
+            'url_type' => 'product',
+            'fail_count' => 0,
+            'first_seen_at' => Date::now('UTC'),
+            'last_seen_at' => Date::now('UTC'),
+            'shop_book_id' => $bookId,
         ], 'id');
         $runId = DB::table('scrape_runs')->insertGetId([
-            'shop_id' => $this->shopId, 'phase' => 'scan', 'status' => 'completed',
-            'started_at' => Date::now('UTC'), 'urls_processed' => 0, 'items_added' => 0,
-            'items_updated' => 0, 'errors_4xx' => 0, 'errors_5xx' => 0, 'error_count' => 0,
+            'shop_id' => $this->shopId,
+            'phase' => 'scan',
+            'status' => 'completed',
+            'started_at' => Date::now('UTC'),
+            'urls_processed' => 0,
+            'items_added' => 0,
+            'items_updated' => 0,
+            'errors_4xx' => 0,
+            'errors_5xx' => 0,
+            'error_count' => 0,
         ], 'id');
         $itemId = DB::table('scrape_url_items')->insertGetId([
-            'run_id' => $runId, 'shop_id' => $this->shopId, 'discovered_url_id' => $urlId, 'url' => $url,
-            'status' => 'failed', 'created_at' => Date::now('UTC'),
+            'run_id' => $runId,
+            'shop_id' => $this->shopId,
+            'discovered_url_id' => $urlId,
+            'url' => $url,
+            'status' => 'failed',
+            'created_at' => Date::now('UTC'),
         ], 'id');
         DB::table('scrape_failures')->insert([
-            'scrape_url_item_id' => $itemId, 'run_id' => $runId, 'shop_id' => $this->shopId, 'url' => $url,
-            'discovered_url_id' => $urlId, 'error_reason' => 'stuck_in_processing', 'lifecycle_state' => 'new',
+            'scrape_url_item_id' => $itemId,
+            'run_id' => $runId,
+            'shop_id' => $this->shopId,
+            'url' => $url,
+            'discovered_url_id' => $urlId,
+            'error_reason' => 'stuck_in_processing',
+            'lifecycle_state' => 'new',
         ]);
 
-        $row = (new DiscoveredUrlRepository)->linkToShopBook($this->shopId, $url, $bookId);
+        $row = (new DiscoveredUrlRepository())->linkToShopBook($this->shopId, $url, $bookId);
 
         self::assertNotNull($row->last_checked_at);
         self::assertSame(200, $row->last_http_status);

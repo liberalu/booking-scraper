@@ -23,5 +23,6 @@ final readonly class RunQueryInput
         public bool $httpStatusIsNull,
         public bool $includeAcknowledged,
         public string $note,
-    ) {}
+    ) {
+    }
 }

@@ -40,9 +40,11 @@ final class ResumePolicyRepository
                 $decoded = is_string($payload) ? json_decode($payload, true) : $payload;
                 $value = is_array($decoded) ? ($decoded['urls_processed_snapshot'] ?? null) : null;
 
-                return DatabaseRow::from(['value' => $value])->nullableInt('value');
+                return DatabaseRow::from([
+                    'value' => $value,
+                ])->nullableInt('value');
             },
-            $events
+            $events,
         );
 
         $streak = 0;

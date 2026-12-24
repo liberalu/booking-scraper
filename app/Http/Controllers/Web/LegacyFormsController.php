@@ -17,28 +17,35 @@ use Illuminate\Http\Response;
 
 final readonly class LegacyFormsController
 {
-    public function __construct(private LegacyFormsService $service) {}
+    public function __construct(
+        private LegacyFormsService $service,
+    ) {
+    }
 
     public function rateSettings(LegacyFormRequest $request, Shop $shop): Response
     {
         try {
             $action = $this->service->rateSettings($request->toDto(), $shop);
-        } catch (ActionFailed $failure) {
-            $detail = $failure->payload['detail'] ?? 'Request failed';
+        } catch (ActionFailed $actionFailed) {
+            $detail = $actionFailed->payload['detail'] ?? 'Request failed';
 
             return new Response(
-                '<p class="error">'.e(is_string($detail) ? $detail : 'Request failed').'</p>',
-                $failure->kind === FailureKind::NotFound
+                '<p class="error">' . e(is_string($detail) ? $detail : 'Request failed') . '</p>',
+                $actionFailed->kind === FailureKind::NotFound
                     ? Response::HTTP_NOT_FOUND
                     : Response::HTTP_BAD_REQUEST,
-                ['Content-Type' => 'text/html; charset=utf-8'],
+                [
+                    'Content-Type' => 'text/html; charset=utf-8',
+                ],
             );
         }
 
         return new Response(
             $action->stringPayload(),
             Response::HTTP_OK,
-            ['Content-Type' => 'text/html; charset=utf-8'],
+            [
+                'Content-Type' => 'text/html; charset=utf-8',
+            ],
         );
     }
 

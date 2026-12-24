@@ -12,8 +12,12 @@ use DateTimeZone;
 final class CronSchedule
 {
     private const array ARG_TRANSLATIONS = [
-        'rescrape=true' => ['mode' => 'full'],
-        'rescrape=false' => ['mode' => 'delta'],
+        'rescrape=true' => [
+            'mode' => 'full',
+        ],
+        'rescrape=false' => [
+            'mode' => 'delta',
+        ],
     ];
 
     /**
@@ -24,7 +28,7 @@ final class CronSchedule
     public static function due(
         iterable $jobs,
         DateTimeImmutable $now,
-        array $firedAt = []
+        array $firedAt = [],
     ): array {
         $out = [];
 
@@ -33,7 +37,7 @@ final class CronSchedule
                 continue;
             }
             $due = self::previousDue($job->cron_expression, $now);
-            if (! $due instanceof DateTimeImmutable) {
+            if (!$due instanceof DateTimeImmutable) {
                 continue;
             }
 
@@ -65,7 +69,7 @@ final class CronSchedule
 
     public static function previousDue(string $expression, DateTimeImmutable $now): ?DateTimeImmutable
     {
-        if (! CronExpression::isValidExpression($expression)) {
+        if (!CronExpression::isValidExpression($expression)) {
             return null;
         }
 
@@ -77,10 +81,14 @@ final class CronSchedule
             ->setTimezone(new DateTimeZone('UTC'));
     }
 
-    /** @return array{unknown: list<string>, mode?: string} */
+    /**
+     * @return array{unknown: list<string>, mode?: string}
+     */
     public static function translateArgs(string $args): array
     {
-        $out = ['unknown' => []];
+        $out = [
+            'unknown' => [],
+        ];
         $tokens = preg_split('/\s+/', trim($args), -1, PREG_SPLIT_NO_EMPTY);
         foreach ($tokens !== false ? $tokens : [] as $token) {
 

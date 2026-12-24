@@ -9,9 +9,14 @@ use App\Repositories\UrlDetailReadRepository;
 
 final readonly class UrlDetailQuery
 {
-    public function __construct(private UrlDetailReadRepository $urls) {}
+    public function __construct(
+        private UrlDetailReadRepository $urls,
+    ) {
+    }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function __invoke(DiscoveredUrl $url): array
     {
         return ($this->urls)($url);

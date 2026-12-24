@@ -17,7 +17,9 @@ final class UrlReadRepository
 {
     private const int FAILING_THRESHOLD = 3;
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function index(UrlQueryInput $input): array
     {
         $page = $input->page;
@@ -31,7 +33,7 @@ final class UrlReadRepository
                 'url_classifications',
                 'url_classifications.discovered_url_id',
                 '=',
-                'discovered_urls.id'
+                'discovered_urls.id',
             );
 
         if ($sortBy === 'book' || $hasBook) {
@@ -84,7 +86,9 @@ final class UrlReadRepository
             ->offset(($page - 1) * $perPage)
             ->limit($perPage)
             ->pluck('discovered_urls.id')
-            ->map(static fn (mixed $id): int => DatabaseRow::from(['id' => $id])->int('id'))
+            ->map(static fn (mixed $id): int => DatabaseRow::from([
+                'id' => $id,
+            ])->int('id'))
             ->all());
         $urlsById = DiscoveredUrl::whereIn('id', $urlIds)
             ->with(['shop', 'shopBook', 'classification'])
@@ -105,7 +109,9 @@ final class UrlReadRepository
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     private function present(DiscoveredUrl $u): array
     {
         $classification = $u->classification;
@@ -130,7 +136,9 @@ final class UrlReadRepository
         ];
     }
 
-    /** @return array{total: int, in_shop_books: int, not_in_shop_books: int, failed: int} */
+    /**
+     * @return array{total: int, in_shop_books: int, not_in_shop_books: int, failed: int}
+     */
     private function stats(?int $shopId): array
     {
         $base = static fn (): Builder => DB::table('discovered_urls')
@@ -156,7 +164,9 @@ final class UrlReadRepository
         ];
     }
 
-    /** @return literal-string */
+    /**
+     * @return literal-string
+     */
     private function orderExpression(string $sortBy, string $direction): string
     {
         if ($direction === 'asc') {

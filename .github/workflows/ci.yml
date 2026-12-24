@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
 
 env:
   PHP_VERSION: "8.4"
@@ -80,6 +83,49 @@ jobs:
         run: make schema-gate
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5433/book_scraper_php_test
+
+  mutation:
+    # Slow, so not on every push: changed lines on a pull request, all of app/ weekly or on demand.
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres@sha256:2586e2a95d1c9b31cb2967feb562948f7d364854453d703039b6efa45fe48417
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: book_scraper_php_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@44454db4f0199b8b9685a5d763dc37cbf79108e1
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_pgsql, dom
+          coverage: pcov
+          tools: composer
+      - name: Install
+        run: composer install --no-interaction --no-progress
+      - name: Apply the schema
+        run: php bin/migrate apply --database=$DATABASE_URL
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5433/book_scraper_php_test
+      - name: Mutation testing
+        run: composer test:mutate -- $DIFF_ONLY
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/book_scraper_php_test
+          DIFF_ONLY: ${{ github.event_name == 'pull_request' && '--git-diff-lines --git-diff-base=origin/main --ignore-msi-with-no-mutations' || '' }}
+      - name: Mutation report
+        if: failure()
+        run: tail -n 60 storage/logs/infection.log
 
   container:
     runs-on: ubuntu-latest

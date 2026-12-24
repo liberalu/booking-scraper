@@ -10,7 +10,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class RepeatedFailuresController
 {
-    public function __construct(private RepeatedFailuresQuery $query) {}
+    public function __construct(
+        private RepeatedFailuresQuery $query,
+    ) {
+    }
 
     public function __invoke(): JsonResponse
     {

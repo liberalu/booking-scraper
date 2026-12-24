@@ -12,9 +12,9 @@ use RecursiveIteratorIterator;
 
 final class ControllerArchitectureTest extends TestCase
 {
-    public function test_api_controllers_remain_thin_adapters(): void
+    public function testApiControllersRemainThinAdapters(): void
     {
-        $files = glob(__DIR__.'/../../app/Http/Controllers/Api/*Controller.php') ?: [];
+        $files = (array) glob(__DIR__ . '/../../app/Http/Controllers/Api/*Controller.php');
 
         self::assertNotEmpty($files);
 
@@ -33,14 +33,14 @@ final class ControllerArchitectureTest extends TestCase
         }
     }
 
-    public function test_services_are_framework_neutral_business_components(): void
+    public function testServicesAreFrameworkNeutralBusinessComponents(): void
     {
         $files = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator(__DIR__.'/../../app/Services'),
+            new RecursiveDirectoryIterator(__DIR__ . '/../../app/Services'),
         );
 
         foreach ($files as $file) {
-            if (! $file->isFile() || $file->getExtension() !== 'php') {
+            if (!$file->isFile() || $file->getExtension() !== 'php') {
                 continue;
             }
 
@@ -59,9 +59,9 @@ final class ControllerArchitectureTest extends TestCase
         }
     }
 
-    public function test_api_queries_delegate_database_access_to_repositories(): void
+    public function testApiQueriesDelegateDatabaseAccessToRepositories(): void
     {
-        $files = glob(__DIR__.'/../../app/Queries/Api/*.php') ?: [];
+        $files = (array) glob(__DIR__ . '/../../app/Queries/Api/*.php');
 
         self::assertNotEmpty($files);
 
@@ -79,9 +79,9 @@ final class ControllerArchitectureTest extends TestCase
         }
     }
 
-    public function test_form_requests_are_the_only_request_to_dto_boundary(): void
+    public function testFormRequestsAreTheOnlyRequestToDtoBoundary(): void
     {
-        $requests = glob(__DIR__.'/../../app/Http/Requests/*Request.php') ?: [];
+        $requests = (array) glob(__DIR__ . '/../../app/Http/Requests/*Request.php');
 
         self::assertNotEmpty($requests);
 
@@ -98,11 +98,11 @@ final class ControllerArchitectureTest extends TestCase
         }
 
         $sourceFiles = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator(__DIR__.'/../../app'),
+            new RecursiveDirectoryIterator(__DIR__ . '/../../app'),
         );
 
         foreach ($sourceFiles as $file) {
-            if (! $file->isFile() || $file->getExtension() !== 'php') {
+            if (!$file->isFile() || $file->getExtension() !== 'php') {
                 continue;
             }
 
@@ -115,14 +115,14 @@ final class ControllerArchitectureTest extends TestCase
         }
     }
 
-    public function test_runtime_database_access_is_isolated_in_repositories(): void
+    public function testRuntimeDatabaseAccessIsIsolatedInRepositories(): void
     {
         $files = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator(__DIR__.'/../../app'),
+            new RecursiveDirectoryIterator(__DIR__ . '/../../app'),
         );
 
         foreach ($files as $file) {
-            if (! $file->isFile() || $file->getExtension() !== 'php') {
+            if (!$file->isFile() || $file->getExtension() !== 'php') {
                 continue;
             }
 
@@ -148,8 +148,8 @@ final class ControllerArchitectureTest extends TestCase
             );
         }
 
-        foreach (glob(__DIR__.'/../../bin/*') ?: [] as $path) {
-            if (! is_file($path)) {
+        foreach ((array) glob(__DIR__ . '/../../bin/*') as $path) {
+            if (!is_file($path)) {
                 continue;
             }
 
@@ -161,9 +161,9 @@ final class ControllerArchitectureTest extends TestCase
         }
     }
 
-    public function test_models_do_not_own_persistence_operations(): void
+    public function testModelsDoNotOwnPersistenceOperations(): void
     {
-        foreach (glob(__DIR__.'/../../app/Models/*.php') ?: [] as $path) {
+        foreach ((array) glob(__DIR__ . '/../../app/Models/*.php') as $path) {
             $source = (string) file_get_contents($path);
             $name = basename($path);
 

@@ -11,7 +11,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class UrlDetailController
 {
-    public function __construct(private UrlDetailQuery $query) {}
+    public function __construct(
+        private UrlDetailQuery $query,
+    ) {
+    }
 
     public function __invoke(DiscoveredUrl $url): JsonResponse
     {

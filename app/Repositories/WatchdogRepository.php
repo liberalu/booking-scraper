@@ -13,8 +13,9 @@ final class WatchdogRepository
     private ?PDO $connection = null;
 
     public function __construct(
-        private readonly RunFailsafeRepository $connections = new RunFailsafeRepository,
-    ) {}
+        private readonly RunFailsafeRepository $connections = new RunFailsafeRepository(),
+    ) {
+    }
 
     public function connect(?string $dsn): void
     {
@@ -25,6 +26,7 @@ final class WatchdogRepository
     {
         $connection = $this->connection();
         $connection->exec("set statement_timeout = '2s'");
+
         $update = $connection->prepare(
             "update scrape_runs set last_heartbeat = now()
               where id = ? and status in ('running', 'paused')",
@@ -33,6 +35,7 @@ final class WatchdogRepository
 
         $select = $connection->prepare('select status from scrape_runs where id = ?');
         $select->execute([$runId]);
+
         $status = $select->fetchColumn();
 
         return $status === false ? null : (string) $status;
@@ -72,11 +75,14 @@ final class WatchdogRepository
         ]);
     }
 
-    /** @param list<mixed> $bindings */
+    /**
+     * @param list<mixed> $bindings
+     */
     private function scalarInt(string $sql, array $bindings): int
     {
         $statement = $this->connection()->prepare($sql);
         $statement->execute($bindings);
+
         $value = $statement->fetchColumn();
         if (is_int($value)) {
             return $value;

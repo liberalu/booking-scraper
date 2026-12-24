@@ -11,7 +11,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class PricesController
 {
-    public function __construct(private PricesQuery $query) {}
+    public function __construct(
+        private PricesQuery $query,
+    ) {
+    }
 
     public function __invoke(PriceQueryRequest $request): JsonResponse
     {

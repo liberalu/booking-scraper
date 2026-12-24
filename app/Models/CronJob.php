@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\HasSqlAlchemyDefaults;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -22,35 +24,33 @@ use Illuminate\Support\Carbon;
  * @property Shop $shop
  * @property CronJob|null $chainTo
  */
+#[Table(name: 'cron_jobs')]
+#[WithoutTimestamps]
 final class CronJob extends Model
 {
     use HasSqlAlchemyDefaults;
 
     public const array TIMESTAMP_DEFAULTS = ['created_at'];
 
-    protected $table = 'cron_jobs';
-
-    public $timestamps = false;
-
-    protected $casts = [
-        'enabled' => 'boolean',
-        'last_run_at' => 'datetime',
-        'created_at' => 'datetime',
-    ];
-
-    /** @return BelongsTo<Shop, $this> */
+    /**
+     * @return BelongsTo<Shop, $this>
+     */
     public function shop(): BelongsTo
     {
         return $this->belongsTo(Shop::class, 'shop_id');
     }
 
-    /** @return BelongsTo<CronJob, $this> */
+    /**
+     * @return BelongsTo<CronJob, $this>
+     */
     public function chainTo(): BelongsTo
     {
         return $this->belongsTo(self::class, 'chain_to_job_id');
     }
 
-    /** What to pass as --strategy: scan rows carry 'delta' as a label, not a strategy. */
+    /**
+     * What to pass as --strategy: scan rows carry 'delta' as a label, not a strategy.
+     */
     public function launchStrategy(): string
     {
         return $this->phase === 'discover' ? ($this->strategy ?? '') : '';
@@ -66,5 +66,14 @@ final class CronJob extends Model
         }
 
         return $this->phase;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'enabled' => 'boolean',
+            'last_run_at' => 'datetime',
+            'created_at' => 'datetime',
+        ];
     }
 }

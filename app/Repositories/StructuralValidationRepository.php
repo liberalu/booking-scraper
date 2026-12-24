@@ -10,19 +10,24 @@ use Illuminate\Database\DatabaseManager;
 
 final readonly class StructuralValidationRepository
 {
-    public function __construct(private DatabaseManager $database) {}
+    public function __construct(
+        private DatabaseManager $database,
+    ) {
+    }
 
-    /** @return list<array{issue: string, ...}> */
+    /**
+     * @return list<array{issue: string, ...}>
+     */
     public function duplicates(int $shopId, int $runId): array
     {
         $results = [];
         foreach ($this->rows(
             'select sb.id, sb.url, sb.isbn from shop_books sb
-             where '.$this->liveBooks('sb')."
+             where ' . $this->liveBooks('sb') . "
                and sb.isbn is not null and sb.isbn != ''
                and exists (
                    select 1 from shop_books sb2
-                   where ".$this->liveBooks('sb2').'
+                   where " . $this->liveBooks('sb2') . '
                      and sb2.isbn = sb.isbn and sb2.id != sb.id
                )',
             [$shopId, $shopId],
@@ -31,11 +36,11 @@ final readonly class StructuralValidationRepository
         }
         foreach ($this->rows(
             'select sb.id, sb.url, sb.title, sb.author from shop_books sb
-             where '.$this->liveBooks('sb').'
+             where ' . $this->liveBooks('sb') . '
                and sb.title is not null and sb.author is not null
                and exists (
                    select 1 from shop_books sb2
-                   where '.$this->liveBooks('sb2').'
+                   where ' . $this->liveBooks('sb2') . '
                      and lower(sb2.title) = lower(sb.title)
                      and lower(sb2.author) = lower(sb.author)
                      and sb2.id != sb.id
@@ -43,20 +48,22 @@ final readonly class StructuralValidationRepository
                )',
             [$shopId, $shopId],
         ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'title_author', 'title_author_duplicate', $row->string('title').' / '.$row->string('author'), $row->int('id'));
+            $results[] = $this->issue($runId, $row->string('url'), 'title_author', 'title_author_duplicate', $row->string('title') . ' / ' . $row->string('author'), $row->int('id'));
         }
 
         return $results;
     }
 
-    /** @return list<array{issue: string, ...}> */
+    /**
+     * @return list<array{issue: string, ...}>
+     */
     public function slugTitleMismatches(int $shopId, int $runId): array
     {
         $results = [];
         foreach ($this->titledBooks($shopId) as $row) {
             $slug = ValidationRules::slugFromUrl($row->string('url'));
             if (ValidationRules::shouldFlagSlugTitle($slug, $row->nullableString('title'))
-                && ! ValidationRules::looksDiacriticLossy($slug, $row->nullableString('title'))) {
+                && !ValidationRules::looksDiacriticLossy($slug, $row->nullableString('title'))) {
                 $results[] = $this->issue($runId, $row->string('url'), 'slug', 'slug_title_mismatch', $slug, $row->int('id'));
             }
         }
@@ -64,13 +71,15 @@ final readonly class StructuralValidationRepository
         return $results;
     }
 
-    /** @return list<array{issue: string, ...}> */
+    /**
+     * @return list<array{issue: string, ...}>
+     */
     public function slugDiacriticLosses(int $shopId, int $runId): array
     {
         $results = [];
         foreach ($this->titledBooks($shopId) as $row) {
             $slug = ValidationRules::slugFromUrl($row->string('url'));
-            if (! ValidationRules::looksDiacriticLossy($slug, $row->nullableString('title'))) {
+            if (!ValidationRules::looksDiacriticLossy($slug, $row->nullableString('title'))) {
                 continue;
             }
             $issue = $this->issue($runId, $row->string('url'), 'slug', 'slug_diacritic_loss', $slug, $row->int('id'));
@@ -81,10 +90,12 @@ final readonly class StructuralValidationRepository
         return $results;
     }
 
-    /** @return list<DatabaseRow> */
+    /**
+     * @return list<DatabaseRow>
+     */
     private function titledBooks(int $shopId): array
     {
-        return $this->rows('select id, url, title from shop_books where '.$this->liveBooks().' and title is not null', [$shopId]);
+        return $this->rows('select id, url, title from shop_books where ' . $this->liveBooks() . ' and title is not null', [$shopId]);
     }
 
     private function liveBooks(string $alias = ''): string
@@ -94,7 +105,9 @@ final readonly class StructuralValidationRepository
         return "{$prefix}shop_id = ? AND {$prefix}is_active = true";
     }
 
-    /** @return array{scrape_run_id: int, url: string, field: string, issue: string, raw_value: string|null, shop_book_id: int} */
+    /**
+     * @return array{scrape_run_id: int, url: string, field: string, issue: string, raw_value: string|null, shop_book_id: int}
+     */
     private function issue(int $runId, string $url, string $field, string $issue, ?string $rawValue, int $shopBookId): array
     {
         return [

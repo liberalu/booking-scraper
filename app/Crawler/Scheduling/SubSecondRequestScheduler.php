@@ -12,16 +12,18 @@ use RoachPHP\Scheduling\Timing\ClockInterface;
 final class SubSecondRequestScheduler implements RequestSchedulerInterface
 {
     private float $delay = 0.0;
-
     private bool $delayExplicitlySet = false;
 
-    /** @var list<Request> */
+    /**
+     * @var list<Request>
+     */
     private array $requests = [];
 
     private DateTimeImmutable $nextBatchReadyAt;
 
-    public function __construct(private readonly ClockInterface $clock)
-    {
+    public function __construct(
+        private readonly ClockInterface $clock,
+    ) {
         $this->nextBatchReadyAt = $this->clock->now();
     }
 
@@ -59,7 +61,7 @@ final class SubSecondRequestScheduler implements RequestSchedulerInterface
     public function setDelay(int $delay): RequestSchedulerInterface
     {
 
-        if (! $this->delayExplicitlySet) {
+        if (!$this->delayExplicitlySet) {
             $this->delay = (float) $delay;
         }
 
@@ -88,7 +90,9 @@ final class SubSecondRequestScheduler implements RequestSchedulerInterface
         ));
     }
 
-    /** @return list<Request> */
+    /**
+     * @return list<Request>
+     */
     private function take(int $batchSize): array
     {
         return \array_splice($this->requests, 0, $batchSize);

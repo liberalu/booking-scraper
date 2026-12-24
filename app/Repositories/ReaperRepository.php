@@ -12,18 +12,18 @@ use Illuminate\Support\Facades\DB;
 final readonly class ReaperRepository
 {
     public const int DEAD_RUN_SECONDS = 60;
-
     public const int STUCK_ROW_THRESHOLD_S = 120;
-
     public const int PAUSED_RUN_SECONDS = 604800;
-
     public const int RESUMABLE_RETENTION_SECONDS = 604800;
 
     public function __construct(
-        private RunFinisherRepository $finisher = new RunFinisherRepository,
-    ) {}
+        private RunFinisherRepository $finisher = new RunFinisherRepository(),
+    ) {
+    }
 
-    /** @return list<array{run_id: int, shop: string, phase: string, close_reason: string}> */
+    /**
+     * @return list<array{run_id: int, shop: string, phase: string, close_reason: string}>
+     */
     public function sweep(): array
     {
         $now = Date::now('UTC');
@@ -82,7 +82,9 @@ final readonly class ReaperRepository
             ->where('finished_at', '<', Date::now('UTC')->subSeconds(
                 self::RESUMABLE_RETENTION_SECONDS,
             ))
-            ->update(['resumable_after_failure' => false]);
+            ->update([
+                'resumable_after_failure' => false,
+            ]);
     }
 
     public function sweepOrphanedProcessingItems(): int
@@ -101,7 +103,9 @@ final readonly class ReaperRepository
         $swept = 0;
         foreach ($terminalRuns as $runId) {
             $swept += $this->finisher->abortProcessingItems(
-                DatabaseRow::from(['id' => $runId])->int('id'),
+                DatabaseRow::from([
+                    'id' => $runId,
+                ])->int('id'),
             );
         }
 
@@ -134,7 +138,10 @@ final readonly class ReaperRepository
         $now = Date::now('UTC');
         DB::table('scrape_url_items')
             ->whereIn('id', $items->pluck('id')->all())
-            ->update(['status' => 'failed', 'done_at' => $now]);
+            ->update([
+                'status' => 'failed',
+                'done_at' => $now,
+            ]);
         DB::table('scrape_failures')->insert($items->map(
             static fn ($item): array => [
                 'scrape_url_item_id' => $item->id,
@@ -147,7 +154,7 @@ final readonly class ReaperRepository
                 'http_status' => null,
                 'error_detail' => FailureReason::STUCK_IN_PROCESSING,
                 'lifecycle_state' => 'new',
-            ]
+            ],
         )->all());
 
         return $items->count();

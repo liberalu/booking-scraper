@@ -8,7 +8,9 @@ use App\DTO\Request\PriceQueryInput;
 
 final class PriceQueryRequest extends ApiFormRequest
 {
-    /** @return array<string, list<string>> */
+    /**
+     * @return array<string, list<string>>
+     */
     public function rules(): array
     {
         return [

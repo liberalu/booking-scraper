@@ -9,11 +9,13 @@ use Illuminate\Support\Facades\DB;
 final class BookStatisticsReadRepository
 {
     private const string CONFLICT_HAVING = 'count(distinct lower(title)) > 1'
-        .' or count(distinct lower(author)) > 1'
-        .' or count(distinct year) > 1'
-        .' or count(distinct lower(publisher)) > 1';
+        . ' or count(distinct lower(author)) > 1'
+        . ' or count(distinct year) > 1'
+        . ' or count(distinct lower(publisher)) > 1';
 
-    /** @return array<string, int|float> */
+    /**
+     * @return array<string, int|float>
+     */
     public function stats(): array
     {
         $total = DB::table('books')->count();
@@ -27,7 +29,9 @@ final class BookStatisticsReadRepository
             ->all();
         $countValues = [];
         foreach ($counts as $count) {
-            $countValues[] = DatabaseRow::from(['count' => $count])->int('count');
+            $countValues[] = DatabaseRow::from([
+                'count' => $count,
+            ])->int('count');
         }
         $multiShop = count(array_filter($countValues, static fn (int $count): bool => $count >= 2));
         $singleShop = count(array_filter($countValues, static fn (int $count): bool => $count === 1));
@@ -50,7 +54,9 @@ final class BookStatisticsReadRepository
         ];
     }
 
-    /** @return list<int> */
+    /**
+     * @return list<int>
+     */
     public function years(): array
     {
         $values = DB::table('books')
@@ -62,7 +68,9 @@ final class BookStatisticsReadRepository
 
         $years = [];
         foreach ($values as $year) {
-            $years[] = DatabaseRow::from(['year' => $year])->int('year');
+            $years[] = DatabaseRow::from([
+                'year' => $year,
+            ])->int('year');
         }
 
         return $years;

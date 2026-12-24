@@ -31,7 +31,9 @@ final class CrawlerPersistenceRepository implements CrawlerPersistenceRepository
         );
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * @param array<string, mixed> $data
+     */
     public function appendPrice(UpsertResult $result, array $data, ?int $runId): bool
     {
         $price = $data['price'] ?? null;
@@ -78,8 +80,13 @@ final class CrawlerPersistenceRepository implements CrawlerPersistenceRepository
 
         foreach ($fields as $field) {
             DB::table('shop_book_field_updates')->updateOrInsert(
-                ['shop_book_id' => $result->shopBook->id, 'field' => $field],
-                ['updated_at' => $now],
+                [
+                    'shop_book_id' => $result->shopBook->id,
+                    'field' => $field,
+                ],
+                [
+                    'updated_at' => $now,
+                ],
             );
         }
     }

@@ -11,14 +11,15 @@ use Illuminate\Support\Facades\DB;
 final class SchedulerRepository implements SchedulerRepositoryInterface
 {
     private const int LOCK_NAMESPACE = 7351;
+    private const array POST_PHASES = ['validate', 'match'];
 
-    /** @return iterable<CronJob> */
+    /**
+     * @return iterable<CronJob>
+     */
     public function enabledJobs(): iterable
     {
         return CronJob::orderBy('id')->with('shop')->where('enabled', true)->get();
     }
-
-    private const array POST_PHASES = ['validate', 'match'];
 
     public function activePhase(CronJob $job): ?string
     {

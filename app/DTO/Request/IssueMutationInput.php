@@ -11,5 +11,6 @@ final readonly class IssueMutationInput
         public int $days,
         public string $issueType,
         public string $shop,
-    ) {}
+    ) {
+    }
 }

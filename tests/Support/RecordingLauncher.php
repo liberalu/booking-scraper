@@ -10,7 +10,10 @@ use LogicException;
 
 final readonly class RecordingLauncher implements RunLauncher
 {
-    public function __construct(private string $record) {}
+    public function __construct(
+        private string $record,
+    ) {
+    }
 
     public function spawn(
         string $phase,
@@ -38,6 +41,10 @@ final readonly class RecordingLauncher implements RunLauncher
             'resumedAttempt' => $request->resumedAttempt,
         ], JSON_THROW_ON_ERROR));
 
-        return ['log' => $this->record, 'pid' => 1, 'cmd' => []];
+        return [
+            'log' => $this->record,
+            'pid' => 1,
+            'cmd' => [],
+        ];
     }
 }

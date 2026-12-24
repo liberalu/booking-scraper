@@ -12,27 +12,30 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RecordingLauncher;
+use Tests\Support\TestDatabase;
 
 final class WatchdogTest extends TestCase
 {
     private static bool $booted = false;
-
     private int $shopId;
 
     protected function setUp(): void
     {
-        if (! function_exists('pcntl_fork')) {
+        if (!function_exists('pcntl_fork')) {
             self::markTestSkipped('pcntl unavailable');
         }
-        if (! self::$booted) {
+        if (!self::$booted) {
             Database::boot($this->dsn());
             self::$booted = true;
         }
 
         $this->shopId = (int) (DB::table('shops')->where('name', 'watchdog-test')->value('id')
             ?? DB::table('shops')->insertGetId(
-                ['name' => 'watchdog-test', 'base_url' => 'https://watchdog.test'],
-                'id'
+                [
+                    'name' => 'watchdog-test',
+                    'base_url' => 'https://watchdog.test',
+                ],
+                'id',
             ));
     }
 
@@ -43,36 +46,7 @@ final class WatchdogTest extends TestCase
         DB::table('scrape_runs')->where('shop_id', $this->shopId)->delete();
     }
 
-    private function dsn(): string
-    {
-        return getenv('TEST_DATABASE_URL')
-            ?: 'postgresql://postgres:postgres@localhost:5433/book_scraper_php_test';
-    }
-
-    private function makeRun(string $status = 'running'): int
-    {
-        return DB::table('scrape_runs')->insertGetId([
-            'shop_id' => $this->shopId,
-            'phase' => 'scan',
-            'status' => $status,
-            'started_at' => Date::now('UTC'),
-
-            'last_heartbeat' => Date::now('UTC')->subHour(),
-            'urls_processed' => 0,
-            'items_added' => 0,
-            'items_updated' => 0,
-            'errors_4xx' => 0,
-            'errors_5xx' => 0,
-            'error_count' => 0,
-        ], 'id');
-    }
-
-    private function heartbeat(int $runId): ?string
-    {
-        return DB::table('scrape_runs')->where('id', $runId)->value('last_heartbeat');
-    }
-
-    public function test_the_heartbeat_ticks_while_the_parent_is_blocked(): void
+    public function testTheHeartbeatTicksWhileTheParentIsBlocked(): void
     {
         $runId = $this->makeRun();
         $before = $this->heartbeat($runId);
@@ -93,7 +67,7 @@ final class WatchdogTest extends TestCase
         self::assertNotSame($before, $this->heartbeat($runId), 'heartbeat never advanced');
     }
 
-    public function test_a_stall_fails_the_run_and_marks_it_resumable(): void
+    public function testAStallFailsTheRunAndMarksItResumable(): void
     {
         $runId = $this->makeRun();
 
@@ -126,11 +100,11 @@ final class WatchdogTest extends TestCase
         self::assertSame('stall_timeout', $row->close_reason);
         self::assertTrue(
             (bool) $row->resumable_after_failure,
-            'the queue still holds valid work — the next run must adopt it'
+            'the queue still holds valid work — the next run must adopt it',
         );
     }
 
-    public function test_ongoing_activity_prevents_a_stall(): void
+    public function testOngoingActivityPreventsAStall(): void
     {
         $runId = $this->makeRun();
 
@@ -153,11 +127,11 @@ final class WatchdogTest extends TestCase
         self::assertSame(
             'running',
             DB::table('scrape_runs')->where('id', $runId)->value('status'),
-            'a progressing crawl was killed'
+            'a progressing crawl was killed',
         );
     }
 
-    public function test_the_watchdog_stops_ticking_once_the_run_is_terminal(): void
+    public function testTheWatchdogStopsTickingOnceTheRunIsTerminal(): void
     {
 
         $runId = $this->makeRun('failed');
@@ -178,7 +152,7 @@ final class WatchdogTest extends TestCase
         self::assertSame($before, $this->heartbeat($runId), 'kept ticking a terminal run');
     }
 
-    public function test_the_child_leaves_the_parent_connection_and_lock_intact(): void
+    public function testTheChildLeavesTheParentConnectionAndLockIntact(): void
     {
         $runId = $this->makeRun();
         $backendBefore = DB::selectOne('select pg_backend_pid() as pid')->pid;
@@ -206,7 +180,7 @@ final class WatchdogTest extends TestCase
         );
     }
 
-    public function test_a_stalled_scan_is_restarted_by_adopting_its_own_queue(): void
+    public function testAStalledScanIsRestartedByAdoptingItsOwnQueue(): void
     {
         $runId = $this->makeRun();
         $record = tempnam(sys_get_temp_dir(), 'watchdog-spawn-');
@@ -248,7 +222,7 @@ final class WatchdogTest extends TestCase
         );
     }
 
-    public function test_a_stalled_discover_is_restarted_with_its_strategy(): void
+    public function testAStalledDiscoverIsRestartedWithItsStrategy(): void
     {
         $runId = $this->makeRun();
         $record = tempnam(sys_get_temp_dir(), 'watchdog-spawn-');
@@ -286,7 +260,7 @@ final class WatchdogTest extends TestCase
         self::assertSame(2, $spawned['resumedAttempt'] ?? null);
     }
 
-    public function test_the_restart_cap_counts_attempts_made_by_earlier_discover_runs(): void
+    public function testTheRestartCapCountsAttemptsMadeByEarlierDiscoverRuns(): void
     {
         $record = tempnam(sys_get_temp_dir(), 'watchdog-spawn-');
         self::assertIsString($record);
@@ -315,7 +289,7 @@ final class WatchdogTest extends TestCase
         @unlink($record);
     }
 
-    public function test_a_child_that_cannot_connect_is_reported_not_assumed(): void
+    public function testAChildThatCannotConnectIsReportedNotAssumed(): void
     {
         $runId = $this->makeRun();
         $watchdog = new Watchdog(
@@ -332,7 +306,7 @@ final class WatchdogTest extends TestCase
         $watchdog->stop();
     }
 
-    public function test_the_marker_file_is_cleaned_up(): void
+    public function testTheMarkerFileIsCleanedUp(): void
     {
         $runId = $this->makeRun();
         $watchdog = new Watchdog(
@@ -349,5 +323,33 @@ final class WatchdogTest extends TestCase
         $watchdog->stop();
 
         self::assertFileDoesNotExist($watchdog->markerPath());
+    }
+
+    private function dsn(): string
+    {
+        return TestDatabase::dsn();
+    }
+
+    private function makeRun(string $status = 'running'): int
+    {
+        return DB::table('scrape_runs')->insertGetId([
+            'shop_id' => $this->shopId,
+            'phase' => 'scan',
+            'status' => $status,
+            'started_at' => Date::now('UTC'),
+
+            'last_heartbeat' => Date::now('UTC')->subHour(),
+            'urls_processed' => 0,
+            'items_added' => 0,
+            'items_updated' => 0,
+            'errors_4xx' => 0,
+            'errors_5xx' => 0,
+            'error_count' => 0,
+        ], 'id');
+    }
+
+    private function heartbeat(int $runId): ?string
+    {
+        return DB::table('scrape_runs')->where('id', $runId)->value('last_heartbeat');
     }
 }

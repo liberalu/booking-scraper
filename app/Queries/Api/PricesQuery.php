@@ -9,9 +9,14 @@ use App\Repositories\PriceReadRepository;
 
 final readonly class PricesQuery
 {
-    public function __construct(private PriceReadRepository $prices) {}
+    public function __construct(
+        private PriceReadRepository $prices,
+    ) {
+    }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function __invoke(PriceQueryInput $input): array
     {
         return ($this->prices)($input);

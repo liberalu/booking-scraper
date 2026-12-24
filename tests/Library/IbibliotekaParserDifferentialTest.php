@@ -5,67 +5,72 @@ declare(strict_types=1);
 namespace Tests\Library;
 
 use App\Parsers\Ibiblioteka\Parser;
+use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class IbibliotekaParserDifferentialTest extends TestCase
 {
-    private const string FIXTURES = __DIR__.'/../fixtures/ibiblioteka';
+    private const string FIXTURES = __DIR__ . '/../fixtures/ibiblioteka';
+    private const string GOLDEN = __DIR__ . '/../golden';
 
-    private const string GOLDEN = __DIR__.'/../golden';
-
-    public function test_search_response_matches_python(): void
+    public function testSearchResponseMatchesPython(): void
     {
         $this->assertMatchesGolden(
             'ibiblioteka_search',
-            Parser::parseSearchResponse(self::fixture('search_response.json'))
+            Parser::parseSearchResponse(self::fixture('search_response.json')),
         );
     }
 
-    public function test_translated_book_detail_matches_python(): void
+    public function testTranslatedBookDetailMatchesPython(): void
     {
         $this->assertMatchesGolden(
             'ibiblioteka_translated',
             Parser::parseProductPage(self::fixture('product_detail_translated.json')),
-            ['language' => 'lietuvių', 'translated_from' => ['anglų']],
+            [
+                'language' => 'lietuvių',
+                'translated_from' => ['anglų'],
+            ],
         );
     }
 
-    public function test_audiobook_detail_matches_python(): void
+    public function testAudiobookDetailMatchesPython(): void
     {
         $this->assertMatchesGolden(
             'ibiblioteka_audio',
             Parser::parseProductPage(self::fixture('product_detail_audio.json')),
-            ['language' => 'lietuvių'],
+            [
+                'language' => 'lietuvių',
+            ],
         );
     }
 
-    public function test_scan_url_rewrite_matches_python(): void
+    public function testScanUrlRewriteMatchesPython(): void
     {
         $golden = json_decode(
-            (string) file_get_contents(self::GOLDEN.'/ibiblioteka_rewrite.json'),
+            (string) file_get_contents(self::GOLDEN . '/ibiblioteka_rewrite.json'),
             true,
-            flags: JSON_THROW_ON_ERROR
+            flags: JSON_THROW_ON_ERROR,
         );
         foreach ($golden as $case) {
             self::assertSame(
                 self::sorted($case['result']),
                 self::sorted(Parser::rewriteScanUrl($case['url'])),
-                "rewriteScanUrl diverged for {$case['url']}"
+                "rewriteScanUrl diverged for {$case['url']}",
             );
         }
     }
 
-    public function test_category_page_is_an_alias_for_the_search_response(): void
+    public function testCategoryPageIsAnAliasForTheSearchResponse(): void
     {
 
         self::assertSame(
             Parser::parseSearchResponse(self::fixture('search_response.json')),
-            Parser::parseCategoryPage(self::fixture('search_response.json'))
+            Parser::parseCategoryPage(self::fixture('search_response.json')),
         );
     }
 
-    public function test_records_are_tagged_for_the_canonical_branch(): void
+    public function testRecordsAreTaggedForTheCanonicalBranch(): void
     {
 
         $result = Parser::parseProductPage(self::fixture('product_detail_translated.json'));
@@ -76,7 +81,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         self::assertArrayNotHasKey('price', $result);
     }
 
-    public function test_electronic_with_an_audio_description_is_audio(): void
+    public function testElectronicWithAnAudioDescriptionIsAudio(): void
     {
 
         $result = Parser::parseProductPage(json_encode([
@@ -89,7 +94,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         self::assertNotNull($result['duration']);
     }
 
-    public function test_electronic_without_audio_hints_is_an_ebook(): void
+    public function testElectronicWithoutAudioHintsIsAnEbook(): void
     {
         $result = Parser::parseProductPage(json_encode([
             'publicationFormat' => 'ELECTRONIC',
@@ -99,7 +104,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         self::assertSame('ebook', $result['type']);
     }
 
-    public function test_printed_binding_is_read_from_the_physical_description(): void
+    public function testPrintedBindingIsReadFromThePhysicalDescription(): void
     {
         foreach ([
             '312 p. : kietais viršeliais' => 'book',
@@ -115,7 +120,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         }
     }
 
-    public function test_page_count_and_dimensions_come_out_of_one_field(): void
+    public function testPageCountAndDimensionsComeOutOfOneField(): void
     {
         $result = Parser::parseProductPage(json_encode([
             'publicationFormat' => 'PRINTED',
@@ -126,13 +131,17 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         self::assertSame('21 cm', $result['dimensions']);
     }
 
-    public function test_multipart_works_expose_their_volume_urls(): void
+    public function testMultipartWorksExposeTheirVolumeUrls(): void
     {
 
         $result = Parser::parseProductPage(json_encode([
             'code' => 'C1B0000814700',
             'multipart' => true,
-            'parts' => [['code' => 'C1B0000814701'], ['code' => 'C1B0000814702']],
+            'parts' => [[
+                'code' => 'C1B0000814701',
+            ], [
+                'code' => 'C1B0000814702',
+            ]],
         ]));
 
         self::assertSame([
@@ -141,81 +150,149 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         ], $result['_part_urls']);
     }
 
-    public function test_a_single_part_record_exposes_no_volume_urls(): void
+    public function testASinglePartRecordExposesNoVolumeUrls(): void
     {
         $result = Parser::parseProductPage(json_encode([
             'code' => 'C1B0000814700',
             'multipart' => false,
-            'parts' => [['code' => 'ignored']],
+            'parts' => [[
+                'code' => 'ignored',
+            ]],
         ]));
 
         self::assertSame([], $result['_part_urls']);
     }
 
-    public function test_contributors_get_a_role_and_a_per_role_position(): void
+    public function testContributorsGetARoleAndAPerRolePosition(): void
     {
         $result = Parser::parseProductPage(json_encode([
-            'authorViews' => [['value' => 'Primary Author', 'code' => 'A1']],
+            'authorViews' => [[
+                'value' => 'Primary Author',
+                'code' => 'A1',
+            ]],
             'persons' => [
-                ['name' => 'A Translator', 'code' => 'T1', 'types' => [['code' => '730']]],
-                ['name' => 'A Narrator', 'code' => 'N1', 'types' => [['code' => '550']]],
+                [
+                    'name' => 'A Translator',
+                    'code' => 'T1',
+                    'types' => [[
+                        'code' => '730',
+                    ]],
+                ],
+                [
+                    'name' => 'A Narrator',
+                    'code' => 'N1',
+                    'types' => [[
+                        'code' => '550',
+                    ]],
+                ],
             ],
         ]));
 
         self::assertSame([
-            ['name' => 'Primary Author', 'libis_code' => 'A1', 'role' => 'author', 'position' => 0],
-            ['name' => 'A Translator', 'libis_code' => 'T1', 'role' => 'translator', 'position' => 0],
-            ['name' => 'A Narrator', 'libis_code' => 'N1', 'role' => 'narrator', 'position' => 0],
+            [
+                'name' => 'Primary Author',
+                'libis_code' => 'A1',
+                'role' => 'author',
+                'position' => 0,
+            ],
+            [
+                'name' => 'A Translator',
+                'libis_code' => 'T1',
+                'role' => 'translator',
+                'position' => 0,
+            ],
+            [
+                'name' => 'A Narrator',
+                'libis_code' => 'N1',
+                'role' => 'narrator',
+                'position' => 0,
+            ],
         ], $result['authors']);
     }
 
-    public function test_the_renamed_titlelt_name_field_is_read(): void
+    public function testTheRenamedTitleltNameFieldIsRead(): void
     {
 
         $result = Parser::parseProductPage(json_encode([
-            'authorViews' => [['titleLt' => 'Maceina, Antanas', 'code' => 'A1']],
+            'authorViews' => [[
+                'titleLt' => 'Maceina, Antanas',
+                'code' => 'A1',
+            ]],
             'persons' => [
-                ['titleLt' => 'Karpauskaite, Gabija', 'code' => 'T1', 'types' => [['code' => '730']]],
+                [
+                    'titleLt' => 'Karpauskaite, Gabija',
+                    'code' => 'T1',
+                    'types' => [[
+                        'code' => '730',
+                    ]],
+                ],
             ],
         ]));
 
         self::assertSame([
-            ['name' => 'Maceina, Antanas', 'libis_code' => 'A1', 'role' => 'author', 'position' => 0],
-            ['name' => 'Karpauskaite, Gabija', 'libis_code' => 'T1', 'role' => 'translator', 'position' => 0],
+            [
+                'name' => 'Maceina, Antanas',
+                'libis_code' => 'A1',
+                'role' => 'author',
+                'position' => 0,
+            ],
+            [
+                'name' => 'Karpauskaite, Gabija',
+                'libis_code' => 'T1',
+                'role' => 'translator',
+                'position' => 0,
+            ],
         ], $result['authors']);
     }
 
-    public function test_a_person_listed_twice_in_one_role_appears_once(): void
+    public function testAPersonListedTwiceInOneRoleAppearsOnce(): void
     {
         $result = Parser::parseProductPage(json_encode([
-            'authorViews' => [['value' => 'Same Person', 'code' => 'P1']],
+            'authorViews' => [[
+                'value' => 'Same Person',
+                'code' => 'P1',
+            ]],
             'persons' => [
-                ['name' => 'Same Person', 'code' => 'P1', 'types' => [['code' => '070']]],
+                [
+                    'name' => 'Same Person',
+                    'code' => 'P1',
+                    'types' => [[
+                        'code' => '070',
+                    ]],
+                ],
             ],
         ]));
 
         self::assertCount(1, $result['authors']);
     }
 
-    public function test_unknown_role_codes_are_ignored(): void
+    public function testUnknownRoleCodesAreIgnored(): void
     {
         $result = Parser::parseProductPage(json_encode([
             'persons' => [
-                ['name' => 'Mystery Role', 'code' => 'X1', 'types' => [['code' => '999']]],
+                [
+                    'name' => 'Mystery Role',
+                    'code' => 'X1',
+                    'types' => [[
+                        'code' => '999',
+                    ]],
+                ],
             ],
         ]));
 
         self::assertSame([], $result['authors']);
     }
 
-    public function test_publisher_and_year_are_split_out_of_publication_view(): void
+    public function testPublisherAndYearAreSplitOutOfPublicationView(): void
     {
         $result = Parser::parseSearchResponse(json_encode([
-            'results' => ['content' => [[
-                'id' => 1,
-                'titleView' => 'A Book',
-                'publicationView' => 'Vilnius : Alma littera, 2022',
-            ]]],
+            'results' => [
+                'content' => [[
+                    'id' => 1,
+                    'titleView' => 'A Book',
+                    'publicationView' => 'Vilnius : Alma littera, 2022',
+                ]],
+            ],
         ]));
 
         $product = $result['products'][0];
@@ -223,89 +300,77 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         self::assertSame('Alma littera', $product['publisher']);
     }
 
-    public function test_a_publication_view_without_a_colon_yields_no_publisher(): void
+    public function testAPublicationViewWithoutAColonYieldsNoPublisher(): void
     {
         $result = Parser::parseSearchResponse(json_encode([
-            'results' => ['content' => [[
-                'id' => 1, 'titleView' => 'A Book', 'publicationView' => '2022',
-            ]]],
+            'results' => [
+                'content' => [[
+                    'id' => 1,
+                    'titleView' => 'A Book',
+                    'publicationView' => '2022',
+                ]],
+            ],
         ]));
 
         self::assertSame(2022, $result['products'][0]['year']);
         self::assertNull($result['products'][0]['publisher']);
     }
 
-    public function test_records_without_an_id_are_skipped(): void
+    public function testRecordsWithoutAnIdAreSkipped(): void
     {
 
         $result = Parser::parseSearchResponse(json_encode([
-            'results' => ['content' => [
-                ['titleView' => 'No id'],
-                ['id' => 7, 'titleView' => 'Has id'],
-            ]],
+            'results' => [
+                'content' => [
+                    [
+                        'titleView' => 'No id',
+                    ],
+                    [
+                        'id' => 7,
+                        'titleView' => 'Has id',
+                    ],
+                ],
+            ],
         ]));
 
         self::assertCount(1, $result['products']);
         self::assertStringEndsWith('/7', $result['products'][0]['url']);
     }
 
-    public function test_malformed_json_yields_empty_results(): void
+    public function testMalformedJsonYieldsEmptyResults(): void
     {
-        self::assertSame(['products' => [], 'total' => null], Parser::parseSearchResponse('nope'));
+        self::assertSame([
+            'products' => [],
+            'total' => null,
+        ], Parser::parseSearchResponse('nope'));
 
         $empty = Parser::parseProductPage('nope');
         self::assertFalse($empty['is_book_product']);
         self::assertNull($empty['title']);
     }
 
-    /** @param array<string, mixed> $corrected fields Python lost, so the frozen file has them as null */
-    private function assertMatchesGolden(string $name, mixed $actual, array $corrected = []): void
-    {
-        $golden = json_decode(
-            (string) file_get_contents(self::GOLDEN."/{$name}.json"),
-            true,
-            flags: JSON_THROW_ON_ERROR
-        );
-
-        foreach ($corrected as $field => $value) {
-            self::assertNull($golden[$field]);
-            $golden[$field] = $value;
-        }
-
-        self::assertSame(self::sorted($golden), self::sorted($actual));
-    }
-
-    private static function sorted(mixed $value): mixed
-    {
-        if (! is_array($value)) {
-            return $value;
-        }
-        $value = array_map([self::class, 'sorted'], $value);
-        if (! array_is_list($value)) {
-            ksort($value);
-        }
-
-        return $value;
-    }
-
-    private static function fixture(string $name): string
-    {
-        return (string) file_get_contents(self::FIXTURES.'/'.$name);
-    }
-
-    public function test_languages_are_kept_when_the_api_gives_only_their_names(): void
+    public function testLanguagesAreKeptWhenTheApiGivesOnlyTheirNames(): void
     {
         $parsed = Parser::parseProductPage(json_encode([
             'title' => 'T',
-            'languages' => [['nameLt' => 'lenkų', 'nameEn' => 'Polish'], ['nameLt' => 'anglų', 'nameEn' => 'English']],
-            'translatedFromLanguages' => [['nameLt' => 'lietuvių', 'nameEn' => 'Lithuanian']],
+            'languages' => [[
+                'nameLt' => 'lenkų',
+                'nameEn' => 'Polish',
+            ], [
+                'nameLt' => 'anglų',
+                'nameEn' => 'English',
+            ]],
+            'translatedFromLanguages' => [[
+                'nameLt' => 'lietuvių',
+                'nameEn' => 'Lithuanian',
+            ]],
         ], JSON_THROW_ON_ERROR));
 
         self::assertSame('lenkų', $parsed['language']);
         self::assertSame(['lietuvių'], $parsed['translated_from']);
     }
 
-    public function test_a_sound_recording_is_an_audiobook_with_a_duration(): void
+    public function testASoundRecordingIsAnAudiobookWithADuration(): void
     {
         $parsed = Parser::parseProductPage(json_encode([
             'title' => 'T',
@@ -318,10 +383,13 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         self::assertNull($parsed['pages']);
     }
 
-    public function test_the_summary_is_kept_when_it_comes_as_a_list(): void
+    public function testTheSummaryIsKeptWhenItComesAsAList(): void
     {
         $describe = static fn (mixed $summary): mixed => Parser::parseProductPage(
-            json_encode(['title' => 'T', 'summary' => $summary], JSON_THROW_ON_ERROR)
+            json_encode([
+                'title' => 'T',
+                'summary' => $summary,
+            ], JSON_THROW_ON_ERROR),
         )['description'];
 
         self::assertSame("Pirma.\n\nAntra.", $describe(['Pirma.', '', 'Antra.']));
@@ -330,30 +398,69 @@ final class IbibliotekaParserDifferentialTest extends TestCase
     }
 
     #[DataProvider('extents')]
-    public function test_page_count_is_read_past_the_unnumbered_pages(string $extent, ?int $pages): void
+    public function testPageCountIsReadPastTheUnnumberedPages(string $extent, ?int $pages): void
     {
         $parsed = Parser::parseProductPage(json_encode([
-            'title' => 'T', 'publicationFormat' => 'PRINTED', 'allPhysicalAttributes' => $extent,
+            'title' => 'T',
+            'publicationFormat' => 'PRINTED',
+            'allPhysicalAttributes' => $extent,
         ], JSON_THROW_ON_ERROR));
 
         self::assertSame($pages, $parsed['pages']);
     }
 
-    /** @return list<array{string, int|null}> */
-    public static function extents(): array
+    /**
+     * @return Iterator<int<0, max>, array{string, int|null}>
+     */
+    public static function extents(): Iterator
     {
-        return [
-            ['122 p. ; 21 cm', 122],
-            ['173, [2] p. : iliustr. ; 26 cm', 173],
-            ['314,[2] p.', 314],
-            ['[8], 195, [2] p.', 195],
-            ['187, 3] p.', 187],
-            ['[218] p. : iliustr. ; 15 cm + 1 CD', 218],
-            ['411 с.', 411],
-            ['137, [1] p. : iliustr. + dodatek nutowy (47, [1] p.)', 137],
-            ['1 diskas (75 min., 44 sek.) + 1 lapelis (sulankst. į [4] p.)', null],
-            ['xix, 120, [15] žml. lap. : žml.', null],
-            ['2 t.', null],
-        ];
+        yield ['122 p. ; 21 cm', 122];
+        yield ['173, [2] p. : iliustr. ; 26 cm', 173];
+        yield ['314,[2] p.', 314];
+        yield ['[8], 195, [2] p.', 195];
+        yield ['187, 3] p.', 187];
+        yield ['[218] p. : iliustr. ; 15 cm + 1 CD', 218];
+        yield ['411 с.', 411];
+        yield ['137, [1] p. : iliustr. + dodatek nutowy (47, [1] p.)', 137];
+        yield ['1 diskas (75 min., 44 sek.) + 1 lapelis (sulankst. į [4] p.)', null];
+        yield ['xix, 120, [15] žml. lap. : žml.', null];
+        yield ['2 t.', null];
+    }
+
+    /**
+     * @param array<string, mixed> $corrected fields Python lost, so the frozen file has them as null
+     */
+    private function assertMatchesGolden(string $name, mixed $actual, array $corrected = []): void
+    {
+        $golden = json_decode(
+            (string) file_get_contents(self::GOLDEN . "/{$name}.json"),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+
+        foreach ($corrected as $field => $value) {
+            self::assertNull($golden[$field]);
+            $golden[$field] = $value;
+        }
+
+        self::assertSame(self::sorted($golden), self::sorted($actual));
+    }
+
+    private static function sorted(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        $value = array_map([self::class, 'sorted'], $value);
+        if (!array_is_list($value)) {
+            ksort($value);
+        }
+
+        return $value;
+    }
+
+    private static function fixture(string $name): string
+    {
+        return (string) file_get_contents(self::FIXTURES . '/' . $name);
     }
 }

@@ -14,12 +14,19 @@ final class MatchingRepository
 {
     private const int DEFAULT_TRUST = 50;
 
-    /** @var array<string, int> */
+    /**
+     * @var array<string, int>
+     */
     private array $trustCache = [];
 
-    public function __construct(private readonly DatabaseManager $database) {}
+    public function __construct(
+        private readonly DatabaseManager $database,
+    ) {
+    }
 
-    /** @return array{books_linked: int, authors_linked: int, books_synthesized: int} */
+    /**
+     * @return array{books_linked: int, authors_linked: int, books_synthesized: int}
+     */
     public function run(string $shopName, ?bool $synthesis = null): array
     {
         $synthesis ??= self::synthesisEnabled();
@@ -59,7 +66,7 @@ final class MatchingRepository
                 and sb.isbn is not null
                 and replace(replace(sb.isbn, '-', ''), ' ', '') = bi.isbn
                 and sb.book_id is null",
-            [$shopName]
+            [$shopName],
         );
     }
 
@@ -83,7 +90,7 @@ final class MatchingRepository
                     ) c
               where sa.id = c.shop_author_id
                 and sa.canonical_author_id is null",
-            [$shopName]
+            [$shopName],
         );
     }
 
@@ -98,7 +105,7 @@ final class MatchingRepository
              )
              select c.isbn
                from candidates c
-              where not exists (select 1 from book_isbns bi where bi.isbn = c.isbn)"
+              where not exists (select 1 from book_isbns bi where bi.isbn = c.isbn)",
         );
 
         $synthesised = 0;
@@ -119,7 +126,7 @@ final class MatchingRepository
                from shop_books sb
                join shops s on s.id = sb.shop_id
               where replace(replace(sb.isbn, '-', ''), ' ', '') = ?",
-            [$isbn]
+            [$isbn],
         );
 
         if ($candidates === []) {
@@ -161,7 +168,9 @@ final class MatchingRepository
         return $candidates[0];
     }
 
-    /** @param list<DatabaseRow> $candidates */
+    /**
+     * @param list<DatabaseRow> $candidates
+     */
     private function stickyPublisherId(array $candidates): ?int
     {
         $withPublisher = array_values(array_filter(
@@ -182,15 +191,19 @@ final class MatchingRepository
         $name = $withPublisher[0]->string('publisher');
         $existing = $this->connection()->table('publishers')->where('name', $name)->value('id');
         if ($existing !== null) {
-            return DatabaseRow::from(['id' => $existing])->int('id');
+            return DatabaseRow::from([
+                'id' => $existing,
+            ])->int('id');
         }
 
-        return $this->connection()->table('publishers')->insertGetId(['name' => $name], 'id');
+        return $this->connection()->table('publishers')->insertGetId([
+            'name' => $name,
+        ], 'id');
     }
 
     private function trust(string $shopName): int
     {
-        if (! array_key_exists($shopName, $this->trustCache)) {
+        if (!array_key_exists($shopName, $this->trustCache)) {
             try {
                 $this->trustCache[$shopName] = Config::forShop($shopName)->matchTrust();
             } catch (Throwable) {

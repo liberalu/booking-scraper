@@ -11,7 +11,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class BookExportController
 {
-    public function __construct(private BooksQuery $query) {}
+    public function __construct(
+        private BooksQuery $query,
+    ) {
+    }
 
     public function __invoke(BookQueryRequest $request): StreamedResponse
     {

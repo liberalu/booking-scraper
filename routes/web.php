@@ -14,7 +14,9 @@ Route::post('/shops/{shop}/rate-settings', [LegacyFormsController::class, 'rateS
     ->missing(static fn (): HttpResponse => new HttpResponse(
         '<p class="error">Shop not found</p>',
         HttpResponse::HTTP_NOT_FOUND,
-        ['Content-Type' => 'text/html; charset=utf-8'],
+        [
+            'Content-Type' => 'text/html; charset=utf-8',
+        ],
     ));
 
 Route::middleware('throttle:spawn')->group(function (): void {
@@ -27,7 +29,7 @@ Route::get('/validation', function (Request $request): mixed {
     $query = $request->getQueryString();
 
     return redirect(
-        '/issues'.($query !== null ? "?{$query}" : ''),
+        '/issues' . ($query !== null ? "?{$query}" : ''),
         HttpStatus::HTTP_MOVED_PERMANENTLY,
     );
 });

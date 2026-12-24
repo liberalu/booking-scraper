@@ -9,19 +9,21 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class RunReconcilerRepository
 {
+    public const int RETRY_CAP = 3;
     private const array RETRYABLE_REASONS = [
         FailureReason::RUN_ABORTED,
         FailureReason::STUCK_IN_PROCESSING,
         FailureReason::SUBDIVISION_5XX,
     ];
 
-    public const int RETRY_CAP = 3;
-
     public function __construct(
-        private RunFinisherRepository $finisher = new RunFinisherRepository,
-    ) {}
+        private RunFinisherRepository $finisher = new RunFinisherRepository(),
+    ) {
+    }
 
-    /** @return list<array{id: int, shop: string, phase: string}> */
+    /**
+     * @return list<array{id: int, shop: string, phase: string}>
+     */
     public function markOrphansFailed(): array
     {
         $orphans = DB::table('scrape_runs')
@@ -60,7 +62,7 @@ final readonly class RunReconcilerRepository
                 'scrape_failures',
                 'scrape_failures.scrape_url_item_id',
                 '=',
-                'scrape_url_items.id'
+                'scrape_url_items.id',
             )
             ->where('scrape_url_items.run_id', $runId)
             ->where('scrape_url_items.status', 'failed')
@@ -77,7 +79,10 @@ final readonly class RunReconcilerRepository
 
         return DB::table('scrape_url_items')
             ->whereIn('id', $ids)
-            ->update(['status' => 'pending', 'done_at' => null]);
+            ->update([
+                'status' => 'pending',
+                'done_at' => null,
+            ]);
     }
 
     public function releaseStuckProcessing(int $runId): int
@@ -85,6 +90,9 @@ final readonly class RunReconcilerRepository
         return DB::table('scrape_url_items')
             ->where('run_id', $runId)
             ->where('status', 'processing')
-            ->update(['status' => 'pending', 'claimed_at' => null]);
+            ->update([
+                'status' => 'pending',
+                'claimed_at' => null,
+            ]);
     }
 }

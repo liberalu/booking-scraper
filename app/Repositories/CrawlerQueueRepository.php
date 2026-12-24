@@ -12,11 +12,12 @@ use Illuminate\Support\Facades\DB;
 
 final class CrawlerQueueRepository
 {
-    /** Half of the validator's stale_active horizon (ValidationRepository::STALE_CADENCE_DAYS × 2). */
+    /**
+     * Half of the validator's stale_active horizon (ValidationRepository::STALE_CADENCE_DAYS × 2).
+     */
     private const int STALE_SWEEP_DAYS = 14;
 
     private const int BATCH_SIZE = 500;
-
     private const int MAX_ERROR_DETAIL_LENGTH = 500;
 
     public function discoveredUrlCount(int $shopId): int
@@ -24,7 +25,9 @@ final class CrawlerQueueRepository
         return DB::table('discovered_urls')->where('shop_id', $shopId)->count();
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public function stableUrls(int $shopId): array
     {
         return $this->strings(DB::table('discovered_urls')
@@ -35,7 +38,9 @@ final class CrawlerQueueRepository
             ->all());
     }
 
-    /** @param iterable<string> $urls */
+    /**
+     * @param iterable<string> $urls
+     */
     public function enqueue(int $runId, int $shopId, iterable $urls): int
     {
         $inserted = 0;
@@ -74,7 +79,9 @@ final class CrawlerQueueRepository
         return $inserted;
     }
 
-    /** @param list<string> $urls */
+    /**
+     * @param list<string> $urls
+     */
     public function claim(int $runId, array $urls): int
     {
         $claimed = 0;
@@ -95,7 +102,10 @@ final class CrawlerQueueRepository
 
     public function markDone(int $runId, string $url, ?int $httpStatus = null, ?int $responseBytes = null): bool
     {
-        $fields = ['status' => 'done', 'done_at' => Date::now('UTC')];
+        $fields = [
+            'status' => 'done',
+            'done_at' => Date::now('UTC'),
+        ];
         if ($httpStatus !== null) {
             $fields['http_status'] = $httpStatus;
         }
@@ -130,7 +140,10 @@ final class CrawlerQueueRepository
 
             $row = DatabaseRow::from($item);
             $now = Date::now('UTC');
-            $fields = ['status' => 'failed', 'done_at' => $now];
+            $fields = [
+                'status' => 'failed',
+                'done_at' => $now,
+            ];
             if ($httpStatus !== null) {
                 $fields['http_status'] = $httpStatus;
             }
@@ -161,7 +174,9 @@ final class CrawlerQueueRepository
             ->count();
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public function pendingRunUrls(int $runId): array
     {
         return $this->strings(DB::table('scrape_url_items')
@@ -183,7 +198,9 @@ final class CrawlerQueueRepository
         );
     }
 
-    /** @return Generator<int, list<string>, mixed, void> */
+    /**
+     * @return Generator<int, list<string>, mixed, void>
+     */
     public function pendingRunUrlBatches(int $runId, int $limit, int $batchSize = self::BATCH_SIZE): Generator
     {
         $query = DB::table('scrape_url_items')
@@ -195,7 +212,9 @@ final class CrawlerQueueRepository
         yield from $this->batches($query->cursor(), $batchSize);
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public function scanUrls(int $shopId, string $mode, int $limit): array
     {
         return $this->strings($this->scanQuery($shopId, $mode)
@@ -210,7 +229,9 @@ final class CrawlerQueueRepository
         return min($limit, $this->scanQuery($shopId, $mode)->count());
     }
 
-    /** @return Generator<int, list<string>, mixed, void> */
+    /**
+     * @return Generator<int, list<string>, mixed, void>
+     */
     public function scanUrlBatches(
         int $shopId,
         string $mode,
@@ -286,7 +307,9 @@ final class CrawlerQueueRepository
     private function asRows(iterable $urls): Generator
     {
         foreach ($urls as $url) {
-            yield ['url' => $url];
+            yield [
+                'url' => $url,
+            ];
         }
     }
 

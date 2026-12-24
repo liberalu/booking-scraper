@@ -11,7 +11,9 @@ final readonly class BookPage
 {
     public int $pages;
 
-    /** @param list<BookListRow> $books */
+    /**
+     * @param list<BookListRow> $books
+     */
     public function __construct(
         public array $books,
         public int $total,
@@ -21,7 +23,9 @@ final readonly class BookPage
         $this->pages = $perPage > 0 ? intdiv($total + $perPage - 1, $perPage) : 1;
     }
 
-    /** @return array{books: list<BookListRow>, total: int, page: int, per_page: int, pages: int} */
+    /**
+     * @return array{books: list<BookListRow>, total: int, page: int, per_page: int, pages: int}
+     */
     public function toArray(): array
     {
         return [

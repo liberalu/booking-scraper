@@ -9,9 +9,14 @@ use App\Repositories\UrlReadRepository;
 
 final readonly class UrlsQuery
 {
-    public function __construct(private UrlReadRepository $urls) {}
+    public function __construct(
+        private UrlReadRepository $urls,
+    ) {
+    }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function index(UrlQueryInput $input): array
     {
         return $this->urls->index($input);

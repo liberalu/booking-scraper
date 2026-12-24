@@ -10,21 +10,30 @@ use App\Repositories\RunReadRepository;
 
 final readonly class RunsQuery
 {
-    public function __construct(private RunReadRepository $runs) {}
+    public function __construct(
+        private RunReadRepository $runs,
+    ) {
+    }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function index(RunQueryInput $input): array
     {
         return $this->runs->index($input);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function show(ScrapeRun $run): array
     {
         return $this->runs->show($run);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array<string, mixed>
+     */
     public function books(RunQueryInput $input, ScrapeRun $run): array
     {
         return $this->runs->books($input, $run);

@@ -111,7 +111,11 @@ final class UnifiedIssueReadRepository
             $bookType,
         );
 
-        return ['rows' => $issues, 'total' => $total, 'counts' => $this->counts($countsUnion)];
+        return [
+            'rows' => $issues,
+            'total' => $total,
+            'counts' => $this->counts($countsUnion),
+        ];
     }
 
     private function union(
@@ -128,7 +132,14 @@ final class UnifiedIssueReadRepository
         $queries = [];
         if ($kind !== 'scrape_failure') {
             $queries[] = $this->validationQuery(
-                $state, $shopId, $issueType, $runId, $search, $severity, $urlType, $bookType,
+                $state,
+                $shopId,
+                $issueType,
+                $runId,
+                $search,
+                $severity,
+                $urlType,
+                $bookType,
             );
         }
         if ($kind !== 'validation') {
@@ -161,7 +172,8 @@ final class UnifiedIssueReadRepository
                 $join->on('du.url', '=', 'vi.url')->on('du.shop_id', '=', 'sr.shop_id');
             })
             ->leftJoin('shops as s', 's.id', '=', 'sr.shop_id')
-            ->selectRaw("vi.id, 'validation'::text as kind, vi.url, vi.field, vi.issue,
+            ->selectRaw(
+                "vi.id, 'validation'::text as kind, vi.url, vi.field, vi.issue,
                 vi.raw_value::text as raw_value, null::text as error_reason, null::int as http_status,
                 vi.last_seen_run_id as scrape_run_id, vi.shop_book_id, sb.title as shop_book_title,
                 sr.shop_id, s.name as shop_name, du.url_type::text as url_type,
@@ -271,7 +283,9 @@ final class UnifiedIssueReadRepository
             ->orWhere('sb.title', 'ilike', $like));
     }
 
-    /** @return array{new: int, acknowledged: int, snoozed: int, resolved: int, total: int} */
+    /**
+     * @return array{new: int, acknowledged: int, snoozed: int, resolved: int, total: int}
+     */
     private function counts(Builder $union): array
     {
         $counts = [];

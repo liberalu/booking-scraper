@@ -32,9 +32,14 @@ final readonly class ValidateService
         'year_out_of_range',
     ];
 
-    public function __construct(private ValidationRepository $validation) {}
+    public function __construct(
+        private ValidationRepository $validation,
+    ) {
+    }
 
-    /** @return array<string, int> */
+    /**
+     * @return array<string, int>
+     */
     public function run(int $shopId, int $runId): array
     {
         $this->validation->deactivateNonProducts($shopId);
@@ -61,9 +66,9 @@ final readonly class ValidateService
         if ($unknown !== []) {
             throw new RuntimeException(
                 'validator emitted unregistered issue key(s): '
-                .implode(', ', $unknown)
-                .' — add them to ISSUE_KEYS and to ISSUE_DESCRIPTIONS in the dashboard, '
-                .'or fix the typo',
+                . implode(', ', $unknown)
+                . ' — add them to ISSUE_KEYS and to ISSUE_DESCRIPTIONS in the dashboard, '
+                . 'or fix the typo',
             );
         }
 

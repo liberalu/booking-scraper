@@ -25,7 +25,8 @@ final readonly class SerialCategoryDiscoverer
         private string $shop,
         private Config $config,
         private CrawlerContext $crawler,
-    ) {}
+    ) {
+    }
 
     /**
      * @param  non-empty-list<string>  $templates
@@ -43,7 +44,7 @@ final readonly class SerialCategoryDiscoverer
             $flareConfig['session_ttl_minutes'],
         );
         $parser = ParserRegistry::for($this->shop);
-        if (! is_a($parser, DiscoveryParser::class, true)) {
+        if (!is_a($parser, DiscoveryParser::class, true)) {
             throw new RuntimeException("Parser {$parser} does not support category discovery.");
         }
         $delay = (int) ($this->config->downloadDelay() * 1_000_000);
@@ -52,7 +53,7 @@ final readonly class SerialCategoryDiscoverer
         try {
             foreach ($templates as $template) {
                 for ($page = 1; $maxPages === 0 || $page <= $maxPages; $page++) {
-                    if (! $first && $delay > 0) {
+                    if (!$first && $delay > 0) {
                         Sleep::usleep($delay);
                     }
                     $first = false;
@@ -67,6 +68,7 @@ final readonly class SerialCategoryDiscoverer
                             $url,
                             "HTTP {$response['status']}",
                         );
+
                         break;
                     }
 
@@ -77,9 +79,10 @@ final readonly class SerialCategoryDiscoverer
                                 'discover_empty_first_page',
                                 'url',
                                 $url,
-                                'page 1 returned 0 products (len='.strlen($response['body']).')',
+                                'page 1 returned 0 products (len=' . strlen($response['body']) . ')',
                             );
                         }
+
                         break;
                     }
                     foreach ($products as $product) {
@@ -94,18 +97,20 @@ final readonly class SerialCategoryDiscoverer
         return $this->crawler->tally();
     }
 
-    /** @param array<string, mixed> $product */
+    /**
+     * @param array<string, mixed> $product
+     */
     private function persist(array $product): void
     {
         $url = $product['url'] ?? null;
-        if (! is_string($url) || $url === '') {
+        if (!is_string($url) || $url === '') {
             return;
         }
-        if (! str_starts_with($url, 'http')) {
-            $url = $this->config->baseUrl().$url;
+        if (!str_starts_with($url, 'http')) {
+            $url = $this->config->baseUrl() . $url;
         }
         $pattern = $this->config->urlIncludePattern();
-        if ($pattern !== null && preg_match('#'.$pattern.'#', $url) !== 1) {
+        if ($pattern !== null && preg_match('#' . $pattern . '#', $url) !== 1) {
             $this->crawler->incrementFiltered();
 
             return;
@@ -127,7 +132,9 @@ final readonly class SerialCategoryDiscoverer
 
                 return;
             }
-            $parsed = ['in_stock' => $product['in_stock'] ?? true];
+            $parsed = [
+                'in_stock' => $product['in_stock'] ?? true,
+            ];
             foreach (self::LISTING_FIELDS as $field) {
                 if (array_key_exists($field, $product)) {
                     $parsed[$field] = $product[$field];
@@ -143,9 +150,9 @@ final readonly class SerialCategoryDiscoverer
                 $this->crawler->runId(),
             ) ?? throw new LogicException('crawler persistence is not configured');
             $this->crawler->increment($result->created ? 'added' : 'updated');
-        } catch (Throwable $exception) {
+        } catch (Throwable $throwable) {
             $this->crawler->increment('failed');
-            fwrite(STDERR, "  persist failed  {$url}  {$exception->getMessage()}\n");
+            fwrite(STDERR, "  persist failed  {$url}  {$throwable->getMessage()}\n");
         }
         $this->crawler->tick();
     }
