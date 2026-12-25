@@ -5,15 +5,13 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\Books\BookClassifier;
-use App\Parsers\Patogupirkti\Parser;
+use App\Crawler\Discovery\DiscoverOptions;
+use App\DTO\ParsedProduct;
 use App\Support\Config;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 use Throwable;
 
-/**
- * @phpstan-import-type ParsedItem from CrawlerTypes
- */
 final readonly class BrowserCategoryDiscoverer
 {
     public function __construct(
@@ -23,10 +21,11 @@ final readonly class BrowserCategoryDiscoverer
 
     /**
      * @param (callable(): void)|null $onPage
-     * @return list<ParsedItem>
+     * @return list<ParsedProduct>
      */
     public function run(int $maxPages, ?callable $onPage = null, bool $summaryOnly = false): array
     {
+        $parser = DiscoverOptions::fromConfig($this->config)->parser();
         $process = new Process([
             'node',
             dirname(__DIR__, 2) . '/bin/browser-category-pages.mjs',
@@ -68,13 +67,13 @@ final readonly class BrowserCategoryDiscoverer
                         throw new RuntimeException('Invalid category page from browser worker');
                     }
 
-                    $items = Parser::parseCategoryPage($record['html'])['products'];
+                    $items = $parser::parseCategoryPage($record['html'])->products;
                     if ($items === [] && $record['cards'] > 0) {
                         throw new RuntimeException('Parser found no products on ' . $record['url']);
                     }
                     foreach ($items as $item) {
-                        $url = $item['url'] ?? null;
-                        if (!is_string($url) || BookClassifier::rejectsListing($item)) {
+                        $url = $item->url();
+                        if ($url === null || BookClassifier::rejectsListing($item->fields)) {
                             continue;
                         }
                         if (!isset($products[$url]) || $this->hasAvailability($item) || !$this->hasAvailability($products[$url])) {
@@ -113,14 +112,13 @@ final readonly class BrowserCategoryDiscoverer
         $guestPrices = 0;
         $states = [];
         foreach ($products as $product) {
-            if (($product['price'] ?? null) !== null) {
+            if ($product->hasPrice()) {
                 $prices++;
             }
-            if (($product['price_without_registration'] ?? null) !== null) {
+            if (($product->fields['price_without_registration'] ?? null) !== null) {
                 $guestPrices++;
             }
-            $properties = $product['properties'] ?? null;
-            $status = is_array($properties) ? ($properties['availability_status'] ?? null) : null;
+            $status = $product->property('availability_status');
             $status = is_string($status) ? $status : 'unknown';
             $states[$status] = ($states[$status] ?? 0) + 1;
         }
@@ -146,29 +144,21 @@ final readonly class BrowserCategoryDiscoverer
     }
 
     /**
-     * @param ParsedItem $product
-     * @return ParsedItem
+     * Enough for the closing summary; a dry run would otherwise hold the whole catalogue in memory.
      */
-    private function summarize(array $product): array
+    private function summarize(ParsedProduct $product): ParsedProduct
     {
-        $properties = $product['properties'] ?? null;
-
-        return [
-            'price' => $product['price'] ?? null,
-            'price_without_registration' => $product['price_without_registration'] ?? null,
-            'properties' => is_array($properties) ? [
-                'availability_status' => $properties['availability_status'] ?? null,
-            ] : null,
-        ];
+        return new ParsedProduct([
+            'price' => $product->fields['price'] ?? null,
+            'price_without_registration' => $product->fields['price_without_registration'] ?? null,
+            'properties' => [
+                'availability_status' => $product->property('availability_status'),
+            ],
+        ]);
     }
 
-    /**
-     * @param ParsedItem $product
-     */
-    private function hasAvailability(array $product): bool
+    private function hasAvailability(ParsedProduct $product): bool
     {
-        $properties = $product['properties'] ?? null;
-
-        return is_array($properties) && is_string($properties['availability_status'] ?? null);
+        return is_string($product->property('availability_status'));
     }
 }

@@ -20,7 +20,7 @@ final readonly class IssueMutationsController
     public function lifecycle(IssueMutationRequest $request, ValidationIssue $issue): JsonResponse
     {
         return new JsonResponse(
-            $this->service->lifecycle($request->toDto(), $issue),
+            $this->service->lifecycle($request->toDto(), $issue)->toArray(),
             Response::HTTP_OK,
         );
     }
@@ -28,31 +28,29 @@ final readonly class IssueMutationsController
     public function snooze(IssueMutationRequest $request, ValidationIssue $issue): JsonResponse
     {
         return new JsonResponse(
-            $this->service->snooze($request->toDto(), $issue),
+            $this->service->snooze($request->toDto(), $issue)->toArray(),
             Response::HTTP_OK,
         );
     }
 
     public function bulkAcknowledge(IssueMutationRequest $request): JsonResponse
     {
-        return new JsonResponse(
-            $this->service->bulkAcknowledge($request->toDto()),
-            Response::HTTP_OK,
-        );
+        return new JsonResponse([
+            'acknowledged' => $this->service->bulkAcknowledge($request->toDto()),
+        ], Response::HTTP_OK);
     }
 
     public function bulkUnacknowledge(IssueMutationRequest $request): JsonResponse
     {
-        return new JsonResponse(
-            $this->service->bulkUnacknowledge($request->toDto()),
-            Response::HTTP_OK,
-        );
+        return new JsonResponse([
+            'unacknowledged' => $this->service->bulkUnacknowledge($request->toDto()),
+        ], Response::HTTP_OK);
     }
 
     public function bulkRescrape(IssueMutationRequest $request): JsonResponse
     {
         return new JsonResponse(
-            $this->service->bulkRescrape($request->toDto()),
+            $this->service->bulkRescrape($request->toDto())->toArray(),
             Response::HTTP_OK,
         );
     }

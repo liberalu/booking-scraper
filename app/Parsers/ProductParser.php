@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace App\Parsers;
 
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedProduct;
 
-/**
- * @phpstan-import-type ParsedItem from CrawlerTypes
- */
 interface ProductParser
 {
     /**
@@ -21,8 +18,5 @@ interface ProductParser
      */
     public const string REASON_API_ERROR = 'graphql_error';
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $content): array;
+    public static function parseProductPage(string $content): ParsedProduct;
 }

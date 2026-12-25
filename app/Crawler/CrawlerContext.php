@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
-use App\Repositories\CanonicalBookRepository;
 use App\Repositories\CrawlerQueueRepository;
 use App\Repositories\DiscoveredUrlRepository;
 use App\Runs\FailureReason;
 use App\Runs\ProgressReporter;
+use App\Services\Books\CanonicalBookUpsertService;
+use App\Services\Crawler\DiscoveredUrlService;
 use Closure;
 use Throwable;
 
@@ -18,8 +19,9 @@ use Throwable;
 final class CrawlerContext
 {
     private ?Persister $persister = null;
-    private DiscoveredUrlRepository $urls;
-    private CanonicalBookRepository $canonical;
+    private readonly DiscoveredUrlRepository $urls;
+    private readonly DiscoveredUrlService $verdicts;
+    private readonly CanonicalBookUpsertService $canonical;
     private readonly CrawlerQueueRepository $queue;
     private ?ProgressReporter $progress = null;
     private int $shopId = 0;
@@ -41,7 +43,8 @@ final class CrawlerContext
         private readonly IssueBuffer $issues = new IssueBuffer(),
     ) {
         $this->urls = new DiscoveredUrlRepository();
-        $this->canonical = new CanonicalBookRepository();
+        $this->verdicts = new DiscoveredUrlService($this->urls);
+        $this->canonical = new CanonicalBookUpsertService();
         $this->queue = new CrawlerQueueRepository();
         $this->reset();
     }
@@ -55,12 +58,9 @@ final class CrawlerContext
         Persister $persister,
         int $shopId,
         ?int $runId,
-        ?DiscoveredUrlRepository $urls = null,
         ?ProgressReporter $progress = null,
     ): void {
         $this->persister = $persister;
-        $this->urls = $urls ?? new DiscoveredUrlRepository();
-        $this->canonical = new CanonicalBookRepository();
         $this->progress = $progress;
         $this->shopId = $shopId;
         $this->runId = $runId;
@@ -90,9 +90,8 @@ final class CrawlerContext
         return $this->tally;
     }
 
-    public function increment(CrawlCounter|string $counter): void
+    public function increment(CrawlCounter $counter): void
     {
-        $counter = is_string($counter) ? CrawlCounter::from($counter) : $counter;
         $this->tally[$counter->value]++;
     }
 
@@ -111,7 +110,12 @@ final class CrawlerContext
         return $this->urls;
     }
 
-    public function canonical(): CanonicalBookRepository
+    public function verdicts(): DiscoveredUrlService
+    {
+        return $this->verdicts;
+    }
+
+    public function canonical(): CanonicalBookUpsertService
     {
         return $this->canonical;
     }
@@ -161,7 +165,7 @@ final class CrawlerContext
         $this->updateQueue($url, function (int $runId) use ($url, $httpStatus, $detail): void {
             $this->queue->markFailed($runId, $url, FailureReason::fetch($httpStatus), $httpStatus, $detail);
             if ($this->shopId > 0) {
-                $this->urls->recordFetchFailure($this->shopId, $url, $httpStatus, $runId);
+                $this->verdicts->recordFetchFailure($this->shopId, $url, $httpStatus, $runId);
             }
         });
     }

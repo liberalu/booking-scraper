@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Contracts\RunLauncher;
+use App\DTO\SpawnedProcess;
 use App\Runs\RunLaunchRequest;
 use App\Runs\ScanMode;
 use ArrayObject;
@@ -232,20 +233,16 @@ final class RunSpawnTest extends TestCase
                 ?int $cronJobId = null,
                 string $role = 'operator',
                 ?int $adoptRunId = null,
-            ): array {
+            ): SpawnedProcess {
                 if (!$this->works) {
                     throw new RuntimeException('not writable');
                 }
                 $this->launches->append([$phase, $shop, $strategy, $adoptRunId]);
 
-                return [
-                    'log' => '',
-                    'pid' => 1,
-                    'cmd' => [],
-                ];
+                return new SpawnedProcess('', 1, []);
             }
 
-            public function spawnRequest(RunLaunchRequest $request): array
+            public function spawnRequest(RunLaunchRequest $request): SpawnedProcess
             {
                 throw new RuntimeException('not expected');
             }

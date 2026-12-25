@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Parsers\Kitosknygos;
 
 use App\Books\BookClassifier;
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
+use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Support\CoverType;
@@ -15,8 +16,6 @@ use Symfony\Component\DomCrawler\Crawler;
 /**
  * The publisher's eZ Publish catalogue. It shows no prices and sells nothing itself: "buy" links lead to
  * knygynas.biz. Books are therefore never in stock here, which also keeps them out of the price checks.
- *
- * @phpstan-import-type ParsedItem from CrawlerTypes
  */
 final class Parser implements DiscoveryParser, ProductParser
 {
@@ -31,28 +30,19 @@ final class Parser implements DiscoveryParser, ProductParser
         return [];
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseCategoryPage(string $content): array
+    public static function parseCategoryPage(string $content): ParsedListing
     {
         $links = (new Crawler($content))->filter('.content-view-children p.pavadinimas a');
 
-        return [
-            'products' => $links->each(static fn (Crawler $link): array => [
-                'url' => self::BASE_URL . $link->attr('href'),
-                'title' => trim($link->text()),
-                'price' => null,
-                'in_stock' => false,
-            ]),
-            'total' => null,
-        ];
+        return ParsedListing::of($links->each(static fn (Crawler $link): array => [
+            'url' => self::BASE_URL . $link->attr('href'),
+            'title' => trim($link->text()),
+            'price' => null,
+            'in_stock' => false,
+        ]));
     }
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $content): array
+    public static function parseProductPage(string $content): ParsedProduct
     {
         $book = (new Crawler($content))->filter('.knyga');
         // "romanas / 2007 m. / ISBN 978-… / 144 psl. / minkštais viršeliais / iš rusų kalbos vertė X"
@@ -91,13 +81,13 @@ final class Parser implements DiscoveryParser, ProductParser
 
         $classification = BookClassifier::classify($data);
 
-        return [
+        return new ParsedProduct([
             ...$data,
             'is_book_product' => $classification['is_book_product'],
             'book_score' => $classification['score'],
             'book_score_reasons' => $classification['reasons'],
             'type' => $classification['is_book_product'] ? 'book' : 'non_book',
-        ];
+        ]);
     }
 
     private static function match(string $pattern, string $text): ?string

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Contracts\RunLauncher;
+use App\DTO\SpawnedProcess;
 use App\Runs\RunLaunchRequest;
 use App\Runs\RunPhase;
 use App\Runs\ScanMode;
@@ -15,9 +16,6 @@ use RuntimeException;
 
 final class CrawlSpawner implements RunLauncher
 {
-    /**
-     * @return array{log: string, pid: int|null, cmd: list<string>}
-     */
     public function spawn(
         string $phase,
         string $shop,
@@ -27,7 +25,7 @@ final class CrawlSpawner implements RunLauncher
         ?int $cronJobId = null,
         string $role = 'operator',
         ?int $adoptRunId = null,
-    ): array {
+    ): SpawnedProcess {
         $runPhase = RunPhase::tryFrom($phase);
         if ($runPhase === null) {
             throw new InvalidArgumentException("Unknown run phase: {$phase}");
@@ -45,10 +43,7 @@ final class CrawlSpawner implements RunLauncher
         ));
     }
 
-    /**
-     * @return array{log: string, pid: int|null, cmd: list<string>}
-     */
-    public function spawnRequest(RunLaunchRequest $request): array
+    public function spawnRequest(RunLaunchRequest $request): SpawnedProcess
     {
         $binary = $this->phpBinary();
         if ($request->urls !== '') {
@@ -74,11 +69,7 @@ final class CrawlSpawner implements RunLauncher
             'DATABASE_URL' => $this->databaseUrl(),
         ]);
 
-        return [
-            'log' => $log,
-            'pid' => $pid,
-            'cmd' => $cmd,
-        ];
+        return new SpawnedProcess($log, $pid, $cmd);
     }
 
     /**

@@ -54,18 +54,18 @@ final readonly class BooksController
     public function store(BookStoreRequest $request): JsonResponse
     {
         return new JsonResponse(
-            $this->createBook->create($request->toDto()),
+            $this->createBook->create($request->toDto())->toArray(),
             Response::HTTP_OK,
         );
     }
 
     public function update(BookUpdateRequest $request, Book $book): JsonResponse
     {
-        return new JsonResponse($this->updateBook->update($book, $request->toDto()), Response::HTTP_OK);
+        return new JsonResponse($this->updateBook->update($book, $request->toDto())->toArray(), Response::HTTP_OK);
     }
 
     public function addListing(BookListingRequest $request, Book $book): JsonResponse
     {
-        return new JsonResponse($this->linkListing->link($book, $request->toDto()), Response::HTTP_OK);
+        return new JsonResponse($this->linkListing->link($book, $request->toDto())->toArray(), Response::HTTP_OK);
     }
 }

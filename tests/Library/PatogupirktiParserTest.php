@@ -63,7 +63,7 @@ final class PatogupirktiParserTest extends TestCase
         $products = Parser::parseCategoryPage($this->card(self::CARD_URL, [
             'name' => 'Tyla',
             ...$tracking,
-        ], $markup))['products'];
+        ], $markup))->toArray()['products'];
 
         self::assertCount(1, $products);
         $this->assertFields($expected, $products[0]);
@@ -247,7 +247,7 @@ final class PatogupirktiParserTest extends TestCase
             . $this->card($other, [
                 'name' => 'Kita',
             ]),
-        )['products'];
+        )->toArray()['products'];
 
         self::assertSame(['Tyla', 'Kita'], array_column($products, 'title'));
         self::assertSame([self::CARD_URL, $other], array_column($products, 'url'));
@@ -269,7 +269,7 @@ final class PatogupirktiParserTest extends TestCase
                 <div class="price-wrapper"><div class="pp-price__regular">Be registracijos 26,29&nbsp;€</div></div>
                 <div class="outstock stock-status font-10">Planuojame turėti: <span>2027-01-26</span></div>
             </div>
-            HTML)['products'];
+            HTML)->toArray()['products'];
 
         self::assertCount(2, $products);
         $this->assertFields([
@@ -309,7 +309,7 @@ final class PatogupirktiParserTest extends TestCase
                 <h5><a href="https://www.patogupirkti.lt/knyga/another-book.html" onclick="trackProductClick(product_tracking_data_74)">Another Book</a></h5>
                 <div class="price-wrapper"><p class="color-orange bold">Išparduota</p></div>
             </div>
-            HTML)['products'];
+            HTML)->toArray()['products'];
 
         self::assertCount(2, $products);
         $this->assertFields([
@@ -333,7 +333,7 @@ final class PatogupirktiParserTest extends TestCase
 
         $products = Parser::parseCategoryPage($banner . $this->card(self::CARD_URL, [
             'name' => 'Tyla',
-        ]))['products'];
+        ]))->toArray()['products'];
 
         self::assertSame(['Tyla'], array_column($products, 'title'));
     }
@@ -372,7 +372,7 @@ final class PatogupirktiParserTest extends TestCase
                 'rating' => null,
                 'review_count' => null,
             ],
-            Parser::parseProductPage('<html><body></body></html>'),
+            Parser::parseProductPage('<html><body></body></html>')->fields,
         );
     }
 
@@ -382,7 +382,7 @@ final class PatogupirktiParserTest extends TestCase
     #[DataProvider('productPages')]
     public function testReadsAProductPage(string $html, array $expected): void
     {
-        $this->assertFields($expected, Parser::parseProductPage($html));
+        $this->assertFields($expected, Parser::parseProductPage($html)->fields);
     }
 
     public static function productPages(): Iterator

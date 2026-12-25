@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace App\Contracts;
 
+use App\DTO\SpawnedProcess;
 use App\Runs\RunLaunchRequest;
 use App\Runs\ScanMode;
 
 interface RunLauncher
 {
-    /**
-     * @return array{log: string, pid: int|null, cmd: list<string>}
-     */
     public function spawn(
         string $phase,
         string $shop,
@@ -21,10 +19,7 @@ interface RunLauncher
         ?int $cronJobId = null,
         string $role = 'operator',
         ?int $adoptRunId = null,
-    ): array;
+    ): SpawnedProcess;
 
-    /**
-     * @return array{log: string, pid: int|null, cmd: list<string>}
-     */
-    public function spawnRequest(RunLaunchRequest $request): array;
+    public function spawnRequest(RunLaunchRequest $request): SpawnedProcess;
 }

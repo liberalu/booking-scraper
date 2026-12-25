@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace Tests\Library;
 
 use App\Models\ShopBook;
-use App\Repositories\CanonicalBookRepository;
 use App\Repositories\DatabaseRow;
+use App\Services\Books\CanonicalBookUpsertService;
 use App\Support\Database;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TestDatabase;
 
-final class CanonicalBookRepositoryTest extends TestCase
+final class CanonicalBookUpsertServiceTest extends TestCase
 {
     private const string ISBN = '9791234567896';
 
@@ -324,7 +324,7 @@ final class CanonicalBookRepositoryTest extends TestCase
      */
     private function upsert(array $item): int
     {
-        return (new CanonicalBookRepository())->upsert($item + [
+        return (new CanonicalBookUpsertService())->upsert($item + [
             'title' => 'Knyga',
             'data_source' => 'shop_inferred',
         ]);

@@ -31,6 +31,7 @@ enum CrawlerIssueType: string
     case MissingTitle = 'missing_title';
     case PriceHigherThanOriginal = 'price_higher_than_original';
     case SuspiciousTitle = 'suspicious_title';
+    case UrlPatternFiltered = 'url_pattern_filtered';
     case YearPagesSwap = 'year_pages_swap';
     case ZeroPrice = 'zero_price';
 }

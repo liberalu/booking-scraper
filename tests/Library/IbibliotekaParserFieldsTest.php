@@ -255,9 +255,9 @@ final class IbibliotekaParserFieldsTest extends TestCase
         self::assertSame([
             'products' => [],
             'total' => null,
-        ], Parser::parseSearchResponse($json));
+        ], Parser::parseSearchResponse($json)->toArray());
 
-        $empty = Parser::parseProductPage($json);
+        $empty = Parser::parseProductPage($json)->fields;
         self::assertSame(
             [null, false, 0, [], 'book'],
             [
@@ -298,7 +298,7 @@ final class IbibliotekaParserFieldsTest extends TestCase
      */
     private function detail(mixed $record): array
     {
-        return Parser::parseProductPage(json_encode($record, JSON_THROW_ON_ERROR));
+        return Parser::parseProductPage(json_encode($record, JSON_THROW_ON_ERROR))->fields;
     }
 
     /**
@@ -314,6 +314,6 @@ final class IbibliotekaParserFieldsTest extends TestCase
                     ...$fields,
                 ]],
             ],
-        ], JSON_THROW_ON_ERROR))['products'][0];
+        ], JSON_THROW_ON_ERROR))->toArray()['products'][0];
     }
 }

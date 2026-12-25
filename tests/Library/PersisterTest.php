@@ -328,6 +328,6 @@ final class PersisterTest extends TestCase
     {
         return Typed::map(Parser::parseProductPage(
             Typed::file(__DIR__ . '/../fixtures/vaga_product_page.html'),
-        ));
+        )->fields);
     }
 }

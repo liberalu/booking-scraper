@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Crawler;
 
+use App\Crawler\CrawlerContext;
 use App\Crawler\FlareSolverr;
 use App\Crawler\Persister;
+use App\Crawler\RateLimited;
 use App\Crawler\SerialScanner;
 use App\Support\Config;
 use App\Support\Database;
+use Generator;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -73,12 +76,9 @@ final class SerialScannerVerdictTest extends TestCase
         $body = (string) file_get_contents(__DIR__ . '/../fixtures/humanitas/product_without_book_info.html');
 
         $tally = (new SerialScanner(
-            'humanitas',
             Config::forShop('humanitas', $this->configDir),
-            new Persister(),
-            $shopId,
-            null,
-            flareSolverr: $this->flareSolverrServing($body),
+            $this->crawler($shopId),
+            $this->flareSolverrServing($body),
         ))->run([$url]);
 
         self::assertSame(1, $tally['non_product']);
@@ -99,16 +99,49 @@ final class SerialScannerVerdictTest extends TestCase
         ], 'id');
 
         $tally = (new SerialScanner(
-            'humanitas',
             Config::forShop('humanitas', $this->configDir),
-            new Persister(),
-            $shopId,
-            null,
-            flareSolverr: $this->flareSolverrServing('<html><body><div class="book-info"></div></body></html>'),
+            $this->crawler($shopId),
+            $this->flareSolverrServing('<html><body><div class="book-info"></div></body></html>'),
         ))->run(['https://www.humanitas.lt/produktas/untitled']);
 
         self::assertSame(1, $tally['non_product']);
         self::assertSame(0, $tally['failed'], 'a page that parsed but is not a book used to be counted as a failure');
+    }
+
+    public function testARateLimitedShopStopsAtTheFirstRefusal(): void
+    {
+        file_put_contents($this->configDir . '/shops/humanitas.toml', "\nstop_on_rate_limit = true\n", FILE_APPEND);
+        $shopId = DB::table('shops')->insertGetId([
+            'name' => 'serial-verdict',
+            'base_url' => 'https://www.humanitas.lt',
+        ], 'id');
+        $asked = [];
+        $urls = (static function () use (&$asked): Generator {
+            foreach (['https://www.humanitas.lt/a', 'https://www.humanitas.lt/b'] as $url) {
+                $asked[] = $url;
+                yield $url;
+            }
+        })();
+        $scanner = new SerialScanner(
+            Config::forShop('humanitas', $this->configDir),
+            $this->crawler($shopId),
+            $this->flareSolverrServing('local_rate_limited'),
+        );
+
+        try {
+            $scanner->run($urls);
+            self::fail('the scan went on after the shop refused');
+        } catch (RateLimited) {
+            self::assertSame(['https://www.humanitas.lt/a'], $asked);
+        }
+    }
+
+    private function crawler(int $shopId): CrawlerContext
+    {
+        $crawler = new CrawlerContext();
+        $crawler->bind(new Persister(), $shopId, null);
+
+        return $crawler;
     }
 
     private function flareSolverrServing(string $html): FlareSolverr

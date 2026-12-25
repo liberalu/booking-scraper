@@ -25,7 +25,7 @@ final class HumanitasParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'humanitas_category',
-            Parser::parseCategoryPage(self::fixture('index_page.html')),
+            Parser::parseCategoryPage(self::fixture('index_page.html'))->toArray(),
         );
     }
 
@@ -33,7 +33,7 @@ final class HumanitasParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'humanitas_product',
-            Parser::parseProductPage(self::fixture('product_with_book_info.html')),
+            Parser::parseProductPage(self::fixture('product_with_book_info.html'))->fields,
         );
     }
 
@@ -42,7 +42,7 @@ final class HumanitasParserDifferentialTest extends TestCase
 
         $this->assertMatchesGolden(
             'humanitas_product_bare',
-            Parser::parseProductPage(self::fixture('product_without_book_info.html')),
+            Parser::parseProductPage(self::fixture('product_without_book_info.html'))->fields,
         );
     }
 
@@ -88,7 +88,7 @@ final class HumanitasParserDifferentialTest extends TestCase
             . '<div class="price-container"><div class="discount">14.25 €</div>'
             . '<div class="price">15.00 €</div></div></div></div></div></div>';
 
-        $result = Parser::parseProductPage($html);
+        $result = Parser::parseProductPage($html)->fields;
 
         self::assertTrue($result['in_stock']);
         self::assertSame('14.25', $result['price']);
@@ -97,7 +97,7 @@ final class HumanitasParserDifferentialTest extends TestCase
 
     public function testAHiddenPriceBlockMeansOutOfStock(): void
     {
-        $result = Parser::parseProductPage('<div class="cart-price price-hidden" data-cart-price=""></div>');
+        $result = Parser::parseProductPage('<div class="cart-price price-hidden" data-cart-price=""></div>')->fields;
 
         self::assertFalse($result['in_stock']);
     }
@@ -106,7 +106,7 @@ final class HumanitasParserDifferentialTest extends TestCase
     {
         $result = Parser::parseProductPage(
             '<a href="#" class="ext_button orange-style uppercase disabled">į krepšelį</a>',
-        );
+        )->fields;
 
         self::assertFalse($result['in_stock']);
     }
@@ -116,7 +116,7 @@ final class HumanitasParserDifferentialTest extends TestCase
 
         $result = Parser::parseProductPage(
             '<div class="cart-price"><div class="label">Kaina:</div></div>',
-        );
+        )->fields;
 
         self::assertFalse($result['in_stock']);
     }
@@ -127,7 +127,7 @@ final class HumanitasParserDifferentialTest extends TestCase
         foreach (['240 x 202', '9.25×7.5', '23,5x18 cm.', '170 × 230 mm'] as $dimension) {
             $result = Parser::parseProductPage(
                 '<div class="book-info"><b>Formatas:</b> ' . $dimension . ' <br></div>',
-            );
+            )->fields;
 
             self::assertNull($result['format'], "dimensions leaked as format: {$dimension}");
             self::assertNull($result['cover_type']);
@@ -139,7 +139,7 @@ final class HumanitasParserDifferentialTest extends TestCase
     {
         $result = Parser::parseProductPage(
             '<div class="book-info"><b>Formatas:</b> Kieti viršeliai <br></div>',
-        );
+        )->fields;
 
         self::assertSame('hardcover', $result['format']);
         self::assertSame('Kieti viršeliai', $result['cover_type']);
@@ -149,7 +149,7 @@ final class HumanitasParserDifferentialTest extends TestCase
     {
         $result = Parser::parseProductPage(
             '<div class="book-info"><b>Formatas:</b> pasirinkite <br></div>',
-        );
+        )->fields;
 
         self::assertNull($result['format']);
         self::assertNull($result['cover_type']);
@@ -163,7 +163,7 @@ final class HumanitasParserDifferentialTest extends TestCase
             . '<div class="book-info"><b>ISBN:</b> 9786094802966 <br>'
             . '<b>Autorius:</b> An Author <br>'
             . '<b>Leidinio kalba:</b> Anglų <br></div>',
-        );
+        )->fields;
 
         self::assertFalse($result['is_book_product']);
         self::assertGreaterThan(0, $result['book_score'], 'score should still reflect the signals');
@@ -181,14 +181,14 @@ final class HumanitasParserDifferentialTest extends TestCase
             . '<div class="book-info"><b>ISBN:</b> 9786094802966 <br>'
             . '<b>Autorius:</b> An Author <br>'
             . '<b>Leidimo metai:</b> 2022 <br></div>',
-        );
+        )->fields;
 
         self::assertTrue($result['is_book_product']);
     }
 
     public function testLithuanianPassesTheGate(): void
     {
-        $result = Parser::parseProductPage(self::fixture('product_with_book_info.html'));
+        $result = Parser::parseProductPage(self::fixture('product_with_book_info.html'))->fields;
 
         self::assertTrue($result['is_book_product']);
         self::assertSame('Lietuvių', Typed::array($result['properties'])['language']);

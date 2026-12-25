@@ -7,8 +7,8 @@ namespace Tests\Crawler;
 use App\Crawler\CrawlerContext;
 use App\Crawler\Persister;
 use App\Crawler\PersistItemProcessor;
-use App\Repositories\CanonicalBookRepository;
 use App\Repositories\CrawlerQueueRepository;
+use App\Services\Books\CanonicalBookUpsertService;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -84,7 +84,7 @@ final class CanonicalScanTest extends TestCase
 
     public function testTheWorkTheEditionAndEveryLanguageAreStored(): void
     {
-        $id = (new CanonicalBookRepository())->upsert([
+        $id = (new CanonicalBookUpsertService())->upsert([
             'title' => 'Eragonas',
             'libis_code' => 'TEST-WORK-1',
             'languages' => ['prancūzų', 'anglų'],

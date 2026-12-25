@@ -19,24 +19,29 @@ final readonly class CronMutationsController
 
     public function store(CronMutationRequest $request): JsonResponse
     {
-        return new JsonResponse($this->service->store($request->toDto()), Response::HTTP_OK);
+        return new JsonResponse($this->service->store($request->toDto())->toArray(), Response::HTTP_OK);
     }
 
     public function update(CronMutationRequest $request, CronJob $job): JsonResponse
     {
-        return new JsonResponse(
-            $this->service->update($request->toDto(), $job),
-            Response::HTTP_OK,
-        );
+        $this->service->update($request->toDto(), $job);
+
+        return new JsonResponse([
+            'id' => $job->id,
+        ], Response::HTTP_OK);
     }
 
     public function destroy(CronJob $job): JsonResponse
     {
-        return new JsonResponse($this->service->destroy($job), Response::HTTP_OK);
+        $this->service->destroy($job);
+
+        return new JsonResponse([
+            'id' => $job->id,
+        ], Response::HTTP_OK);
     }
 
     public function toggle(CronJob $job): JsonResponse
     {
-        return new JsonResponse($this->service->toggle($job), Response::HTTP_OK);
+        return new JsonResponse($this->service->toggle($job)->toArray(), Response::HTTP_OK);
     }
 }

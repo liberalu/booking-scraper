@@ -18,7 +18,7 @@ final class AlmalitteraParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'alma_category',
-            Parser::parseCategoryPage(self::fixture('products_page.json')),
+            Parser::parseCategoryPage(self::fixture('products_page.json'))->toArray(),
         );
     }
 
@@ -26,7 +26,7 @@ final class AlmalitteraParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'alma_product',
-            Parser::parseProductPage(self::fixture('product_page.html')),
+            Parser::parseProductPage(self::fixture('product_page.html'))->fields,
         );
     }
 
@@ -34,7 +34,7 @@ final class AlmalitteraParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'alma_ebook',
-            Parser::parseProductPage(self::fixture('ebook_page.html')),
+            Parser::parseProductPage(self::fixture('ebook_page.html'))->fields,
         );
     }
 
@@ -43,14 +43,14 @@ final class AlmalitteraParserDifferentialTest extends TestCase
 
         $this->assertMatchesGolden(
             'alma_notebook',
-            Parser::parseProductPage(self::fixture('notebook_page.html')),
+            Parser::parseProductPage(self::fixture('notebook_page.html'))->fields,
         );
     }
 
     public function testTheNotebookIsClassifiedNonBook(): void
     {
 
-        $result = Parser::parseProductPage(self::fixture('notebook_page.html'));
+        $result = Parser::parseProductPage(self::fixture('notebook_page.html'))->fields;
 
         self::assertSame('non_book', $result['type']);
         self::assertFalse($result['is_book_product']);
@@ -59,7 +59,7 @@ final class AlmalitteraParserDifferentialTest extends TestCase
     public function testTheEbookIsTypedFromItsTitle(): void
     {
 
-        $result = Parser::parseProductPage(self::fixture('ebook_page.html'));
+        $result = Parser::parseProductPage(self::fixture('ebook_page.html'))->fields;
 
         self::assertSame('ebook', $result['type']);
         self::assertSame('ebook', $result['format']);
@@ -73,7 +73,7 @@ final class AlmalitteraParserDifferentialTest extends TestCase
                     'products' => [],
                     'total' => null,
                 ],
-                Parser::parseCategoryPage($body),
+                Parser::parseCategoryPage($body)->toArray(),
             );
         }
     }
@@ -81,7 +81,7 @@ final class AlmalitteraParserDifferentialTest extends TestCase
     public function testTotalIsNullBecauseShopifyExposesNoCount(): void
     {
 
-        self::assertNull(Parser::parseCategoryPage(self::fixture('products_page.json'))['total']);
+        self::assertNull(Parser::parseCategoryPage(self::fixture('products_page.json'))->toArray()['total']);
     }
 
     #[DataProvider('shopifyTypes')]

@@ -64,6 +64,16 @@ final class ShopBookRepository
                 ->whereNotNull('shop_book_id'))->first();
     }
 
+    public function delist(int $id): void
+    {
+        ShopBook::whereKey($id)
+            ->where('is_active', true)
+            ->update([
+                'is_active' => false,
+                'inactive_since' => Date::now('UTC'),
+            ]);
+    }
+
     /**
      * A book row keyed by a URL the shop now declares an alias of $keepId's page.
      */

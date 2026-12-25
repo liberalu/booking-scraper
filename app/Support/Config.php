@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Crawler\FlareSolverrSettings;
 use PhpCollective\Toml\Toml;
 use RuntimeException;
 
@@ -94,15 +95,14 @@ final class Config
     }
 
     /**
-     * @return array{endpoint: string, max_timeout_ms: int, session_ttl_minutes: int}|null
+     * @return ?FlareSolverrSettings null when the shop is fetched directly
      */
-    public function flaresolverr(): ?array
+    public function flaresolverr(): ?FlareSolverrSettings
     {
         $block = $this->map($this->shop['flaresolverr'] ?? null);
         if ($this->name === 'almalittera' && getenv('ALMALITTERA_FLARESOLVERR') === '1') {
             $block += [
                 'endpoint' => 'http://127.0.0.1:8191/v1',
-                'max_timeout_ms' => 25000,
             ];
         }
         $configuredEndpoint = $block['endpoint'] ?? null;
@@ -111,15 +111,17 @@ final class Config
         }
 
         $environmentEndpoint = getenv('FLARESOLVERR_ENDPOINT');
-        $endpoint = is_string($environmentEndpoint) && $environmentEndpoint !== ''
-            ? $environmentEndpoint
-            : $configuredEndpoint;
+        $minDelay = $block['min_delay'] ?? null;
 
-        return [
-            'endpoint' => $endpoint,
-            'max_timeout_ms' => $this->integer($block['max_timeout_ms'] ?? null, 120000),
-            'session_ttl_minutes' => $this->integer($block['session_ttl_minutes'] ?? null, 25),
-        ];
+        return new FlareSolverrSettings(
+            endpoint: is_string($environmentEndpoint) && $environmentEndpoint !== ''
+                ? $environmentEndpoint
+                : $configuredEndpoint,
+            maxTimeoutMs: $this->integer($block['max_timeout_ms'] ?? null, 120000),
+            sessionTtlMinutes: $this->integer($block['session_ttl_minutes'] ?? null, 25),
+            minDelaySeconds: is_int($minDelay) || is_float($minDelay) ? (float) $minDelay : 0.0,
+            stopsOnRateLimit: ($block['stop_on_rate_limit'] ?? null) === true,
+        );
     }
 
     /**

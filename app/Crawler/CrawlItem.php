@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\Discovery\UrlSource;
+use App\DTO\ParsedProduct;
 
 /**
  * The payloads spiders hand to PersistItemProcessor.
  *
- * @phpstan-import-type ParsedItem from CrawlerTypes
  * @phpstan-type Payload array{kind: string, url: string, ...<string, mixed>}
  */
 final class CrawlItem
@@ -27,42 +27,39 @@ final class CrawlItem
     }
 
     /**
-     * @param ParsedItem $parsed
      * @return Payload
      */
-    public static function book(string $url, array $parsed): array
+    public static function book(string $url, ParsedProduct $parsed): array
     {
         return [
             'kind' => ItemKind::Book->value,
             'url' => $url,
-            'parsed' => $parsed,
+            'parsed' => $parsed->fields,
         ];
     }
 
     /**
-     * @param ParsedItem $parsed
      * @return Payload
      */
-    public static function canonical(string $url, array $parsed): array
+    public static function canonical(string $url, ParsedProduct $parsed): array
     {
         return [
             'kind' => ItemKind::Canonical->value,
             'url' => $url,
-            'parsed' => $parsed,
+            'parsed' => $parsed->fields,
         ];
     }
 
     /**
-     * @param ParsedItem $parsed
      * @return Payload
      */
-    public static function nonProduct(string $url, array $parsed): array
+    public static function nonProduct(string $url, ParsedProduct $parsed): array
     {
         return [
             'kind' => ItemKind::NonProduct->value,
             'url' => $url,
-            'book_score' => $parsed['book_score'] ?? 0,
-            'book_score_reasons' => $parsed['book_score_reasons'] ?? [],
+            'book_score' => $parsed->fields['book_score'] ?? 0,
+            'book_score_reasons' => $parsed->fields['book_score_reasons'] ?? [],
         ];
     }
 

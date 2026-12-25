@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Books;
 
+use App\DTO\Result\SavedBook;
 use App\Parsers\Ibiblioteka\Parser;
-use App\Repositories\CanonicalBookRepository;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use RuntimeException;
@@ -13,28 +13,24 @@ use RuntimeException;
 final readonly class CanonicalBookImportService
 {
     public function __construct(
-        private CanonicalBookRepository $books,
+        private CanonicalBookUpsertService $books,
         private Client $http,
     ) {
     }
 
-    /**
-     * @return array{id: int, title: string}
-     */
-    public function import(string $url, ?string $file): array
+    public function import(string $url, ?string $file): SavedBook
     {
         $body = $file === null ? $this->fetch($url) : $this->read($file);
         $parsed = Parser::parseProductPage($body);
-        $title = $parsed['title'] ?? null;
-        if (!is_string($title) || $title === '') {
+        $title = $parsed->title();
+        if ($title === null) {
             throw new RuntimeException('No title parsed; the response may be the SPA shell');
         }
-        $parsed['source_url'] = $url;
 
-        return [
-            'id' => $this->books->upsert($parsed),
-            'title' => $title,
-        ];
+        return new SavedBook($this->books->upsert([
+            ...$parsed->fields,
+            'source_url' => $url,
+        ]), $title);
     }
 
     private function fetch(string $url): string

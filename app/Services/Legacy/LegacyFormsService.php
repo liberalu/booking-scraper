@@ -8,6 +8,7 @@ use App\Contracts\RunLauncher;
 use App\DTO\LegacyAction;
 use App\DTO\ReadModel\ShopUrlBatch;
 use App\DTO\Request\LegacyFormInput;
+use App\DTO\SpawnedProcess;
 use App\Exceptions\ActionFailed;
 use App\Models\DiscoveredUrl;
 use App\Models\Shop;
@@ -116,8 +117,8 @@ final readonly class LegacyFormsService
             $jobs[] = [
                 'shop' => $batch->shop,
                 'urls_count' => count($batch->urls),
-                'pid' => $spawn['pid'],
-                'command' => implode(' ', array_slice($spawn['cmd'], 0, 4))
+                'pid' => $spawn->pid,
+                'command' => implode(' ', array_slice($spawn->command, 0, 4))
                     . " --shop={$batch->shop} --urls=<" . count($batch->urls) . ' urls>',
             ];
         }
@@ -164,9 +165,8 @@ final readonly class LegacyFormsService
 
     /**
      * @param  list<string>  $urls
-     * @return array{log: string, pid: int|null, cmd: list<string>}
      */
-    private function spawn(string $shop, array $urls): array
+    private function spawn(string $shop, array $urls): SpawnedProcess
     {
         try {
             return $this->launcher->spawn('scan', $shop, urls: implode(',', $urls));

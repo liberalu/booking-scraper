@@ -183,7 +183,7 @@ function recordDiscoverCloseIssues(
     $filtered = $crawler->filteredCount();
     if ($filtered > 0) {
         $crawler->issues()->add(
-            'url_pattern_filtered',
+            App\Issues\CrawlerIssueType::UrlPatternFiltered,
             'url',
             '',
             "{$filtered} URLs excluded by pattern"
@@ -191,7 +191,7 @@ function recordDiscoverCloseIssues(
     }
     if ($urlsYielded === 0 && $urlsBefore > 0) {
         $crawler->issues()->add(
-            'discover_zero_yield',
+            App\Issues\CrawlerIssueType::DiscoverZeroYield,
             'run',
             $baseUrl,
             "phase=discover_{$strategy}, shop had {$urlsBefore} URLs pre-run"
@@ -387,10 +387,10 @@ if ($dryRun && $command === 'discover') {
             if ($response->getStatusCode() !== 200) {
                 fail(sprintf('catalog returned HTTP %d: %s', $response->getStatusCode(), $url));
             }
-            $products = $parser::parseCategoryPage((string) $response->getBody())['products'];
+            $products = $parser::parseCategoryPage((string) $response->getBody())->products;
             printf("catalog page %d: %d product(s) [DRY RUN]\n", $page, count($products));
             foreach ($products as $product) {
-                printf("  %s\n", $product['url']);
+                printf("  %s\n", $product->url());
             }
             if ($products === [] || !str_contains($template, '{page}')) {
                 break;
@@ -569,10 +569,10 @@ if ($command === 'discover') {
     try {
         if ($strategy === 'browser_categories') {
             $products = (new BrowserCategoryDiscoverer($config))->run($maxPages, $crawler->recordActivity(...));
-            $tally = (new SerialCategoryDiscoverer($shopName, $config, $crawler))->persistBrowserListings($products);
+            $tally = (new SerialCategoryDiscoverer($config, $crawler))->persistBrowserListings($products);
         } elseif ($strategy === 'categories' && $config->flaresolverr() !== null) {
             printf("flaresolverr: serial category discovery\n");
-            $tally = (new SerialCategoryDiscoverer($shopName, $config, $crawler))
+            $tally = (new SerialCategoryDiscoverer($config, $crawler))
                 ->run($config->strategyUrls($strategy), $maxPages);
         } else {
             Roach::startSpider(
@@ -665,7 +665,7 @@ if ($resumable !== null) {
     $lifecycle = RunLifecycle::adopt(
         (int) $resumable->id,
         $lockWaitSeconds,
-        retryRateLimited: $signature !== [] || ($shopName === 'almalittera' && $config->flaresolverr() !== null),
+        retryRateLimited: $signature !== [] || $config->flaresolverr()?->stopsOnRateLimit === true,
     );
     $run = $lifecycle->run()
         ?? throw new RuntimeException('adopted lifecycle has no run');
@@ -732,17 +732,14 @@ printf(
 
 if ($dryRun) {
     $parser = App\Support\ParserRegistry::for($shopName);
-    $fsConfig = $config->flaresolverr();
-    $flareSolverr = $fsConfig === null
-        ? null
-        : new App\Crawler\FlareSolverr($fsConfig['endpoint'], $fsConfig['max_timeout_ms'], $fsConfig['session_ttl_minutes']);
+    $flareSolverr = $config->flaresolverr()?->client();
     $client = $dryRunClient();
     $failed = 0;
     foreach (flattenBatches($urlBatches) as $url) {
         if ($flareSolverr !== null) {
             try {
                 $response = $flareSolverr->get($url);
-                $body = $response['status'] === 200 ? $response['body'] : false;
+                $body = $response->isOk() ? $response->body : false;
             } catch (Throwable) {
                 $body = false;
             }
@@ -767,7 +764,7 @@ if ($dryRun) {
             printf("  FETCH FAIL  %s\n", $url);
             continue;
         }
-        $parsed = $parser::parseProductPage($body);
+        $parsed = $parser::parseProductPage($body)->fields;
         printf(
             "  %-58s %-9s %-14s %s\n",
             substr($url, 0, 58),
@@ -813,6 +810,16 @@ $watchdog = startWatchdog(
 
 
 
+$crawler->bind(
+    new Persister(
+        attributeSchema: $config->attributes(),
+        issues: $crawler->issues(),
+    ),
+    $shop->id,
+    $run->id,
+    progress: $progress,
+);
+
 if ($config->flaresolverr() !== null) {
     printf("flaresolverr: serial fetch (session cannot be shared concurrently)\n");
     $progress->bind(
@@ -821,21 +828,8 @@ if ($config->flaresolverr() !== null) {
             + ($t['canonical'] ?? 0),
         $lifecycle->baseline(),
     );
-    $crawler->issues()->reset();
     try {
-        $tally = (new SerialScanner(
-            $shopName,
-            $config,
-            new Persister(
-                attributeSchema: $config->attributes(),
-                issues: $crawler->issues(),
-            ),
-            $shop->id,
-            $run->id,
-            $watchdog,
-            progress: $progress,
-            issues: $crawler->issues(),
-        ))->run(flattenBatches($urlBatches));
+        $tally = (new SerialScanner($config, $crawler))->run(flattenBatches($urlBatches));
 
         $lifecycle->progress(
             processed: $tally['added'] + $tally['updated'] + $tally['non_product']
@@ -863,7 +857,7 @@ if ($config->flaresolverr() !== null) {
         exit(0);
     } catch (Throwable $e) {
         $watchdog->stop();
-        if ($shopName === 'almalittera' && $e->getCode() === 429) {
+        if ($e instanceof App\Crawler\RateLimited) {
             $failsafe->finalize($run->id, 'failed', 'http_429', true);
             fail($e->getMessage());
         }
@@ -874,15 +868,6 @@ if ($config->flaresolverr() !== null) {
     }
 }
 
-$crawler->bind(
-    new Persister(
-        attributeSchema: $config->attributes(),
-        issues: $crawler->issues(),
-    ),
-    $shop->id,
-    $run->id,
-    progress: $progress,
-);
 $progress->bind(
     $run->id,
     static fn (array $t): int => $t['added'] + $t['updated'] + ($t['canonical'] ?? 0),

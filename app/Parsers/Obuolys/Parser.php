@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Parsers\Obuolys;
 
 use App\Books\BookClassifier;
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
+use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Parsers\ScanUrlRewriter;
@@ -16,8 +17,6 @@ use App\Support\Isbn;
 /**
  * Shopify. The products.json listing has everything but the barcode, which holds the ISBN of the paper
  * books whose SKU does not; the scan reads it from Shopify's /products/<handle>.js.
- *
- * @phpstan-import-type ParsedItem from CrawlerTypes
  */
 final class Parser implements DiscoveryParser, ProductParser, ScanUrlRewriter, StatesOriginalPrice
 {
@@ -63,10 +62,7 @@ final class Parser implements DiscoveryParser, ProductParser, ScanUrlRewriter, S
         ];
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseCategoryPage(string $content): array
+    public static function parseCategoryPage(string $content): ParsedListing
     {
         $products = [];
         foreach (self::map(self::map(json_decode($content, true))['products'] ?? null) as $item) {
@@ -93,20 +89,14 @@ final class Parser implements DiscoveryParser, ProductParser, ScanUrlRewriter, S
             $products[] = $product;
         }
 
-        return [
-            'products' => $products,
-            'total' => null,
-        ];
+        return ParsedListing::of($products);
     }
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $content): array
+    public static function parseProductPage(string $content): ParsedProduct
     {
         $item = self::map(json_decode($content, true));
         if (!isset($item['handle'])) {
-            return [
+            return new ParsedProduct([
                 'title' => null,
                 'is_book_product' => false,
                 'book_score' => 0,
@@ -114,7 +104,7 @@ final class Parser implements DiscoveryParser, ProductParser, ScanUrlRewriter, S
                     'key' => self::REASON_API_ERROR,
                     'points' => 0,
                 ]],
-            ];
+            ]);
         }
 
         $variant = self::map(self::map($item['variants'] ?? null)[0] ?? null);
@@ -128,12 +118,12 @@ final class Parser implements DiscoveryParser, ProductParser, ScanUrlRewriter, S
         ];
         $classification = BookClassifier::classify($data);
 
-        return [
+        return new ParsedProduct([
             ...$data,
             'is_book_product' => $data['type'] !== self::NON_BOOK,
             'book_score' => $classification['score'],
             'book_score_reasons' => $classification['reasons'],
-        ];
+        ]);
     }
 
     /**

@@ -50,7 +50,7 @@ final class ImportCanonicalBook extends Command
 
             return self::FAILURE;
         }
-        $this->info(sprintf('books id=%d  %s', $book['id'], $book['title']));
+        $this->info(sprintf('books id=%d  %s', $book->id, $book->title));
 
         return self::SUCCESS;
     }

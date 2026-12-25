@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Crawler;
 
-use App\Repositories\DiscoveredUrlRepository;
+use App\Services\Crawler\DiscoveredUrlService;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +16,7 @@ final class DiscoveredUrlFailureTest extends TestCase
 {
     private static bool $booted = false;
     private int $shopId;
-    private DiscoveredUrlRepository $urls;
+    private DiscoveredUrlService $urls;
 
     protected function setUp(): void
     {
@@ -25,7 +25,7 @@ final class DiscoveredUrlFailureTest extends TestCase
             self::$booted = true;
         }
         DB::beginTransaction();
-        $this->urls = new DiscoveredUrlRepository();
+        $this->urls = new DiscoveredUrlService();
         $this->shopId = DB::table('shops')->insertGetId([
             'name' => 'fail-count-test',
             'base_url' => 'https://fail.test',

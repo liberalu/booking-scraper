@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Parsers\Vaga;
 
 use App\Books\BookClassifier;
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
+use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Parsers\StatesOriginalPrice;
@@ -15,9 +16,6 @@ use DOMNode;
 use DOMXPath;
 use Symfony\Component\DomCrawler\Crawler;
 
-/**
- * @phpstan-import-type ParsedItem from CrawlerTypes
- */
 final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPrice
 {
     private const string CARD_PRICE = '/class="price(?:\s+[a-z-]+)*"[^>]*>\s*([0-9,]+)€/u';
@@ -62,10 +60,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         return $urls;
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseCategoryPage(string $html): array
+    public static function parseCategoryPage(string $html): ParsedListing
     {
         // One invalid byte would make every /u pattern below match nothing.
         $html = mb_scrub($html, 'UTF-8');
@@ -95,16 +90,10 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             $total = (int) $m[1];
         }
 
-        return [
-            'products' => $products,
-            'total' => $total,
-        ];
+        return ParsedListing::of($products, $total);
     }
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $html): array
+    public static function parseProductPage(string $html): ParsedProduct
     {
         $html = mb_scrub($html, 'UTF-8');
         $data = [
@@ -252,7 +241,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         $data['book_score_reasons'] = $classification['reasons'];
         $data['type'] = BookClassifier::inferType($data);
 
-        return $data;
+        return new ParsedProduct($data);
     }
 
     public static function sanitizeDescriptionHtml(string $markup): string

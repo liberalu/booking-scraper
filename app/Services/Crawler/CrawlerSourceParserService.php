@@ -33,9 +33,9 @@ final readonly class CrawlerSourceParserService
         [$source, $resolvedKind] = $this->source($shop, $url, $file, $kind, $userAgent);
 
         return match ($resolvedKind) {
-            'product' => $parser::parseProductPage($source),
+            'product' => $parser::parseProductPage($source)->fields,
             'category' => is_subclass_of($parser, DiscoveryParser::class)
-                ? $parser::parseCategoryPage($source)
+                ? $parser::parseCategoryPage($source)->toArray()
                 : throw new RuntimeException("{$shop} does not support category parsing"),
             'sitemap' => is_subclass_of($parser, DiscoveryParser::class)
                 ? $parser::parseSitemapUrls($source)

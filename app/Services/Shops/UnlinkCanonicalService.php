@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Shops;
 
+use App\DTO\Result\UnlinkedListing;
 use App\Models\ShopBook;
 use App\Repositories\ShopBookRepository;
 
@@ -14,27 +15,13 @@ final readonly class UnlinkCanonicalService
     ) {
     }
 
-    /**
-     * @return array{shop_book_id: int, previous_book_id: int|null, changed: bool}
-     */
-    public function unlink(ShopBook $shopBook): array
+    public function unlink(ShopBook $shopBook): UnlinkedListing
     {
-        $shopBookId = $shopBook->id;
         $previous = $shopBook->book_id;
-        if ($previous === null) {
-            return [
-                'shop_book_id' => $shopBookId,
-                'previous_book_id' => null,
-                'changed' => false,
-            ];
+        if ($previous !== null) {
+            $this->shopBooks->unlinkCanonical($shopBook);
         }
 
-        $this->shopBooks->unlinkCanonical($shopBook);
-
-        return [
-            'shop_book_id' => $shopBookId,
-            'previous_book_id' => $previous,
-            'changed' => true,
-        ];
+        return new UnlinkedListing($shopBook->id, $previous);
     }
 }

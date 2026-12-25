@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Books;
 
 use App\DTO\Request\BookUpdateInput;
+use App\DTO\Result\SavedBook;
 use App\Exceptions\ActionFailed;
 use App\Models\Book;
 use App\Repositories\BookRepository;
@@ -17,10 +18,7 @@ final readonly class UpdateBookService
     ) {
     }
 
-    /**
-     * @return array{id: int, title: string}
-     */
-    public function update(Book $book, BookUpdateInput $input): array
+    public function update(Book $book, BookUpdateInput $input): SavedBook
     {
         $current = $this->books->isbns($book->id);
         $isbns = [];
@@ -55,9 +53,6 @@ final readonly class UpdateBookService
             $input->year,
         );
 
-        return [
-            'id' => $book->id,
-            'title' => $title,
-        ];
+        return new SavedBook($book->id, $title);
     }
 }

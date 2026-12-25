@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Books;
 
 use App\DTO\Request\BookListingInput;
+use App\DTO\Result\LinkedListing;
 use App\Exceptions\ActionFailed;
 use App\Models\Book;
 use App\Models\ShopBook;
@@ -20,10 +21,7 @@ final readonly class LinkListingService
     ) {
     }
 
-    /**
-     * @return array{shop_book_id: int, book_id: int, shop: string, changed: bool}
-     */
-    public function link(Book $book, BookListingInput $input): array
+    public function link(Book $book, BookListingInput $input): LinkedListing
     {
         $listing = $this->shopBooks->findByAnyUrl($input->url);
         if (!$listing instanceof ShopBook) {
@@ -54,11 +52,6 @@ final readonly class LinkListingService
             $this->shopBooks->linkCanonical($listing, $book->id);
         }
 
-        return [
-            'shop_book_id' => $listing->id,
-            'book_id' => $book->id,
-            'shop' => $listing->shop->name,
-            'changed' => $changed,
-        ];
+        return new LinkedListing($listing->id, $book->id, $listing->shop->name, $changed);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Books;
 
 use App\DTO\Request\BookStoreInput;
+use App\DTO\Result\SavedBook;
 use App\Exceptions\ActionFailed;
 use App\Repositories\BookRepository;
 use App\Support\Isbn;
@@ -16,10 +17,7 @@ final readonly class CreateBookService
     ) {
     }
 
-    /**
-     * @return array{id: int, title: string}
-     */
-    public function create(BookStoreInput $input): array
+    public function create(BookStoreInput $input): SavedBook
     {
         $title = trim($input->title);
         if ($title === '') {
@@ -59,9 +57,6 @@ final readonly class CreateBookService
             $input->year,
         );
 
-        return [
-            'id' => $bookId,
-            'title' => $title,
-        ];
+        return new SavedBook($bookId, $title);
     }
 }

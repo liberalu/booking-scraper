@@ -18,7 +18,7 @@ final class PegasasParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'pegasas_graphql',
-            Parser::parseCategoryPage(self::fixture('pegasas_graphql_category.json')),
+            Parser::parseCategoryPage(self::fixture('pegasas_graphql_category.json'))->toArray(),
         );
     }
 
@@ -26,7 +26,7 @@ final class PegasasParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'pegasas_lupasearch',
-            Parser::parseLupasearchResponse(self::fixture('pegasas_lupasearch_page1.json')),
+            Parser::parseLupasearchResponse(self::fixture('pegasas_lupasearch_page1.json'))->toArray(),
         );
     }
 
@@ -34,7 +34,7 @@ final class PegasasParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'pegasas_product',
-            Parser::parseProductPage(self::fixture('pegasas_graphql_category.json')),
+            Parser::parseProductPage(self::fixture('pegasas_graphql_category.json'))->fields,
         );
     }
 
@@ -54,7 +54,7 @@ final class PegasasParserDifferentialTest extends TestCase
     public function testANonJsonBodyIsTreatedAsThePwaShell(): void
     {
 
-        $result = Parser::parseProductPage('<!doctype html><html><div id="root"></div></html>');
+        $result = Parser::parseProductPage('<!doctype html><html><div id="root"></div></html>')->fields;
 
         self::assertNull($result['title']);
         self::assertFalse($result['is_book_product']);
@@ -71,7 +71,7 @@ final class PegasasParserDifferentialTest extends TestCase
     public function testAnEmptyGraphqlMatchIsReportedDistinctly(): void
     {
 
-        $result = Parser::parseProductPage('{"data":{"products":{"items":[]}}}');
+        $result = Parser::parseProductPage('{"data":{"products":{"items":[]}}}')->fields;
 
         self::assertSame(
             [[
@@ -106,7 +106,7 @@ final class PegasasParserDifferentialTest extends TestCase
                     'category_ids' => [9920, 9922],
                 ],
             ],
-        ]));
+        ]))->toArray();
         $graphql = Parser::parseCategoryPage((string) json_encode([
             'data' => [
                 'products' => [
@@ -121,7 +121,7 @@ final class PegasasParserDifferentialTest extends TestCase
                     ],
                 ],
             ],
-        ]));
+        ]))->toArray();
 
         self::assertSame($kept ? ['audio'] : [], array_column($listed['products'], 'type'));
         self::assertSame($kept ? ['audio'] : [], array_column($graphql['products'], 'type'));
@@ -153,7 +153,7 @@ final class PegasasParserDifferentialTest extends TestCase
                     'category_ids' => [5107],
                 ],
             ],
-        ]));
+        ]))->toArray();
         $graphql = Parser::parseCategoryPage((string) json_encode([
             'data' => [
                 'products' => [
@@ -168,7 +168,7 @@ final class PegasasParserDifferentialTest extends TestCase
                     ],
                 ],
             ],
-        ]));
+        ]))->toArray();
 
         self::assertCount($kept ? 1 : 0, $listed['products']);
         self::assertCount($kept ? 1 : 0, $graphql['products']);

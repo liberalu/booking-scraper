@@ -13,7 +13,7 @@ final class ObuolysParserTest extends TestCase
 {
     public function testReadsTheListing(): void
     {
-        $listing = Parser::parseCategoryPage($this->fixture('products_page.json'));
+        $listing = Parser::parseCategoryPage($this->fixture('products_page.json'))->toArray();
 
         self::assertNull($listing['total']);
         self::assertCount(4, $listing['products']);
@@ -57,7 +57,7 @@ final class ObuolysParserTest extends TestCase
     #[DataProvider('unreadableListings')]
     public function testAnUnreadableListingIsEmpty(string $body): void
     {
-        self::assertSame([], Parser::parseCategoryPage($body)['products']);
+        self::assertSame([], Parser::parseCategoryPage($body)->toArray()['products']);
     }
 
     public static function unreadableListings(): Iterator
@@ -89,7 +89,7 @@ final class ObuolysParserTest extends TestCase
             ], [
                 'available' => true,
             ]],
-        ]));
+        ]))->fields;
 
         $this->assertFields([
             'title' => 'Knyga',
@@ -108,7 +108,7 @@ final class ObuolysParserTest extends TestCase
 
     public function testCardsAreNotABook(): void
     {
-        $parsed = Parser::parseProductPage('{"handle":"kortos","title":"Kortos","type":"Kortos","variants":[]}');
+        $parsed = Parser::parseProductPage('{"handle":"kortos","title":"Kortos","type":"Kortos","variants":[]}')->fields;
 
         self::assertFalse($parsed['is_book_product']);
         self::assertFalse($parsed['in_stock']);
@@ -117,7 +117,7 @@ final class ObuolysParserTest extends TestCase
 
     public function testAnUnreadableProductCountsAsAFailureNotAsANonBook(): void
     {
-        $reasons = Parser::parseProductPage('local_rate_limited')['book_score_reasons'];
+        $reasons = Parser::parseProductPage('local_rate_limited')->fields['book_score_reasons'];
 
         self::assertSame([[
             'key' => Parser::REASON_API_ERROR,

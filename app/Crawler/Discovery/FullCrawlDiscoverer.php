@@ -7,6 +7,7 @@ namespace App\Crawler\Discovery;
 use App\Crawler\CrawlerContext;
 use App\Crawler\CrawlItem;
 use App\Discovery\UrlSource;
+use App\DTO\ParsedProduct;
 use App\Support\UrlUtils;
 use Generator;
 use RoachPHP\Http\Request;
@@ -68,21 +69,21 @@ final readonly class FullCrawlDiscoverer implements Discoverer
     {
         $url = explode('?', $response->getRequest()->getUri())[0];
         if (!$this->options->includesUrl($url)) {
-            yield ParseResult::item(CrawlItem::nonProduct($url, self::FILTERED_PAGE));
+            yield ParseResult::item(CrawlItem::nonProduct($url, new ParsedProduct(self::FILTERED_PAGE)));
 
             return;
         }
 
         $parsed = $this->options->parser()::parseProductPage($response->getBody());
-        if (($parsed['is_book_product'] ?? false) !== true && ($parsed['title'] ?? null) === null) {
+        if (!$parsed->isBook() && $parsed->title() === null) {
             yield ParseResult::item(CrawlItem::nonProduct($url, $parsed));
 
             return;
         }
 
-        yield from $this->listing->emit([[
+        yield from $this->listing->emit([new ParsedProduct([
             'url' => $url,
-        ] + $parsed]);
+        ] + $parsed->fields)]);
     }
 
     /**

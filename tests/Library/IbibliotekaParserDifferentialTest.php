@@ -19,7 +19,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'ibiblioteka_search',
-            Parser::parseSearchResponse(self::fixture('search_response.json')),
+            Parser::parseSearchResponse(self::fixture('search_response.json'))->toArray(),
         );
     }
 
@@ -27,7 +27,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'ibiblioteka_translated',
-            Parser::parseProductPage(self::fixture('product_detail_translated.json')),
+            Parser::parseProductPage(self::fixture('product_detail_translated.json'))->fields,
             [
                 'language' => 'lietuvių',
                 'translated_from' => ['anglų'],
@@ -39,7 +39,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'ibiblioteka_audio',
-            Parser::parseProductPage(self::fixture('product_detail_audio.json')),
+            Parser::parseProductPage(self::fixture('product_detail_audio.json'))->fields,
             [
                 'language' => 'lietuvių',
             ],
@@ -63,15 +63,15 @@ final class IbibliotekaParserDifferentialTest extends TestCase
     {
 
         self::assertSame(
-            Parser::parseSearchResponse(self::fixture('search_response.json')),
-            Parser::parseCategoryPage(self::fixture('search_response.json')),
+            Parser::parseSearchResponse(self::fixture('search_response.json'))->toArray(),
+            Parser::parseCategoryPage(self::fixture('search_response.json'))->toArray(),
         );
     }
 
     public function testRecordsAreTaggedForTheCanonicalBranch(): void
     {
 
-        $result = Parser::parseProductPage(self::fixture('product_detail_translated.json'));
+        $result = Parser::parseProductPage(self::fixture('product_detail_translated.json'))->fields;
 
         self::assertSame('book', $result['_emit_as']);
         self::assertSame('ibiblioteka', $result['data_source']);
@@ -85,7 +85,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         $result = Parser::parseProductPage(json_encode([
             'publicationFormat' => 'ELECTRONIC',
             'allPhysicalAttributes' => '1 mp3 failas (9 val., 25 min.)',
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertSame('audio', $result['type']);
         self::assertNull($result['pages'], 'an audiobook must not carry a page count');
@@ -97,7 +97,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         $result = Parser::parseProductPage(json_encode([
             'publicationFormat' => 'ELECTRONIC',
             'allPhysicalAttributes' => '1 elektroninis failas',
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertSame('ebook', $result['type']);
     }
@@ -112,7 +112,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
             $result = Parser::parseProductPage(json_encode([
                 'publicationFormat' => 'PRINTED',
                 'allPhysicalAttributes' => $physical,
-            ], JSON_THROW_ON_ERROR));
+            ], JSON_THROW_ON_ERROR))->fields;
 
             self::assertSame($expectedType, $result['type']);
         }
@@ -123,7 +123,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         $result = Parser::parseProductPage(json_encode([
             'publicationFormat' => 'PRINTED',
             'allPhysicalAttributes' => '312 p. : iliustr. ; 21 cm',
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertSame(312, $result['pages']);
         self::assertSame('21 cm', $result['dimensions']);
@@ -140,7 +140,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
             ], [
                 'code' => 'C1B0000814702',
             ]],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertSame([
             'https://ibiblioteka.lt/metis-api/bibliographic-records/public/C1B0000814701',
@@ -156,7 +156,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
             'parts' => [[
                 'code' => 'ignored',
             ]],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertSame([], $result['_part_urls']);
     }
@@ -184,7 +184,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     ]],
                 ],
             ],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertSame([
             [
@@ -225,7 +225,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     ]],
                 ],
             ],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertSame([
             [
@@ -259,7 +259,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     ]],
                 ],
             ],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertCount(1, Typed::array($result['authors']));
     }
@@ -276,7 +276,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     ]],
                 ],
             ],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertSame([], $result['authors']);
     }
@@ -291,7 +291,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     'publicationView' => 'Vilnius : Alma littera, 2022',
                 ]],
             ],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->toArray();
 
         $product = $result['products'][0];
         self::assertSame(2022, $product['year']);
@@ -308,7 +308,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     'publicationView' => '2022',
                 ]],
             ],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->toArray();
 
         self::assertSame(2022, $result['products'][0]['year']);
         self::assertNull($result['products'][0]['publisher']);
@@ -329,7 +329,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                     ],
                 ],
             ],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->toArray();
 
         self::assertCount(1, $result['products']);
         self::assertStringEndsWith('/7', Typed::string($result['products'][0]['url']));
@@ -340,9 +340,9 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         self::assertSame([
             'products' => [],
             'total' => null,
-        ], Parser::parseSearchResponse('nope'));
+        ], Parser::parseSearchResponse('nope')->toArray());
 
-        $empty = Parser::parseProductPage('nope');
+        $empty = Parser::parseProductPage('nope')->fields;
         self::assertFalse($empty['is_book_product']);
         self::assertNull($empty['title']);
     }
@@ -362,7 +362,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                 'nameLt' => 'lietuvių',
                 'nameEn' => 'Lithuanian',
             ]],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertSame('lenkų', $parsed['language']);
         self::assertSame(['lietuvių'], $parsed['translated_from']);
@@ -382,7 +382,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                 'code' => 'LNB:DD+q;=BZ',
                 'titleLt' => 'Eragon (Eragonas). Jaunimo literatūra',
             ]],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertSame('prancūzų', $parsed['language']);
         self::assertSame(['prancūzų', 'anglų'], $parsed['languages']);
@@ -402,7 +402,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                 'code' => 'B',
                 'titleLt' => 'Antras',
             ]],
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertNull($parsed['work_code']);
         self::assertNull($parsed['work_title']);
@@ -414,7 +414,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
             'title' => 'T',
             'publicationFormat' => 'SOUND',
             'allPhysicalAttributes' => '1 mp3 failas (3 val., 4 min., 29 sek.) : stereo',
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertSame('audio', $parsed['type']);
         self::assertSame('3 val., 4 min., 29 sek.', $parsed['duration']);
@@ -428,7 +428,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
                 'title' => 'T',
                 'summary' => $summary,
             ], JSON_THROW_ON_ERROR),
-        )['description'];
+        )->fields['description'];
 
         self::assertSame("Pirma.\n\nAntra.", $describe(['Pirma.', '', 'Antra.']));
         self::assertSame('Tekstas.', $describe('Tekstas.'));
@@ -442,7 +442,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
             'title' => 'T',
             'publicationFormat' => 'PRINTED',
             'allPhysicalAttributes' => $extent,
-        ], JSON_THROW_ON_ERROR));
+        ], JSON_THROW_ON_ERROR))->fields;
 
         self::assertSame($pages, $parsed['pages']);
     }

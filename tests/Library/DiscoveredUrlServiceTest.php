@@ -9,6 +9,7 @@ use App\Models\ScrapeRun;
 use App\Models\Shop;
 use App\Models\ShopBook;
 use App\Repositories\DiscoveredUrlRepository;
+use App\Services\Crawler\DiscoveredUrlService;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -16,13 +17,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TestDatabase;
 
-final class DiscoveredUrlRepositoryTest extends TestCase
+final class DiscoveredUrlServiceTest extends TestCase
 {
     private const string URL = 'https://discovered-url-test.test/a';
 
     private int $shopId;
     private int $runId;
-    private DiscoveredUrlRepository $urls;
+    private DiscoveredUrlService $urls;
 
     protected function setUp(): void
     {
@@ -38,7 +39,7 @@ final class DiscoveredUrlRepositoryTest extends TestCase
             'phase' => 'scan',
             'status' => 'running',
         ])->id;
-        $this->urls = new DiscoveredUrlRepository();
+        $this->urls = new DiscoveredUrlService();
     }
 
     protected function tearDown(): void
@@ -115,7 +116,7 @@ final class DiscoveredUrlRepositoryTest extends TestCase
         $normalized = $this->openFailure(self::URL);
         $other = $this->openFailure(self::URL . 'bc');
 
-        self::assertSame(2, $this->urls->resolveOpenFailures($this->shopId, $raw));
+        self::assertSame(2, (new DiscoveredUrlRepository())->resolveOpenFailures($this->shopId, $raw));
         self::assertSame('resolved', $this->failureState($asFetched));
         self::assertSame('resolved', $this->failureState($normalized));
         self::assertSame('new', $this->failureState($other));

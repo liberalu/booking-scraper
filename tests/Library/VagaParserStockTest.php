@@ -16,11 +16,11 @@ final class VagaParserStockTest extends TestCase
     public function testAHiddenCartButtonMeansNotPurchasable(): void
     {
         $html = (string) file_get_contents(__DIR__ . '/../fixtures/vaga_product_page.html');
-        self::assertTrue(Parser::parseProductPage($html)['in_stock']);
+        self::assertTrue(Parser::parseProductPage($html)->fields['in_stock']);
 
         $hidden = str_replace('id="button-cart" class="btn btn-mega btn-lg "', 'id="button-cart" class="btn btn-mega btn-lg hidden"', $html);
         self::assertNotSame($html, $hidden);
 
-        self::assertFalse(Parser::parseProductPage($hidden)['in_stock']);
+        self::assertFalse(Parser::parseProductPage($hidden)->fields['in_stock']);
     }
 }

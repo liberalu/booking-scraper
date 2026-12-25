@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Library;
 
 use App\Models\Shop;
-use App\Repositories\DiscoveredUrlRepository;
+use App\Services\Crawler\DiscoveredUrlService;
 use App\Support\Database;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\Date;
@@ -61,7 +61,7 @@ final class DiscoveredUrlUnreachableTest extends TestCase
             'last_seen_at' => Date::now('UTC'),
             'shop_book_id' => $bookId,
         ]);
-        $urls = new DiscoveredUrlRepository();
+        $urls = new DiscoveredUrlService();
 
         $urls->markUnreachable($this->shopId, $url, 404);
         $urls->markUnreachable($this->shopId, $url, 404);
@@ -103,7 +103,7 @@ final class DiscoveredUrlUnreachableTest extends TestCase
             'last_seen_at' => Date::now('UTC'),
             'shop_book_id' => $bookId,
         ]);
-        $urls = new DiscoveredUrlRepository();
+        $urls = new DiscoveredUrlService();
 
         $urls->markNonProduct($this->shopId, $url);
         $urls->markNonProduct($this->shopId, $url);
@@ -170,7 +170,7 @@ final class DiscoveredUrlUnreachableTest extends TestCase
             'lifecycle_state' => 'new',
         ]);
 
-        $row = (new DiscoveredUrlRepository())->linkToShopBook($this->shopId, $url, $bookId);
+        $row = (new DiscoveredUrlService())->linkToShopBook($this->shopId, $url, $bookId);
 
         self::assertNotNull($row->last_checked_at);
         self::assertSame(200, $row->last_http_status);

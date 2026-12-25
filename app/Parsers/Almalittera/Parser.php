@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace App\Parsers\Almalittera;
 
 use App\Books\BookClassifier;
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
+use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Support\CoverType;
 
-/**
- * @phpstan-import-type ParsedItem from CrawlerTypes
- */
 final class Parser implements DiscoveryParser, ProductParser
 {
     private const string BASE_URL = 'https://almalittera.lt';
@@ -46,18 +44,12 @@ final class Parser implements DiscoveryParser, ProductParser
         return [];
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseCategoryPage(string $body): array
+    public static function parseCategoryPage(string $body): ParsedListing
     {
         $data = json_decode($body, true);
         $raw = is_array($data) ? ($data['products'] ?? null) : null;
         if (!is_array($raw)) {
-            return [
-                'products' => [],
-                'total' => null,
-            ];
+            return ParsedListing::of([]);
         }
 
         $products = [];
@@ -98,16 +90,10 @@ final class Parser implements DiscoveryParser, ProductParser
             ];
         }
 
-        return [
-            'products' => $products,
-            'total' => null,
-        ];
+        return ParsedListing::of($products);
     }
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $html): array
+    public static function parseProductPage(string $html): ParsedProduct
     {
         // One invalid byte would make every /u pattern below match nothing.
         $html = mb_scrub($html, 'UTF-8');
@@ -266,7 +252,7 @@ final class Parser implements DiscoveryParser, ProductParser
             $data['type'] = 'non_book';
         }
 
-        return $data;
+        return new ParsedProduct($data);
     }
 
     public static function bookTypeFromShopify(mixed $productType, mixed $tags): string

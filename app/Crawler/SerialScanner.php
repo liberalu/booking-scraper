@@ -4,213 +4,96 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
-use App\Repositories\CanonicalBookRepository;
-use App\Repositories\CrawlerQueueRepository;
-use App\Repositories\DiscoveredUrlRepository;
-use App\Runs\FailureReason;
-use App\Runs\ProgressReporter;
+use App\DTO\FetchedPage;
 use App\Support\Config;
-use App\Support\ParserRegistry;
-use Illuminate\Support\Sleep;
-use RuntimeException;
+use RoachPHP\ItemPipeline\Item;
 use Throwable;
 
+/**
+ * ScanSpider for a shop behind FlareSolverr: the same verdicts, one page at a time.
+ *
+ * @phpstan-import-type Tally from CrawlerTypes
+ */
 final readonly class SerialScanner
 {
+    private const int TOO_MANY_REQUESTS = 429;
+
+    /**
+     * Cloudflare's rate limiter answers this with a 200.
+     */
+    private const string RATE_LIMITED_BODY = 'local_rate_limited';
+
+    private ProductPage $page;
+    private PersistItemProcessor $persistence;
+
     public function __construct(
-        private string $shop,
         private Config $config,
-        private Persister $persister,
-        private int $shopId,
-        private ?int $runId,
-        private ?Watchdog $watchdog = null,
-        private CanonicalBookRepository $canonical = new CanonicalBookRepository(),
-        private ProgressReporter $progress = new ProgressReporter(),
-        private CrawlerQueueRepository $queue = new CrawlerQueueRepository(),
-        private DiscoveredUrlRepository $urls = new DiscoveredUrlRepository(),
-        private IssueBuffer $issues = new IssueBuffer(),
+        private CrawlerContext $crawler,
         private ?FlareSolverr $flareSolverr = null,
     ) {
+        $this->page = new ProductPage($config->name, $config->baseUrl(), $crawler);
+        $this->persistence = new PersistItemProcessor($crawler);
     }
 
     /**
      * @param  iterable<string>  $urls
-     * @return array{added: int, updated: int, canonical: int, non_product: int, failed: int}
+     * @return Tally
      */
     public function run(iterable $urls): array
     {
-        $fsConfig = $this->config->flaresolverr();
-        if ($fsConfig === null) {
-            throw new RuntimeException("shop {$this->shop} has no [flaresolverr] block");
-        }
-
-        $flareSolverr = $this->flareSolverr ?? new FlareSolverr(
-            $fsConfig['endpoint'],
-            $fsConfig['max_timeout_ms'],
-            $fsConfig['session_ttl_minutes'],
-        );
-
-        $parser = ParserRegistry::for($this->shop);
-        $tally = [
-            'added' => 0,
-            'updated' => 0,
-            'canonical' => 0,
-            'non_product' => 0,
-            'failed' => 0,
-        ];
-        $delaySeconds = $this->config->downloadDelay();
-        if ($this->shop === 'almalittera') {
-            $delaySeconds = max($delaySeconds, 3.0);
-        }
-        $delayMicroseconds = (int) ($delaySeconds * 1_000_000);
-        $first = true;
+        $fetcher = new SerialFetcher($this->config, $this->crawler, $this->flareSolverr);
 
         try {
             foreach ($urls as $url) {
-                if (!$first && $delayMicroseconds > 0) {
-                    Sleep::usleep($delayMicroseconds);
-                }
-                $first = false;
-
-                $this->progress->tick($tally);
-                $this->claim($url);
-
-                try {
-                    $response = $flareSolverr->get($url);
-                } catch (Throwable $e) {
-                    $tally['failed']++;
-
-                    $this->watchdog?->recordActivity();
-                    fwrite(STDERR, sprintf("  fetch failed  %s  %s\n", $url, $e->getMessage()));
-                    $this->markFetchFailed($url, null, $e->getMessage());
-
-                    continue;
-                }
-
-                $this->watchdog?->recordActivity();
-
-                if ($this->shop === 'almalittera' && ($response['status'] === 429 || trim($response['body']) === 'local_rate_limited')) {
-                    $this->markFetchFailed($url, 429);
-
-                    throw new RuntimeException('HTTP 429 from Alma littera; scan stopped with the remaining queue intact', 429);
-                }
-
-                if ($response['status'] !== 200) {
-                    $tally['failed']++;
-                    fwrite(STDERR, sprintf("  HTTP %d  %s\n", $response['status'], $url));
-                    $this->markFetchFailed($url, $response['status']);
-
-                    continue;
-                }
-
-                $this->markDone($url, $response['status'], strlen($response['body']));
-                $parsed = $parser::parseProductPage($response['body']);
-
-                if (($parsed['is_book_product'] ?? false) !== true) {
-                    $this->markNonProduct($url, $parsed);
-                    $tally['non_product']++;
-
-                    continue;
-                }
-
-                $title = $parsed['title'] ?? null;
-                if (!is_string($title) || trim($title) === '') {
-                    $this->issues->add('missing_title', 'title', $url, 'product page parsed without a title');
-                    $tally['failed']++;
-
-                    continue;
-                }
-
-                if (($parsed['_emit_as'] ?? null) === 'book') {
-                    try {
-                        $this->canonical->upsert($parsed + [
-                            'source_url' => $url,
-                        ]);
-                        $tally['canonical']++;
-                    } catch (Throwable $e) {
-                        $tally['failed']++;
-                        $this->markPersistFailed($url, $e->getMessage());
-                    }
-
-                    continue;
-                }
-
-                try {
-                    ['result' => $result] = $this->persister->persist(
-                        $this->shopId,
-                        $url,
-                        $parsed,
-                        $this->runId,
-                    );
-                    $result->created ? $tally['added']++ : $tally['updated']++;
-                } catch (Throwable $e) {
-                    $tally['failed']++;
-                    $this->markPersistFailed($url, $e->getMessage());
-                }
+                $this->crawler->tick();
+                $this->scan($url, $fetcher);
             }
         } finally {
-
-            $flareSolverr->close();
+            $fetcher->close();
         }
 
-        return $tally;
+        return $this->crawler->tally();
     }
 
-    /**
-     * @param array<string, mixed> $parsed
-     */
-    private function markNonProduct(string $url, array $parsed): void
+    private function scan(string $url, SerialFetcher $fetcher): void
     {
-        $score = $parsed['book_score'] ?? 0;
-        $reasons = [];
-        foreach (is_array($parsed['book_score_reasons'] ?? null) ? $parsed['book_score_reasons'] : [] as $reason) {
-            if (is_array($reason) && is_string($reason['key'] ?? null) && is_int($reason['points'] ?? null)) {
-                $reasons[] = [
-                    'key' => $reason['key'],
-                    'points' => $reason['points'],
-                ];
-            }
-        }
+        $this->crawler->markSending($url);
 
         try {
-            $this->urls->markNonProduct($this->shopId, $url, $this->runId, is_int($score) ? $score : 0, $reasons);
+            $page = $fetcher->get($url);
         } catch (Throwable $throwable) {
-            fwrite(STDERR, sprintf("  classification failed  %s  %s\n", $url, $throwable->getMessage()));
+            $this->reject($url, null, $throwable->getMessage());
+
+            return;
+        }
+
+        if ($this->mustStop($page)) {
+            $this->crawler->markFetchFailed($url, self::TOO_MANY_REQUESTS);
+
+            throw new RateLimited("HTTP 429 from {$this->config->name}; scan stopped with the remaining queue intact");
+        }
+        if (!$page->isOk()) {
+            $this->reject($url, $page->status);
+
+            return;
+        }
+
+        $item = $this->page->judge($url, $url, $page->status, $page->body);
+        if ($item !== null) {
+            $this->persistence->processItem(new Item($item));
         }
     }
 
-    private function claim(string $url): void
+    private function reject(string $url, ?int $httpStatus, ?string $detail = null): void
     {
-        if ($this->runId !== null) {
-            $this->queue->claim($this->runId, [$url]);
-        }
+        $this->crawler->increment(CrawlCounter::Failed);
+        fwrite(STDERR, sprintf("  fetch failed  %s  %s\n", $url, $detail ?? "HTTP {$httpStatus}"));
+        $this->crawler->markFetchFailed($url, $httpStatus, $detail);
     }
 
-    private function markDone(string $url, int $httpStatus, int $responseBytes): void
+    private function mustStop(FetchedPage $page): bool
     {
-        if ($this->runId !== null) {
-            $this->queue->markDone($this->runId, $url, $httpStatus, $responseBytes);
-        }
-    }
-
-    private function markFetchFailed(string $url, ?int $httpStatus = null, ?string $detail = null): void
-    {
-        if ($this->runId !== null) {
-            $this->queue->markFailed($this->runId, $url, FailureReason::fetch($httpStatus), $httpStatus, $detail);
-        }
-
-        try {
-            $this->urls->recordFetchFailure($this->shopId, $url, $httpStatus, $this->runId);
-        } catch (Throwable $throwable) {
-            fwrite(STDERR, sprintf("  failure count update failed  %s  %s\n", $url, $throwable->getMessage()));
-        }
-    }
-
-    private function markPersistFailed(string $url, string $detail): void
-    {
-        fwrite(STDERR, sprintf("  persist failed  %s  %s\n", $url, $detail));
-        if ($this->runId !== null) {
-            $this->queue->markFailed($this->runId, $url, FailureReason::PERSIST_ERROR, detail: $detail);
-        }
+        return $this->config->flaresolverr()?->stopsOnRateLimit === true
+            && ($page->status === self::TOO_MANY_REQUESTS || trim($page->body) === self::RATE_LIMITED_BODY);
     }
 }

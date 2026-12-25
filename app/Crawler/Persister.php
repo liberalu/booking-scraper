@@ -8,9 +8,9 @@ use App\DTO\UpsertResult;
 use App\Issues\CrawlerIssueType;
 use App\Repositories\Contracts\CrawlerPersistenceRepositoryInterface;
 use App\Repositories\CrawlerPersistenceRepository;
-use App\Repositories\DiscoveredUrlRepository;
 use App\Repositories\ShopBookRepository;
 use App\Services\Books\ShopBookUpsertService;
+use App\Services\Crawler\DiscoveredUrlService;
 use InvalidArgumentException;
 
 /**
@@ -25,7 +25,7 @@ final readonly class Persister
     public function __construct(
         private ShopBookUpsertService $upserts = new ShopBookUpsertService(),
         private ShopBookRepository $shopBooks = new ShopBookRepository(),
-        private DiscoveredUrlRepository $urls = new DiscoveredUrlRepository(),
+        private DiscoveredUrlService $urls = new DiscoveredUrlService(),
         private CrawlerPersistenceRepositoryInterface $persistence = new CrawlerPersistenceRepository(),
         private ?array $attributeSchema = null,
         private IssueBuffer $issues = new IssueBuffer(),

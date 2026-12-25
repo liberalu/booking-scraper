@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Parsers\Tytoalba;
 
 use App\Books\BookClassifier;
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
+use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Parsers\StatesOriginalPrice;
@@ -16,8 +17,6 @@ use Symfony\Component\DomCrawler\Crawler;
 /**
  * The publisher's own shop on the Verskis platform: one product sitemap, and
  * product pages with JSON-LD and an attribute table.
- *
- * @phpstan-import-type ParsedItem from CrawlerTypes
  */
 final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPrice
 {
@@ -46,21 +45,12 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         );
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseCategoryPage(string $body): array
+    public static function parseCategoryPage(string $body): ParsedListing
     {
-        return [
-            'products' => [],
-            'total' => null,
-        ];
+        return ParsedListing::of([]);
     }
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $html): array
+    public static function parseProductPage(string $html): ParsedProduct
     {
         $page = new Crawler(mb_scrub($html, 'UTF-8'));
         $jsonLd = self::jsonLd($page);
@@ -112,13 +102,13 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         $classification = BookClassifier::classify($data);
         $isBook = $classification['is_book_product'] || in_array(self::BOOK_CATEGORY, $categories, true);
 
-        return [
+        return new ParsedProduct([
             ...$data,
             'is_book_product' => $isBook,
             'book_score' => $classification['score'],
             'book_score_reasons' => $classification['reasons'],
             'type' => $isBook ? 'book' : 'non_book',
-        ];
+        ]);
     }
 
     /**

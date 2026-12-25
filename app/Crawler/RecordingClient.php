@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
+use App\Issues\CrawlerIssueType;
 use GuzzleHttp\Exception\BadResponseException;
 use ReflectionClass;
 use RoachPHP\Http\ClientInterface;
@@ -30,13 +31,13 @@ final readonly class RecordingClient implements ClientInterface
                 $request = $exception->getRequest();
                 $detail = $this->detail($exception);
                 $this->issues->add(
-                    'discover_fetch_failed',
+                    CrawlerIssueType::DiscoverFetchFailed,
                     'url',
                     $request->getUri(),
                     $detail,
                 );
                 if ($this->context instanceof CrawlerContext) {
-                    $this->context->increment('failed');
+                    $this->context->increment(CrawlCounter::Failed);
                     $this->context->markFetchFailed(
                         ScanSpider::queuedUrl($request),
                         $this->httpStatus($exception),

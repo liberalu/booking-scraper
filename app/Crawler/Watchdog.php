@@ -313,8 +313,8 @@ final class Watchdog
         fwrite(STDERR, sprintf(
             "  watchdog: restarting — attempt %d, pid %s, log %s\n",
             $attempt,
-            $spawned['pid'] ?? '?',
-            $spawned['log'],
+            $spawned->pid ?? '?',
+            $spawned->log,
         ));
     }
 

@@ -4,15 +4,9 @@ declare(strict_types=1);
 
 namespace App\Parsers;
 
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
 
-/**
- * @phpstan-import-type DiscoveryResult from CrawlerTypes
- */
 interface IbibliotekaSearchParser
 {
-    /**
-     * @return DiscoveryResult
-     */
-    public static function parseSearchResponse(string $content): array;
+    public static function parseSearchResponse(string $content): ParsedListing;
 }

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Runs;
 
 use App\DTO\Request\RunMutationInput;
+use App\DTO\Result\AcknowledgedFailures;
+use App\DTO\Result\RunState;
 use App\Exceptions\ActionFailed;
 use App\Models\ScrapeRun;
 use App\Repositories\ScrapeRunRepository;
@@ -17,90 +19,45 @@ final readonly class RunMutationsService
     ) {
     }
 
-    /**
-     * @return array{run_id: int, status: string}
-     */
-    public function stop(ScrapeRun $run): array
+    public function stop(ScrapeRun $run): RunState
     {
-        $runId = $run->id;
-
-        if (in_array($run->status, RunStatus::WORKING, true)) {
-            $this->runs->requestStop($run);
-
-            return [
-                'run_id' => $runId,
-                'status' => RunStatus::Stopping->value,
-            ];
+        if (!in_array($run->status, RunStatus::WORKING, true)) {
+            return new RunState($run->id, $run->status);
         }
+        $this->runs->requestStop($run);
 
-        return [
-            'run_id' => $runId,
-            'status' => $run->status,
-        ];
+        return new RunState($run->id, RunStatus::Stopping->value);
     }
 
-    /**
-     * @return array{run_id: int, status: string}
-     */
-    public function pause(ScrapeRun $run): array
+    public function pause(ScrapeRun $run): RunState
     {
-        $runId = $run->id;
-        if ($run->status === RunStatus::Running->value) {
-            $this->runs->pause($run);
-
-            return [
-                'run_id' => $runId,
-                'status' => RunStatus::Paused->value,
-            ];
+        if ($run->status !== RunStatus::Running->value) {
+            return new RunState($run->id, $run->status);
         }
+        $this->runs->pause($run);
 
-        return [
-            'run_id' => $runId,
-            'status' => $run->status,
-        ];
+        return new RunState($run->id, RunStatus::Paused->value);
     }
 
-    /**
-     * @return array{run_id: int, status: string}
-     */
-    public function resume(ScrapeRun $run): array
+    public function resume(ScrapeRun $run): RunState
     {
-        $runId = $run->id;
-        if ($run->status === RunStatus::Paused->value) {
-            $this->runs->resume($run);
-
-            return [
-                'run_id' => $runId,
-                'status' => RunStatus::Running->value,
-            ];
+        if ($run->status !== RunStatus::Paused->value) {
+            return new RunState($run->id, $run->status);
         }
+        $this->runs->resume($run);
 
-        return [
-            'run_id' => $runId,
-            'status' => $run->status,
-        ];
+        return new RunState($run->id, RunStatus::Running->value);
     }
 
-    /**
-     * @return array{acknowledged: int, run_id: int, error_reason: string|null, http_status: int|null}
-     */
-    public function ackFailures(RunMutationInput $input, ScrapeRun $run): array
+    public function ackFailures(RunMutationInput $input, ScrapeRun $run): AcknowledgedFailures
     {
-        $runId = $run->id;
-        $errorReason = $input->errorReason;
-        $reasonIsNull = $input->errorReasonIsNull;
-        $httpStatus = $input->httpStatus;
-        $statusIsNull = $input->httpStatusIsNull;
-        $note = $input->note;
-
-        $status = $httpStatus;
         $matches = $this->runs->acknowledgeFailures(
             $run,
-            $errorReason,
-            $reasonIsNull,
-            $status,
-            $statusIsNull,
-            $note,
+            $input->errorReason,
+            $input->errorReasonIsNull,
+            $input->httpStatus,
+            $input->httpStatusIsNull,
+            $input->note,
         );
         if ($matches === 0) {
             throw ActionFailed::badRequest([
@@ -108,11 +65,11 @@ final readonly class RunMutationsService
             ]);
         }
 
-        return [
-            'acknowledged' => $matches,
-            'run_id' => $runId,
-            'error_reason' => $reasonIsNull || $errorReason === '' ? null : $errorReason,
-            'http_status' => $statusIsNull ? null : $httpStatus,
-        ];
+        return new AcknowledgedFailures(
+            count: $matches,
+            runId: $run->id,
+            errorReason: $input->errorReasonIsNull || $input->errorReason === '' ? null : $input->errorReason,
+            httpStatus: $input->httpStatusIsNull ? null : $input->httpStatus,
+        );
     }
 }

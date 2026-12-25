@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Repositories\CanonicalBookRepository;
+use App\Services\Books\CanonicalBookUpsertService;
 use App\Services\Books\ShopBookUpsertService;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
@@ -119,7 +119,7 @@ final class BookEditingTest extends TestCase
 
     private function book(string $code, string $isbn): int
     {
-        return (new CanonicalBookRepository())->upsert([
+        return (new CanonicalBookUpsertService())->upsert([
             'title' => 'Giria',
             'libis_code' => $code,
             'isbns' => [$isbn],

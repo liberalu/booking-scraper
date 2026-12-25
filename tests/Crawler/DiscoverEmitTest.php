@@ -9,7 +9,9 @@ use App\Crawler\DiscoverSpider;
 use App\Crawler\Discovery\DiscoverOptions;
 use App\Crawler\Discovery\ListingPage;
 use App\Crawler\SpiderContext;
+use App\Discovery\GraphQlUrls;
 use App\Discovery\IbibliotekaApiUrls;
+use App\DTO\ParsedListing;
 use App\Support\Config;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Iterator;
@@ -80,6 +82,51 @@ final class DiscoverEmitTest extends TestCase
             'url' => 'https://vaga.lt/x',
             'title' => 'T',
         ]];
+    }
+
+    public function testASoldOutBookWithoutAPriceIsKeptOnlyWhereSoldOutIsAccepted(): void
+    {
+        $products = ParsedListing::of([[
+            'url' => 'https://vaga.lt/isparduota',
+            'title' => 'Išparduota knyga',
+            'price' => null,
+            'in_stock' => false,
+            'properties' => [
+                'availability_text' => 'Išparduota',
+            ],
+        ]])->products;
+        $accepting = new ListingPage($this->options(), new CrawlerContext(), acceptsSoldOut: true);
+        $strict = new ListingPage($this->options(), new CrawlerContext());
+
+        self::assertCount(2, iterator_to_array($accepting->items($products), false));
+        self::assertCount(1, iterator_to_array($strict->items($products), false));
+    }
+
+    public function testPegasasGraphQlLeavesThePriceToTheSearchIndex(): void
+    {
+        $url = GraphQlUrls::buildPageUrl('https://www.pegasas.lt', ['5107'], 50, 1);
+        $spider = $this->spider([
+            'shop' => 'pegasas',
+            'strategy' => 'graphql',
+            'base_url' => 'https://www.pegasas.lt',
+            'page_size' => 50,
+        ]);
+        $body = (string) file_get_contents(__DIR__ . '/../fixtures/pegasas_graphql_category.json');
+        $response = new Response(new PsrResponse(200, [], $body), new Request('GET', $url, $spider->parse(...)));
+
+        $books = [];
+        foreach ($spider->parse($response) as $result) {
+            $value = $result->value();
+            if ($value instanceof ItemInterface && $value->get('kind') === 'book') {
+                $books[] = Typed::map($value->get('parsed'));
+            }
+        }
+
+        self::assertNotEmpty($books);
+        foreach ($books as $book) {
+            self::assertArrayNotHasKey('price', $book);
+            self::assertTrue($book['_price_left_out'] ?? null);
+        }
     }
 
     public function testKnownNonBookRecordsTheUrlButNeverABookRow(): void
@@ -369,7 +416,7 @@ final class DiscoverEmitTest extends TestCase
     private function emit(array $products): array
     {
         $out = [];
-        foreach ((new ListingPage($this->options(), new CrawlerContext()))->emit($products) as $result) {
+        foreach ((new ListingPage($this->options(), new CrawlerContext()))->emit(ParsedListing::of($products)->products) as $result) {
             $value = $result->value();
             if ($value instanceof ItemInterface) {
                 $out[] = Typed::map($value->all());

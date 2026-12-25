@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\Book;
-use App\Repositories\CanonicalBookRepository;
 use App\Services\Books\BookDetailService;
+use App\Services\Books\CanonicalBookUpsertService;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\FixtureDatabase;
@@ -32,7 +32,7 @@ final class BookDetailLibraryFieldsTest extends TestCase
         DB::beginTransaction();
 
         try {
-            $id = (new CanonicalBookRepository())->upsert([
+            $id = (new CanonicalBookUpsertService())->upsert([
                 'title' => 'Eragonas',
                 'libis_code' => 'TEST-DETAIL-1',
                 'languages' => ['prancūzų', 'anglų'],

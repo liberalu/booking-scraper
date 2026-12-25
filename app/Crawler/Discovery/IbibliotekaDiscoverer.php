@@ -37,7 +37,7 @@ final readonly class IbibliotekaDiscoverer implements Discoverer
         if (!is_a($parser, IbibliotekaSearchParser::class, true)) {
             throw new RuntimeException("Parser {$parser} does not support iBiblioteka discovery.");
         }
-        $products = $parser::parseSearchResponse($response->getBody())['products'];
+        $products = $parser::parseSearchResponse($response->getBody())->products;
         if ($products === []) {
             $this->listing->reportEmpty($response);
 
@@ -45,8 +45,8 @@ final readonly class IbibliotekaDiscoverer implements Discoverer
         }
 
         foreach ($products as $product) {
-            $url = $product['url'] ?? null;
-            if (is_string($url) && $url !== '') {
+            $url = $product->url();
+            if ($url !== null) {
                 yield ParseResult::item(CrawlItem::url($url, UrlSource::Category));
             }
         }

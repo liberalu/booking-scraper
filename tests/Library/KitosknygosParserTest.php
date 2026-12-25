@@ -18,7 +18,7 @@ final class KitosknygosParserTest extends TestCase
     #[DataProvider('productPages')]
     public function testReadsAProductPage(string $page, array $expected): void
     {
-        $this->assertFields($expected, Parser::parseProductPage($this->fixture($page)));
+        $this->assertFields($expected, Parser::parseProductPage($this->fixture($page))->fields);
     }
 
     public static function productPages(): Iterator
@@ -59,7 +59,7 @@ final class KitosknygosParserTest extends TestCase
 
     public function testReadsTheListing(): void
     {
-        $listing = Parser::parseCategoryPage($this->fixture('category_page.html'));
+        $listing = Parser::parseCategoryPage($this->fixture('category_page.html'))->toArray();
 
         self::assertNull($listing['total']);
         self::assertSame([
@@ -80,7 +80,7 @@ final class KitosknygosParserTest extends TestCase
 
     public function testAPageWithoutABookIsNotABook(): void
     {
-        $parsed = Parser::parseProductPage('<html><body>404</body></html>');
+        $parsed = Parser::parseProductPage('<html><body>404</body></html>')->fields;
 
         self::assertNull($parsed['title']);
         self::assertNull($parsed['description']);

@@ -165,9 +165,9 @@ final class ScheduleRuns extends Command
 
                 $this->firedAt[$job->id] = $dueAt->getTimestamp();
                 $fired++;
-                $pid = $result['pid'];
+                $pid = $result->pid;
                 $pidLabel = $pid === null ? 'unknown' : (string) $pid;
-                $this->line("  pid={$pidLabel} log={$result['log']}");
+                $this->line("  pid={$pidLabel} log={$result->log}");
                 if ($pid !== null) {
                     $this->awaitRunRegistration($job, $pid);
                 }

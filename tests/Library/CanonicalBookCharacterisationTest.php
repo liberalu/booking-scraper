@@ -6,7 +6,7 @@ namespace Tests\Library;
 
 use App\Casts\PostgresTextArray;
 use App\Parsers\Ibiblioteka\Parser;
-use App\Repositories\CanonicalBookRepository;
+use App\Services\Books\CanonicalBookUpsertService;
 use App\Support\Database;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
@@ -41,7 +41,7 @@ final class CanonicalBookCharacterisationTest extends TestCase
                 $path = self::FIXTURES . '/' . $record['fixture'];
                 self::assertFileExists($path, "missing frozen record: {$record['fixture']}");
 
-                $parsed = Parser::parseProductPage((string) file_get_contents($path));
+                $parsed = Parser::parseProductPage((string) file_get_contents($path))->fields;
                 self::assertSame(
                     'book',
                     $parsed['_emit_as'] ?? null,
@@ -50,7 +50,7 @@ final class CanonicalBookCharacterisationTest extends TestCase
                 );
                 $parsed['source_url'] = $record['url'];
 
-                (new CanonicalBookRepository())->upsert($parsed);
+                (new CanonicalBookUpsertService())->upsert($parsed);
             }
 
             self::assertEquals($golden['expected'], $this->snapshot($urls));
@@ -76,9 +76,9 @@ final class CanonicalBookCharacterisationTest extends TestCase
                 foreach ($golden['records'] as $record) {
                     $parsed = Parser::parseProductPage(
                         (string) file_get_contents(self::FIXTURES . '/' . $record['fixture']),
-                    );
+                    )->fields;
                     $parsed['source_url'] = $record['url'];
-                    (new CanonicalBookRepository())->upsert($parsed);
+                    (new CanonicalBookUpsertService())->upsert($parsed);
                 }
             }
 

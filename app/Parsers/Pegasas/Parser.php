@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Parsers\Pegasas;
 
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
+use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\LupaSearchParser;
 use App\Parsers\PricedByListing;
@@ -16,9 +17,7 @@ use Illuminate\Support\Str;
 use Normalizer;
 
 /**
- * @phpstan-import-type ParsedItem from CrawlerTypes
- *
- * @phpstan-type ParsedProduct array{
+ * @phpstan-type MagentoProduct array{
  *     url: string,
  *     title: string|null,
  *     author: string|null,
@@ -74,17 +73,11 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
         return [];
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseCategoryPage(string $body): array
+    public static function parseCategoryPage(string $body): ParsedListing
     {
         $data = json_decode($body, true);
         if (!is_array($data)) {
-            return [
-                'products' => [],
-                'total' => null,
-            ];
+            return ParsedListing::of([]);
         }
 
         $dataNode = self::map($data['data'] ?? null);
@@ -100,23 +93,14 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
             }
         }
 
-        return [
-            'products' => $products,
-            'total' => $total,
-        ];
+        return ParsedListing::of($products, $total);
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseLupasearchResponse(string $body): array
+    public static function parseLupasearchResponse(string $body): ParsedListing
     {
         $data = json_decode($body, true);
         if (!is_array($data)) {
-            return [
-                'products' => [],
-                'total' => 0,
-            ];
+            return ParsedListing::of([], 0);
         }
 
         $products = [];
@@ -127,16 +111,10 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
             }
         }
 
-        return [
-            'products' => $products,
-            'total' => self::integer($data['total'] ?? null) ?? 0,
-        ];
+        return ParsedListing::of($products, self::integer($data['total'] ?? null) ?? 0);
     }
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $body): array
+    public static function parseProductPage(string $body): ParsedProduct
     {
         $data = json_decode($body, true);
         if (!is_array($data)) {
@@ -160,7 +138,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
 
         $properties = $product['properties'] ?? [];
 
-        return [
+        return new ParsedProduct([
             'title' => $product['title'],
             'description' => $product['description'],
             'price' => $product['price'],
@@ -190,7 +168,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
             'planned_availability_date' => null,
             'rating' => null,
             'review_count' => null,
-        ];
+        ]);
     }
 
     /**
@@ -283,7 +261,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
 
     /**
      * @param  array<string, mixed>  $item
-     * @return ParsedProduct|null
+     * @return MagentoProduct|null
      */
     private static function graphqlItemToProduct(array $item): ?array
     {
@@ -438,7 +416,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
 
     /**
      * @param  array<string, mixed>  $item
-     * @return ParsedProduct|null
+     * @return MagentoProduct|null
      */
     private static function lupasearchItemToProduct(array $item): ?array
     {
@@ -684,12 +662,9 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
         return preg_replace('/\p{Mn}/u', '', $nfd === false ? $lower : $nfd) ?? $lower;
     }
 
-    /**
-     * @return ParsedItem
-     */
-    private static function emptyProductPage(string $reasonKey): array
+    private static function emptyProductPage(string $reasonKey): ParsedProduct
     {
-        return [
+        return new ParsedProduct([
             'title' => null,
             'description' => null,
             'price' => null,
@@ -719,7 +694,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
             'planned_availability_date' => null,
             'rating' => null,
             'review_count' => null,
-        ];
+        ]);
     }
 
     /**

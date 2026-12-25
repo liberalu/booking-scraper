@@ -69,7 +69,7 @@ final class PersistItemProcessor implements ItemProcessorInterface
 
     private function markNonProduct(string $url, ItemInterface $item): void
     {
-        $this->context->urls()->markNonProduct(
+        $this->context->verdicts()->markNonProduct(
             $this->context->shopId(),
             $url,
             $this->context->runId(),
@@ -87,7 +87,7 @@ final class PersistItemProcessor implements ItemProcessorInterface
 
         $parsed['source_url'] = $url;
         $this->context->canonical()->upsert($parsed);
-        $this->context->urls()->markCanonical($this->context->shopId(), $url, $this->context->runId());
+        $this->context->verdicts()->markCanonical($this->context->shopId(), $url, $this->context->runId());
         $this->context->increment(CrawlCounter::Canonical);
     }
 
@@ -105,7 +105,7 @@ final class PersistItemProcessor implements ItemProcessorInterface
     private function markUnreachable(string $url, ItemInterface $item): void
     {
         $httpStatus = $this->integer($item->get('http_status', 0), 0);
-        $this->context->urls()->markUnreachable(
+        $this->context->verdicts()->markUnreachable(
             $this->context->shopId(),
             $url,
             $httpStatus,

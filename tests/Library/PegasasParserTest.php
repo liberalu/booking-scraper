@@ -19,7 +19,7 @@ final class PegasasParserTest extends TestCase
     {
         $page = Parser::parseCategoryPage($this->graphqlBody([$item, [
             'url_key' => 'knyga-1',
-        ]]));
+        ]]))->toArray();
 
         self::assertSame(['https://www.pegasas.lt/knyga-1'], array_column($page['products'], 'url'));
     }
@@ -196,7 +196,7 @@ final class PegasasParserTest extends TestCase
     #[DataProvider('languages')]
     public function testOnlyLithuanianEditionsAreKept(array $labels, bool $kept): void
     {
-        $page = Parser::parseProductPage($this->graphqlBody([$this->labelled($labels)]));
+        $page = Parser::parseProductPage($this->graphqlBody([$this->labelled($labels)]))->fields;
 
         self::assertSame(
             $kept ? 'graphql_sku_match' : 'graphql_non_lt_filtered',
@@ -450,7 +450,7 @@ final class PegasasParserTest extends TestCase
     #[DataProvider('lupasearchFields')]
     public function testLupasearchField(array $item, string $field, mixed $expected): void
     {
-        $products = Parser::parseLupasearchResponse($this->lupasearchBody($item))['products'];
+        $products = Parser::parseLupasearchResponse($this->lupasearchBody($item))->toArray()['products'];
 
         self::assertCount(1, $products);
         self::assertSame($expected, $products[0][$field]);
@@ -566,7 +566,7 @@ final class PegasasParserTest extends TestCase
     {
         $listed = Parser::parseLupasearchResponse($this->lupasearchBody([
             'category_ids' => $categoryIds,
-        ]));
+        ]))->toArray();
 
         self::assertSame([], $listed['products']);
     }
@@ -583,7 +583,7 @@ final class PegasasParserTest extends TestCase
     #[DataProvider('lupasearchTotals')]
     public function testLupasearchTotal(string $body, int $expected): void
     {
-        self::assertSame($expected, Parser::parseLupasearchResponse($body)['total']);
+        self::assertSame($expected, Parser::parseLupasearchResponse($body)->toArray()['total']);
     }
 
     /**
@@ -664,7 +664,7 @@ final class PegasasParserTest extends TestCase
 
     public function testAPageWithoutDataScoresZero(): void
     {
-        $page = Parser::parseProductPage('');
+        $page = Parser::parseProductPage('')->fields;
 
         self::assertSame(0, $page['book_score']);
         self::assertSame([
@@ -723,7 +723,7 @@ final class PegasasParserTest extends TestCase
         $products = Parser::parseCategoryPage($this->graphqlBody([[
             'url_key' => 'knyga-1',
             ...$item,
-        ]]))['products'];
+        ]]))->toArray()['products'];
 
         self::assertCount(1, $products);
 

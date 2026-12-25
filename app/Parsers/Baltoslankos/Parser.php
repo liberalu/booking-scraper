@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Parsers\Baltoslankos;
 
 use App\Books\BookClassifier;
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
+use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Support\CoverType;
@@ -15,8 +16,6 @@ use App\Support\Isbn;
  * Sylius shop behind a Nuxt storefront: listings come from its JSON API, in the
  * hydra form it answers with when a request names no Accept header; product
  * pages carry JSON-LD, a specification table and the Nuxt state.
- *
- * @phpstan-import-type ParsedItem from CrawlerTypes
  */
 final class Parser implements DiscoveryParser, ProductParser
 {
@@ -50,10 +49,7 @@ final class Parser implements DiscoveryParser, ProductParser
         return [];
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseCategoryPage(string $body): array
+    public static function parseCategoryPage(string $body): ParsedListing
     {
         $response = self::map(json_decode($body, true));
 
@@ -94,16 +90,10 @@ final class Parser implements DiscoveryParser, ProductParser
 
         $total = $response['hydra:totalItems'] ?? null;
 
-        return [
-            'products' => $products,
-            'total' => is_int($total) ? $total : null,
-        ];
+        return ParsedListing::of($products, is_int($total) ? $total : null);
     }
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $html): array
+    public static function parseProductPage(string $html): ParsedProduct
     {
         // One invalid byte would make every /u pattern below match nothing.
         $html = mb_scrub($html, 'UTF-8');
@@ -154,13 +144,13 @@ final class Parser implements DiscoveryParser, ProductParser
             ? $classification['is_book_product']
             : isset(self::BOOK_TYPES[$variantType]);
 
-        return [
+        return new ParsedProduct([
             ...$data,
             'is_book_product' => $isBook,
             'book_score' => $classification['score'],
             'book_score_reasons' => $classification['reasons'],
             'type' => $isBook ? self::BOOK_TYPES[$variantType] ?? 'book' : self::NON_BOOK,
-        ];
+        ]);
     }
 
     private static function format(?string $variantType, ?string $coverType): ?string

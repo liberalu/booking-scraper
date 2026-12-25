@@ -179,7 +179,7 @@ final class AlmalitteraParserTest extends TestCase
         self::assertSame('non_book', $listed['type']);
         self::assertTrue(BookClassifier::rejectsListing($listed));
 
-        $page = Parser::parseProductPage($this->page($title, $sku));
+        $page = Parser::parseProductPage($this->page($title, $sku))->fields;
         self::assertSame('non_book', $page['type']);
         self::assertFalse($page['is_book_product']);
         self::assertSame(7, $page['book_score']);
@@ -219,7 +219,7 @@ final class AlmalitteraParserTest extends TestCase
         ]]);
         self::assertSame('book', $listed['type']);
 
-        $page = Parser::parseProductPage($this->page($title, $sku));
+        $page = Parser::parseProductPage($this->page($title, $sku))->fields;
         self::assertSame('book', $page['type']);
         self::assertTrue($page['is_book_product']);
         self::assertNotContains('blocked_goods', array_column(Typed::array($page['book_score_reasons'] ?? null), 'key'));
@@ -297,7 +297,7 @@ final class AlmalitteraParserTest extends TestCase
                 'rating' => null,
                 'review_count' => null,
             ],
-            Parser::parseProductPage('<html><body></body></html>'),
+            Parser::parseProductPage('<html><body></body></html>')->fields,
         );
     }
 
@@ -307,7 +307,7 @@ final class AlmalitteraParserTest extends TestCase
     #[DataProvider('structuredData')]
     public function testReadsStructuredData(string $html, array $expected): void
     {
-        $this->assertFields($expected, Parser::parseProductPage($html));
+        $this->assertFields($expected, Parser::parseProductPage($html)->fields);
     }
 
     public static function structuredData(): Iterator
@@ -539,7 +539,7 @@ final class AlmalitteraParserTest extends TestCase
     #[DataProvider('specTables')]
     public function testReadsTheSpecTable(array $specs, array $expected): void
     {
-        $this->assertFields($expected, Parser::parseProductPage(self::specs($specs)));
+        $this->assertFields($expected, Parser::parseProductPage(self::specs($specs))->fields);
     }
 
     public static function specTables(): Iterator
@@ -610,7 +610,7 @@ final class AlmalitteraParserTest extends TestCase
     {
         return Parser::parseCategoryPage(json_encode([
             'products' => $products,
-        ], JSON_THROW_ON_ERROR))['products'];
+        ], JSON_THROW_ON_ERROR))->toArray()['products'];
     }
 
     /**

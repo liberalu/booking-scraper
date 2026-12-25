@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace App\Parsers\Ibiblioteka;
 
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
+use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\IbibliotekaSearchParser;
 use App\Parsers\ProductParser;
 use App\Parsers\ScanUrlRewriter;
 
-/**
- * @phpstan-import-type ParsedItem from CrawlerTypes
- */
 final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductParser, ScanUrlRewriter
 {
     private const string COVER_BASE = 'https://ibiblioteka.lt';
@@ -38,10 +36,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
     private const string DIMENSIONS = '/(\d+)\s*cm/u';
     private const array AUDIO_KEYWORDS = ['mp3', 'audio', 'val.,', 'min.,'];
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseSearchResponse(string $json): array
+    public static function parseSearchResponse(string $json): ParsedListing
     {
         $data = self::map(json_decode($json, true));
         $results = self::map($data['results'] ?? null);
@@ -72,16 +67,10 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             ];
         }
 
-        return [
-            'products' => $products,
-            'total' => null,
-        ];
+        return ParsedListing::of($products);
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseCategoryPage(string $json): array
+    public static function parseCategoryPage(string $json): ParsedListing
     {
         return self::parseSearchResponse($json);
     }
@@ -107,10 +96,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         ];
     }
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $json): array
+    public static function parseProductPage(string $json): ParsedProduct
     {
         $raw = json_decode($json, true);
         if (!is_array($raw)) {
@@ -178,7 +164,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         $rateAverage = $rateAverage === 0.0 ? null : $rateAverage;
         $rateNumber = $rateNumber === 0 ? null : $rateNumber;
 
-        return [
+        return new ParsedProduct([
             '_emit_as' => 'book',
             '_part_urls' => self::partUrls($raw),
             'is_book_product' => true,
@@ -215,7 +201,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             'work_title' => $workTitle,
             'isbns' => $isbns,
             'authors' => self::extractAuthors($raw),
-        ];
+        ]);
     }
 
     /**
@@ -409,12 +395,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         return preg_match(self::DIMENSIONS, $physical, $m) === 1 ? "{$m[1]} cm" : null;
     }
 
-    /**
-     * @return ParsedItem
-     */
-    private static function emptyResult(): array
+    private static function emptyResult(): ParsedProduct
     {
-        return [
+        return new ParsedProduct([
             'title' => null,
             'author' => null,
             'isbn' => null,
@@ -441,7 +424,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             'planned_availability_date' => null,
             'rating' => null,
             'review_count' => null,
-        ];
+        ]);
     }
 
     /**

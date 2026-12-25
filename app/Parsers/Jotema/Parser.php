@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Parsers\Jotema;
 
 use App\Books\BookClassifier;
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
+use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Parsers\StatesOriginalPrice;
@@ -15,8 +16,6 @@ use Symfony\Component\DomCrawler\Crawler;
 
 /**
  * CMS Made Simple. A book the publisher no longer sells keeps its page but has no price or cart button.
- *
- * @phpstan-import-type ParsedItem from CrawlerTypes
  */
 final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPrice
 {
@@ -37,10 +36,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         return [];
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseCategoryPage(string $content): array
+    public static function parseCategoryPage(string $content): ParsedListing
     {
         $page = new Crawler($content);
 
@@ -65,16 +61,10 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         preg_match_all('/[?&]cntnt01page=(\d+)">\d+</', $content, $pages);
         $lastPage = max([0, ...array_map(intval(...), $pages[1])]);
 
-        return [
-            'products' => array_values(array_filter($products, static fn (array $product): bool => $product['url'] !== '')),
-            'total' => $lastPage > 0 ? $lastPage * self::PAGE_SIZE : null,
-        ];
+        return ParsedListing::of(array_values(array_filter($products, static fn (array $product): bool => $product['url'] !== '')), $lastPage > 0 ? $lastPage * self::PAGE_SIZE : null);
     }
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $content): array
+    public static function parseProductPage(string $content): ParsedProduct
     {
         $page = new Crawler($content);
         $book = $page->filter('.book_data');
@@ -110,13 +100,13 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
 
         $classification = BookClassifier::classify($data);
 
-        return [
+        return new ParsedProduct([
             ...$data,
             'is_book_product' => $classification['is_book_product'],
             'book_score' => $classification['score'],
             'book_score_reasons' => $classification['reasons'],
             'type' => $classification['is_book_product'] ? 'book' : 'non_book',
-        ];
+        ]);
     }
 
     /**

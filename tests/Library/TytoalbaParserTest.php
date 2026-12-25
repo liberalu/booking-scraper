@@ -41,7 +41,7 @@ final class TytoalbaParserTest extends TestCase
     #[DataProvider('productPages')]
     public function testReadsAProductPage(string $fixture, array $expected): void
     {
-        $data = Parser::parseProductPage($this->fixture($fixture));
+        $data = Parser::parseProductPage($this->fixture($fixture))->fields;
 
         foreach ($expected as $field => $value) {
             self::assertSame($value, $data[$field] ?? null, $field);
@@ -102,7 +102,7 @@ final class TytoalbaParserTest extends TestCase
 
     public function testDescriptionIsTheDescriptionTab(): void
     {
-        $description = Parser::parseProductPage($this->fixture('product_page.html'))['description'];
+        $description = Parser::parseProductPage($this->fixture('product_page.html'))->fields['description'];
 
         self::assertIsString($description);
         self::assertStringContainsString('<p>LINA VĖŽELIENĖ-DIRMOTĖ', $description);
@@ -113,7 +113,7 @@ final class TytoalbaParserTest extends TestCase
         $data = Parser::parseProductPage(
             '<h1>X</h1><div class="product-attributes"><div data-attribute-name="Autorius">'
             . '<div class="product-attribute-value"><span class="db">Jonas O\'Brien</span><span class="db">Ona</span></div></div></div>',
-        );
+        )->fields;
 
         self::assertSame("Jonas O'Brien, Ona", $data['author']);
     }
@@ -122,8 +122,8 @@ final class TytoalbaParserTest extends TestCase
     {
         $page = '<h1>X</h1><script type="application/ld+json">{"@type":"Product","productID":"%s","sku":"9786094667671"}</script>';
 
-        $regular = Parser::parseProductPage(sprintf($page, '1'));
-        $signed = Parser::parseProductPage(sprintf($page, '2'));
+        $regular = Parser::parseProductPage(sprintf($page, '1'))->fields;
+        $signed = Parser::parseProductPage(sprintf($page, '2'))->fields;
 
         self::assertSame($regular['isbn'], $signed['isbn']);
         self::assertNotSame($regular['sku'], $signed['sku']);
@@ -134,14 +134,14 @@ final class TytoalbaParserTest extends TestCase
         $data = Parser::parseProductPage(
             '<h1>Man skauda (KNYG A SU DEFEKTAIS)</h1>'
             . '<script type="application/ld+json">{"@type":"Product","sku":"9786094667671"}</script>',
-        );
+        )->fields;
 
         self::assertNull($data['isbn']);
     }
 
     public function testAPageWithoutAProductIsNotABook(): void
     {
-        $data = Parser::parseProductPage('<html><body></body></html>');
+        $data = Parser::parseProductPage('<html><body></body></html>')->fields;
 
         self::assertNull($data['title']);
         self::assertSame('non_book', $data['type']);

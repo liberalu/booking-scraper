@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace App\Crawler\Discovery;
 
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedProduct;
 
 /**
  * The part of a book that a listing card can be trusted with.
- *
- * @phpstan-import-type ParsedItem from CrawlerTypes
  */
 final class ListingBook
 {
@@ -21,24 +19,21 @@ final class ListingBook
 
     /**
      * Only fields the card has: a missing one must not clear what the product page said.
-     *
-     * @param  ParsedItem  $product
-     * @return ParsedItem
      */
-    public static function fields(array $product): array
+    public static function from(ParsedProduct $card): ParsedProduct
     {
         $fields = [
-            'in_stock' => $product['in_stock'] ?? true,
+            'in_stock' => $card->fields['in_stock'] ?? true,
         ];
         foreach (self::FIELDS as $field) {
-            if (array_key_exists($field, $product)) {
-                $fields[$field] = $product[$field];
+            if (array_key_exists($field, $card->fields)) {
+                $fields[$field] = $card->fields[$field];
             }
         }
-        if (is_array($product['properties'] ?? null)) {
-            $fields['properties'] = $product['properties'];
+        if (is_array($card->fields['properties'] ?? null)) {
+            $fields['properties'] = $card->fields['properties'];
         }
 
-        return $fields;
+        return new ParsedProduct($fields);
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Crawler;
 
-use App\Crawler\Persister;
+use App\Crawler\CrawlerContext;
 use App\Crawler\SerialScanner;
 use App\Crawler\Watchdog;
 use App\Support\Config;
@@ -26,6 +26,7 @@ final class SerialScannerActivityTest extends TestCase
             concurrent_requests_per_domain = 1
             TOML);
         file_put_contents($this->configDir . '/shops/humanitas.toml', <<<'TOML'
+            [shop]
             base_url = "https://www.humanitas.lt"
 
             [flaresolverr]
@@ -60,13 +61,12 @@ final class SerialScannerActivityTest extends TestCase
 
         self::assertFileDoesNotExist($marker, 'marker exists before the run');
 
+        $crawler = new CrawlerContext();
+        $crawler->bindWatchdog($watchdog);
+
         $tally = (new SerialScanner(
-            'humanitas',
             Config::forShop('humanitas', $this->configDir),
-            new Persister(),
-            shopId: 1,
-            runId: null,
-            watchdog: $watchdog,
+            $crawler,
         ))->run(['https://www.humanitas.lt/produktas/a-book']);
 
         self::assertSame(1, $tally['failed'], 'the fetch was expected to fail');
@@ -93,13 +93,12 @@ final class SerialScannerActivityTest extends TestCase
             markerPath: $marker,
         );
 
+        $crawler = new CrawlerContext();
+        $crawler->bindWatchdog($watchdog);
+
         $tally = (new SerialScanner(
-            'humanitas',
             Config::forShop('humanitas', $this->configDir),
-            new Persister(),
-            shopId: 1,
-            runId: null,
-            watchdog: $watchdog,
+            $crawler,
         ))->run([
             'https://www.humanitas.lt/produktas/one',
             'https://www.humanitas.lt/produktas/two',

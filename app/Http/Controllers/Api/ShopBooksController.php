@@ -32,7 +32,7 @@ final readonly class ShopBooksController
     public function unlinkCanonical(ShopBook $shopBook): JsonResponse
     {
         return new JsonResponse(
-            $this->unlinkCanonical->unlink($shopBook),
+            $this->unlinkCanonical->unlink($shopBook)->toArray(),
             Response::HTTP_OK,
         );
     }

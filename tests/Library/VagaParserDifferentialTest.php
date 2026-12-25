@@ -16,7 +16,7 @@ final class VagaParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'product',
-            Parser::parseProductPage(self::fixture('vaga_product_page.html')),
+            Parser::parseProductPage(self::fixture('vaga_product_page.html'))->fields,
         );
     }
 
@@ -24,7 +24,7 @@ final class VagaParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'category',
-            Parser::parseCategoryPage(self::fixture('vaga_category_page.html')),
+            Parser::parseCategoryPage(self::fixture('vaga_category_page.html'))->toArray(),
         );
     }
 

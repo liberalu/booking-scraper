@@ -15,7 +15,7 @@ final class PatogupirktiParserDifferentialTest extends TestCase
 
     public function testCategoryPageMatchesPython(): void
     {
-        $category = Parser::parseCategoryPage(self::fixture('category_page.html'));
+        $category = Parser::parseCategoryPage(self::fixture('category_page.html'))->toArray();
         foreach ($category['products'] as &$product) {
             // These fields were added after the Python output was recorded.
             if (is_array($product['properties'] ?? null)) {
@@ -31,7 +31,7 @@ final class PatogupirktiParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'patogu_product',
-            Parser::parseProductPage(self::fixture('product_page.html')),
+            Parser::parseProductPage(self::fixture('product_page.html'))->fields,
         );
     }
 
@@ -39,7 +39,7 @@ final class PatogupirktiParserDifferentialTest extends TestCase
     {
         $this->assertMatchesGolden(
             'patogu_product_alt',
-            Parser::parseProductPage(self::fixture('product_page_alt.html')),
+            Parser::parseProductPage(self::fixture('product_page_alt.html'))->fields,
         );
     }
 
@@ -85,7 +85,7 @@ final class PatogupirktiParserDifferentialTest extends TestCase
 
     public function testDiscountedCardsCarryBothPrices(): void
     {
-        $products = Parser::parseCategoryPage(self::fixture('category_page.html'))['products'];
+        $products = Parser::parseCategoryPage(self::fixture('category_page.html'))->toArray()['products'];
 
         $discounted = array_values(array_filter(
             $products,
@@ -106,7 +106,7 @@ final class PatogupirktiParserDifferentialTest extends TestCase
     public function testEveryCardKeepsItsMagentoId(): void
     {
 
-        foreach (Parser::parseCategoryPage(self::fixture('category_page.html'))['products'] as $product) {
+        foreach (Parser::parseCategoryPage(self::fixture('category_page.html'))->toArray()['products'] as $product) {
             $properties = Typed::array($product['properties']);
             self::assertArrayHasKey('magento_id', $properties);
             self::assertMatchesRegularExpression('/^\d+$/', Typed::string($properties['magento_id']));
@@ -115,13 +115,13 @@ final class PatogupirktiParserDifferentialTest extends TestCase
 
     public function testTotalIsNullSoPaginationChains(): void
     {
-        self::assertNull(Parser::parseCategoryPage(self::fixture('category_page.html'))['total']);
+        self::assertNull(Parser::parseCategoryPage(self::fixture('category_page.html'))->toArray()['total']);
     }
 
     public function testTheBreadcrumbRootAndProductLeafAreDropped(): void
     {
 
-        $categories = Typed::strings(Parser::parseProductPage(self::fixture('product_page.html'))['categories']);
+        $categories = Typed::strings(Parser::parseProductPage(self::fixture('product_page.html'))->fields['categories']);
 
         foreach ($categories as $category) {
             self::assertNotSame('pirmas', mb_strtolower($category, 'UTF-8'));
@@ -131,7 +131,7 @@ final class PatogupirktiParserDifferentialTest extends TestCase
 
     public function testTheSkuIsTheMagentoProductIdNotTheIsbn(): void
     {
-        $result = Parser::parseProductPage(self::fixture('product_page.html'));
+        $result = Parser::parseProductPage(self::fixture('product_page.html'))->fields;
 
         self::assertNotNull($result['isbn']);
         self::assertSame('60649', $result['sku']);

@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Parsers\Mintis;
 
 use App\Books\BookClassifier;
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
+use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Parsers\StatesOriginalPrice;
@@ -15,8 +16,6 @@ use Symfony\Component\DomCrawler\Crawler;
 
 /**
  * PrestaShop: the product page carries the whole product as JSON in a data-product attribute.
- *
- * @phpstan-import-type ParsedItem from CrawlerTypes
  */
 final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPrice
 {
@@ -32,21 +31,12 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         return $locations[1];
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseCategoryPage(string $content): array
+    public static function parseCategoryPage(string $content): ParsedListing
     {
-        return [
-            'products' => [],
-            'total' => null,
-        ];
+        return ParsedListing::of([]);
     }
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $content): array
+    public static function parseProductPage(string $content): ParsedProduct
     {
         $json = (new Crawler($content))->filter('[data-product]');
         $product = self::map(json_decode($json->count() > 0 ? (string) $json->attr('data-product') : '', true));
@@ -78,13 +68,13 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
 
         $classification = BookClassifier::classify($data);
 
-        return [
+        return new ParsedProduct([
             ...$data,
             'is_book_product' => $classification['is_book_product'],
             'book_score' => $classification['score'],
             'book_score_reasons' => $classification['reasons'],
             'type' => $classification['is_book_product'] ? 'book' : 'non_book',
-        ];
+        ]);
     }
 
     /**

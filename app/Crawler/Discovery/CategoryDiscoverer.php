@@ -40,19 +40,19 @@ final class CategoryDiscoverer implements Discoverer
      */
     public function parse(Response $response): Generator
     {
-        ['products' => $products, 'total' => $total] = $this->options->parser()::parseCategoryPage($response->getBody());
-        if ($products === []) {
+        $listing = $this->options->parser()::parseCategoryPage($response->getBody());
+        if ($listing->products === []) {
             $this->listing->reportEmpty($response);
 
             return;
         }
 
-        yield from $this->listing->emit($products);
+        yield from $this->listing->emit($listing->products);
 
         $page = ListingPage::number($response);
-        if ($page === 1 && $total > 0 && $this->options->urlTemplate !== '') {
+        if ($page === 1 && $listing->total > 0 && $this->options->urlTemplate !== '') {
             $this->everyPageRequested = true;
-            yield from $this->remainingPages($total);
+            yield from $this->remainingPages($listing->total);
 
             return;
         }

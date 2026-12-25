@@ -19,23 +19,23 @@ final readonly class RunMutationsController
 
     public function stop(ScrapeRun $run): JsonResponse
     {
-        return new JsonResponse($this->service->stop($run), Response::HTTP_OK);
+        return new JsonResponse($this->service->stop($run)->toArray(), Response::HTTP_OK);
     }
 
     public function pause(ScrapeRun $run): JsonResponse
     {
-        return new JsonResponse($this->service->pause($run), Response::HTTP_OK);
+        return new JsonResponse($this->service->pause($run)->toArray(), Response::HTTP_OK);
     }
 
     public function resume(ScrapeRun $run): JsonResponse
     {
-        return new JsonResponse($this->service->resume($run), Response::HTTP_OK);
+        return new JsonResponse($this->service->resume($run)->toArray(), Response::HTTP_OK);
     }
 
     public function ackFailures(RunMutationRequest $request, ScrapeRun $run): JsonResponse
     {
         return new JsonResponse(
-            $this->service->ackFailures($request->toDto(), $run),
+            $this->service->ackFailures($request->toDto(), $run)->toArray(),
             Response::HTTP_OK,
         );
     }

@@ -7,6 +7,10 @@ namespace App\Services\Runs;
 use App\Contracts\RunLauncher;
 use App\DTO\ReadModel\RunStateSnapshot;
 use App\DTO\Request\RunMutationInput;
+use App\DTO\Result\RerunStarted;
+use App\DTO\Result\RunContinued;
+use App\DTO\Result\RunRetried;
+use App\DTO\Result\RunStarted;
 use App\Exceptions\ActionFailed;
 use App\Models\ScrapeRun;
 use App\Models\Shop;
@@ -27,10 +31,7 @@ final readonly class RunSpawnService
     ) {
     }
 
-    /**
-     * @return array{status: string, shop: string, phase: string, strategy: string, mode: string}
-     */
-    public function store(RunMutationInput $input): array
+    public function store(RunMutationInput $input): RunStarted
     {
         $phase = RunPhase::tryFrom($input->phase);
         if ($phase === null) {
@@ -62,19 +63,10 @@ final readonly class RunSpawnService
             cronJobId: $input->cronJobId,
         ));
 
-        return [
-            'status' => 'started',
-            'shop' => $input->shop,
-            'phase' => $input->phase,
-            'strategy' => $input->strategy,
-            'mode' => $input->mode->value,
-        ];
+        return new RunStarted($input->shop, $input->phase, $input->strategy, $input->mode);
     }
 
-    /**
-     * @return array{status: string, rerun_of: int, shop: string}
-     */
-    public function rerun(ScrapeRun $run): array
+    public function rerun(ScrapeRun $run): RerunStarted
     {
         if (!in_array($run->status, RunStatus::FINISHED, true)) {
             throw ActionFailed::badRequest([
@@ -88,33 +80,19 @@ final readonly class RunSpawnService
         [$phase, $strategy] = RunPhase::split($run->phase);
         $this->spawn($phase, $shop, $strategy, adoptRunId: $adoptRunId);
 
-        return [
-            'status' => 'started',
-            'rerun_of' => $run->id,
-            'shop' => $shop,
-        ];
+        return new RerunStarted($run->id, $shop);
     }
 
-    /**
-     * @return array{status: string, run_id: int, shop: string}
-     */
-    public function continueRun(ScrapeRun $run): array
+    public function continueRun(ScrapeRun $run): RunContinued
     {
         $this->reservations->checkContinuable($run);
         $this->preflight($run->shop->name, $run->phase);
         $this->relaunch($run, $this->reservations->reserveContinue($run));
 
-        return [
-            'status' => 'continued',
-            'run_id' => $run->id,
-            'shop' => $run->shop->name,
-        ];
+        return new RunContinued($run->id, $run->shop->name);
     }
 
-    /**
-     * @return array{retried: int, run_id: int, run_status: string, spawned: bool}
-     */
-    public function retry(RunMutationInput $input, ScrapeRun $run): array
+    public function retry(RunMutationInput $input, ScrapeRun $run): RunRetried
     {
         $this->reservations->checkRetryable($input, $run);
         if (in_array($run->status, RunStatus::FINISHED, true)) {
@@ -127,12 +105,7 @@ final readonly class RunSpawnService
             $this->relaunch($run, $reservation->previous);
         }
 
-        return [
-            'retried' => $reservation->matches,
-            'run_id' => $run->id,
-            'run_status' => $isReopened ? RunStatus::Running->value : $reservation->status,
-            'spawned' => $isReopened,
-        ];
+        return new RunRetried($reservation->matches, $run->id, $isReopened ? RunStatus::Running->value : $reservation->status, $isReopened);
     }
 
     /**

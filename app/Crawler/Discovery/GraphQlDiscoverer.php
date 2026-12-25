@@ -7,6 +7,7 @@ namespace App\Crawler\Discovery;
 use App\Crawler\CrawlerContext;
 use App\Discovery\GraphQlUrls;
 use App\Issues\CrawlerIssueType;
+use App\Parsers\PricedByListing;
 use App\Runs\RunEvent;
 use App\Runs\RunFailsafe;
 use Generator;
@@ -32,7 +33,11 @@ final class GraphQlDiscoverer implements Discoverer
         private readonly DiscoverOptions $options,
         private readonly CrawlerContext $crawler,
     ) {
-        $this->listing = new ListingPage($options, $crawler);
+        $this->listing = new ListingPage(
+            $options,
+            $crawler,
+            isPriceTrusted: !is_a($options->parser(), PricedByListing::class, true),
+        );
         $this->pageSize = max(1, $options->pageSize ?? self::DEFAULT_PAGE_SIZE);
     }
 
@@ -49,21 +54,21 @@ final class GraphQlDiscoverer implements Discoverer
             return;
         }
 
-        ['products' => $products, 'total' => $total] = $this->options->parser()::parseCategoryPage($response->getBody());
-        if ($products === []) {
+        $listing = $this->options->parser()::parseCategoryPage($response->getBody());
+        if ($listing->products === []) {
             $this->listing->reportEmpty($response);
 
             return;
         }
 
-        yield from $this->listing->emit($products);
+        yield from $this->listing->emit($listing->products);
 
         if ($this->everyPageRequested) {
             return;
         }
-        if ($total > 0) {
+        if ($listing->total > 0) {
             $this->everyPageRequested = true;
-            $lastPage = $this->options->lastPage($total, $this->pageSize);
+            $lastPage = $this->options->lastPage($listing->total, $this->pageSize);
             for ($page = 2; $page <= $lastPage; $page++) {
                 yield $this->page($page);
             }
@@ -73,7 +78,7 @@ final class GraphQlDiscoverer implements Discoverer
 
         $depth = GraphQlUrls::parsePageUrl($response->getRequest()->getUri())['subdivision_depth'];
         $next = ListingPage::number($response) + 1;
-        if ($total === null && $depth === 0 && $this->options->allowsPage($next)) {
+        if ($listing->total === null && $depth === 0 && $this->options->allowsPage($next)) {
             yield $this->page($next);
         }
     }

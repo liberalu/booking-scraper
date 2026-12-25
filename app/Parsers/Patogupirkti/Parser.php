@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Parsers\Patogupirkti;
 
 use App\Books\BookClassifier;
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
+use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Support\CoverType;
@@ -14,9 +15,6 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 
-/**
- * @phpstan-import-type ParsedItem from CrawlerTypes
- */
 final class Parser implements DiscoveryParser, ProductParser
 {
     private const string SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
@@ -82,10 +80,7 @@ final class Parser implements DiscoveryParser, ProductParser
         return self::parseUrlset($xml);
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseCategoryPage(string $html): array
+    public static function parseCategoryPage(string $html): ParsedListing
     {
         $products = [];
         $seen = [];
@@ -197,16 +192,10 @@ final class Parser implements DiscoveryParser, ProductParser
             ];
         }
 
-        return [
-            'products' => $products,
-            'total' => null,
-        ];
+        return ParsedListing::of($products);
     }
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $html): array
+    public static function parseProductPage(string $html): ParsedProduct
     {
         $data = [
             'title' => self::pageTitle($html),
@@ -334,7 +323,7 @@ final class Parser implements DiscoveryParser, ProductParser
         $data['book_score_reasons'] = $classification['reasons'];
         $data['type'] = BookClassifier::inferType($data);
 
-        return $data;
+        return new ParsedProduct($data);
     }
 
     private static function pageTitle(string $html): ?string

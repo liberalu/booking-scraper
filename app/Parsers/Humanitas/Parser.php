@@ -5,16 +5,14 @@ declare(strict_types=1);
 namespace App\Parsers\Humanitas;
 
 use App\Books\BookClassifier;
-use App\Crawler\CrawlerTypes;
+use App\DTO\ParsedListing;
+use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Parsers\StatesOriginalPrice;
 use App\Support\CoverType;
 use App\Support\Isbn;
 
-/**
- * @phpstan-import-type ParsedItem from CrawlerTypes
- */
 final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPrice
 {
     private const string BASE_URL = 'https://www.humanitas.lt';
@@ -57,10 +55,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         return $out;
     }
 
-    /**
-     * @return array{products: list<ParsedItem>, total: int|null}
-     */
-    public static function parseCategoryPage(string $html): array
+    public static function parseCategoryPage(string $html): ParsedListing
     {
         $parts = preg_split(self::CARD_OPENING, $html, flags: PREG_SPLIT_DELIM_CAPTURE);
 
@@ -72,16 +67,10 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             }
         }
 
-        return [
-            'products' => array_values($products),
-            'total' => null,
-        ];
+        return ParsedListing::of(array_values($products));
     }
 
-    /**
-     * @return ParsedItem
-     */
-    public static function parseProductPage(string $html): array
+    public static function parseProductPage(string $html): ParsedProduct
     {
         $rawTitle = preg_match('/<title>([^<]*)<\/title>/i', $html, $t) === 1
             ? self::unescape($t[1])
@@ -193,7 +182,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             ];
         }
 
-        return $data;
+        return new ParsedProduct($data);
     }
 
     /**

@@ -38,14 +38,14 @@ final readonly class LupaSearchDiscoverer implements Discoverer
         if (!is_a($parser, LupaSearchParser::class, true)) {
             throw new RuntimeException("Parser {$parser} does not support LupaSearch discovery.");
         }
-        ['products' => $products, 'total' => $total] = $parser::parseLupasearchResponse($response->getBody());
-        if ($products === []) {
+        $listing = $parser::parseLupasearchResponse($response->getBody());
+        if ($listing->products === []) {
             $this->listing->reportEmpty($response);
 
             return;
         }
 
-        yield from $this->listing->emit($products);
+        yield from $this->listing->emit($listing->products);
 
         $url = $response->getRequest()->getUri();
         [$offset, $limit] = LupaSearchUrls::parseOffsets($url);
@@ -54,7 +54,7 @@ final readonly class LupaSearchDiscoverer implements Discoverer
         }
 
         $page = 2;
-        for ($next = $limit; $next < $total && $this->options->allowsPage($page); $next += $limit) {
+        for ($next = $limit; $next < $listing->total && $this->options->allowsPage($page); $next += $limit) {
             yield ParseResult::fromValue($this->request(LupaSearchUrls::advance($url, $next), $page));
             $page++;
         }

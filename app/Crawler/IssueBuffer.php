@@ -25,21 +25,20 @@ final class IssueBuffer
     }
 
     public function add(
-        CrawlerIssueType|string $issue,
+        CrawlerIssueType $issue,
         string $field,
         string $url,
         string $rawValue = '',
     ): void {
-        $issue = $issue instanceof CrawlerIssueType ? $issue->value : $issue;
         $this->issues[] = [
             'url' => $url,
             'field' => $field,
-            'issue' => $issue,
+            'issue' => $issue->value,
             'raw_value' => $rawValue === '' ? null : $rawValue,
         ];
         fwrite(STDERR, sprintf(
             "  validation [%s] field=%s url=%s %s\n",
-            $issue,
+            $issue->value,
             $field,
             $url,
             $rawValue,

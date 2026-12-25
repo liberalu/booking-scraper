@@ -17,7 +17,7 @@ final class JotemaParserTest extends TestCase
     #[DataProvider('productPages')]
     public function testReadsAProductPage(string $page, array $expected): void
     {
-        $this->assertFields($expected, Parser::parseProductPage($this->fixture($page)));
+        $this->assertFields($expected, Parser::parseProductPage($this->fixture($page))->fields);
     }
 
     public static function productPages(): Iterator
@@ -57,14 +57,14 @@ final class JotemaParserTest extends TestCase
     {
         $parsed = Parser::parseProductPage(
             '<div class="book_data"><h1>Santuoka</h1><div class="desc">Jotema, 2026 m.<div>ISBN 987-609-490-515-5</div></div></div>',
-        );
+        )->fields;
 
         self::assertSame('9786094905155', $parsed['isbn']);
     }
 
     public function testReadsTheListing(): void
     {
-        $listing = Parser::parseCategoryPage($this->fixture('category_page.html'));
+        $listing = Parser::parseCategoryPage($this->fixture('category_page.html'))->toArray();
 
         self::assertCount(3, $listing['products']);
         self::assertSame(84 * 12, $listing['total']);
@@ -96,7 +96,7 @@ final class JotemaParserTest extends TestCase
         self::assertSame([
             'products' => [],
             'total' => null,
-        ], Parser::parseCategoryPage($html));
+        ], Parser::parseCategoryPage($html)->toArray());
     }
 
     public static function emptyListings(): Iterator
@@ -107,7 +107,7 @@ final class JotemaParserTest extends TestCase
 
     public function testAPageWithoutABookIsNotABook(): void
     {
-        $parsed = Parser::parseProductPage('<html><body>404</body></html>');
+        $parsed = Parser::parseProductPage('<html><body>404</body></html>')->fields;
 
         self::assertNull($parsed['title']);
         self::assertNull($parsed['description']);

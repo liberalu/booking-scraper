@@ -8,6 +8,7 @@ use App\Crawler\SpiderContext;
 use App\Discovery\DiscoveryStrategy;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
+use App\Support\Config;
 use App\Support\ParserRegistry;
 use RuntimeException;
 
@@ -16,8 +17,8 @@ use RuntimeException;
  */
 final readonly class DiscoverOptions
 {
+    public const string PAGE_PLACEHOLDER = '{page}';
     private const string DEFAULT_SHOP = 'vaga';
-    private const string PAGE_PLACEHOLDER = '{page}';
 
     /**
      * @param list<string> $seedUrls
@@ -61,6 +62,19 @@ final readonly class DiscoverOptions
             subdivideMinPageSize: max(1, $context->int('subdivide_min_page_size') ?? 1),
             urlIncludePattern: $context->string('url_include_pattern'),
         );
+    }
+
+    /**
+     * For a listing that no spider walks: only what tells the shop's own product URLs apart.
+     */
+    public static function fromConfig(Config $config): self
+    {
+        return self::fromContext(new SpiderContext([
+            'shop' => $config->name,
+            'strategy' => DiscoveryStrategy::Categories->value,
+            'base_url' => $config->baseUrl(),
+            'url_include_pattern' => $config->urlIncludePattern(),
+        ]));
     }
 
     /**

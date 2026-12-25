@@ -113,7 +113,7 @@ final readonly class PostPhase
                 cronJobId: $job->id,
                 role: 'cron-chain',
             );
-            printf("post-phase: spawned chain job %d (%s) log=%s\n", $job->id, $phase, $result['log']);
+            printf("post-phase: spawned chain job %d (%s) log=%s\n", $job->id, $phase, $result->log);
         } catch (Throwable $throwable) {
             fwrite(STDERR, "post-phase: chain spawn failed: {$throwable->getMessage()}\n");
         }
@@ -123,7 +123,7 @@ final readonly class PostPhase
     {
         try {
             $result = $this->launcher->spawn(RunPhase::Validate->value, $shopName, role: self::SPAWN_CONTEXT);
-            printf("post-phase: spawned validate for %s log=%s\n", $shopName, $result['log']);
+            printf("post-phase: spawned validate for %s log=%s\n", $shopName, $result->log);
         } catch (Throwable $throwable) {
             fwrite(STDERR, "post-phase: validate spawn failed: {$throwable->getMessage()}\n");
         }

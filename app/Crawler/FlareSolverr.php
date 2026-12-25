@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
+use App\DTO\FetchedPage;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use RuntimeException;
 use Throwable;
 
-/**
- * @phpstan-import-type FlareResponse from CrawlerTypes
- */
 final class FlareSolverr
 {
     private const float PRE_ROTATION_BUFFER_S = 90.0;
+    private const int BAD_GATEWAY = 502;
 
     private ?string $sessionId = null;
     private float $sessionStartedAt = 0.0;
@@ -35,20 +34,24 @@ final class FlareSolverr
         ]);
     }
 
-    /**
-     * @return FlareResponse
-     */
-    public function get(string $url): array
+    public function get(string $url): FetchedPage
     {
-        return $this->request('request.get', $url);
-    }
+        $data = $this->call([
+            'cmd' => 'request.get',
+            'url' => $url,
+            'session' => $this->ensureSession(),
+            'maxTimeout' => $this->maxTimeoutMs,
+        ]);
+        if (($data['status'] ?? null) !== 'ok') {
+            return new FetchedPage(self::BAD_GATEWAY, $this->string($data['message'] ?? null, 'FlareSolverr error'));
+        }
 
-    /**
-     * @return FlareResponse
-     */
-    public function post(string $url, string $postData): array
-    {
-        return $this->request('request.post', $url, $postData);
+        $solution = is_array($data['solution'] ?? null) ? $data['solution'] : [];
+
+        return new FetchedPage(
+            $this->integer($solution['status'] ?? null, 200),
+            $this->string($solution['response'] ?? null, ''),
+        );
     }
 
     public function ensureSession(): string
@@ -90,49 +93,6 @@ final class FlareSolverr
             $this->destroySession($this->sessionId);
             $this->sessionId = null;
         }
-    }
-
-    /**
-     * @return FlareResponse
-     */
-    private function request(string $cmd, string $url, ?string $postData = null): array
-    {
-        $body = [
-            'cmd' => $cmd,
-            'url' => $url,
-            'session' => $this->ensureSession(),
-            'maxTimeout' => $this->maxTimeoutMs,
-        ];
-        if ($postData !== null) {
-            $body['postData'] = $postData;
-        }
-
-        $data = $this->call($body);
-
-        if (($data['status'] ?? null) !== 'ok') {
-
-            $rawMessage = $data['message'] ?? null;
-            $message = is_string($rawMessage) ? $rawMessage : 'FlareSolverr error';
-
-            return [
-                'status' => 502,
-                'body' => $message,
-                'url' => $url,
-                'headers' => [
-                    'X-FlareSolverr-Error' => $message,
-                ],
-            ];
-        }
-
-        $rawSolution = $data['solution'] ?? null;
-        $solution = is_array($rawSolution) ? $rawSolution : [];
-
-        return [
-            'status' => $this->integer($solution['status'] ?? null, 200),
-            'body' => $this->string($solution['response'] ?? null, ''),
-            'url' => $this->string($solution['url'] ?? null, $url),
-            'headers' => $this->normaliseHeaders($solution['headers'] ?? null),
-        ];
     }
 
     private function createSession(float $now): string
@@ -191,31 +151,6 @@ final class FlareSolverr
         }
 
         return $object;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function normaliseHeaders(mixed $raw): array
-    {
-        if (!is_array($raw)) {
-            return [];
-        }
-
-        $headers = [];
-        foreach ($raw as $header) {
-            if (!is_array($header)) {
-                continue;
-            }
-            $name = $this->string($header['name'] ?? null, '');
-            $name = trim($name);
-            if ($name === '' || strtolower($name) === 'content-encoding') {
-                continue;
-            }
-            $headers[$name] = $this->string($header['value'] ?? null, '');
-        }
-
-        return $headers;
     }
 
     private function string(mixed $value, string $default): string

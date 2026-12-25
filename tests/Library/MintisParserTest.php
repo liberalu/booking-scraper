@@ -18,7 +18,7 @@ final class MintisParserTest extends TestCase
     #[DataProvider('productPages')]
     public function testReadsAProductPage(string $page, array $expected): void
     {
-        $this->assertFields($expected, Parser::parseProductPage($this->fixture($page)));
+        $this->assertFields($expected, Parser::parseProductPage($this->fixture($page))->fields);
     }
 
     public static function productPages(): Iterator
@@ -85,7 +85,7 @@ final class MintisParserTest extends TestCase
                     'value' => '9786099520612',
                 ],
             ],
-        ]));
+        ]))->fields;
 
         $this->assertFields([
             'author' => 'Pirmas, Antras',
@@ -104,7 +104,7 @@ final class MintisParserTest extends TestCase
     #[DataProvider('unreadablePages')]
     public function testAPageWithoutAProductIsNotABook(string $html): void
     {
-        $parsed = Parser::parseProductPage($html);
+        $parsed = Parser::parseProductPage($html)->fields;
 
         self::assertNull($parsed['title']);
         self::assertFalse($parsed['is_book_product']);
@@ -133,7 +133,7 @@ final class MintisParserTest extends TestCase
         self::assertSame([
             'products' => [],
             'total' => null,
-        ], Parser::parseCategoryPage('<html></html>'));
+        ], Parser::parseCategoryPage('<html></html>')->toArray());
     }
 
     /**

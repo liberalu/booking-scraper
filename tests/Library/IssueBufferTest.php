@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Library;
 
 use App\Crawler\IssueBuffer;
+use App\Issues\CrawlerIssueType;
 use App\Models\Shop;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
@@ -46,7 +47,7 @@ final class IssueBufferTest extends TestCase
     public function testAnIssueIsReportedOnStderrAsItIsFound(): void
     {
         $written = StderrCapture::during(static function (): void {
-            (new IssueBuffer())->add('invalid_price', 'price', self::URL, 'n/a');
+            (new IssueBuffer())->add(CrawlerIssueType::InvalidPrice, 'price', self::URL, 'n/a');
         });
 
         self::assertSame(
@@ -141,8 +142,8 @@ final class IssueBufferTest extends TestCase
     {
         $issues = new IssueBuffer();
         StderrCapture::during(static function () use ($issues): void {
-            $issues->add('invalid_price', 'price', self::URL, 'n/a');
-            $issues->add('missing_title', 'title', self::URL);
+            $issues->add(CrawlerIssueType::InvalidPrice, 'price', self::URL, 'n/a');
+            $issues->add(CrawlerIssueType::MissingTitle, 'title', self::URL);
         });
 
         return $issues;

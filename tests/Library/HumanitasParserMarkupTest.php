@@ -47,7 +47,7 @@ final class HumanitasParserMarkupTest extends TestCase
                 ],
             ],
             'total' => null,
-        ], Parser::parseCategoryPage($html));
+        ], Parser::parseCategoryPage($html)->toArray());
     }
 
     public function testKeepsTheFirstOfTwoCardsForOneProduct(): void
@@ -56,7 +56,7 @@ final class HumanitasParserMarkupTest extends TestCase
             '<a class="book-item" href="/produktas/a/"><div class="title">Pirma</div></a>'
             . '<a class="book-item" href="/produktas/b/"><div class="title">Kita</div></a>'
             . '<a class="book-item" href="/produktas/a/?page=2"><div class="title">Pakartota</div></a>',
-        )['products'];
+        )->toArray()['products'];
 
         self::assertSame(['Pirma', 'Kita'], array_column($products, 'title'));
     }
@@ -69,7 +69,7 @@ final class HumanitasParserMarkupTest extends TestCase
     {
         $product = Parser::parseCategoryPage(
             '<a class="book-item" href="/produktas/a/"><div class="title">T</div>' . $markup . '</a>',
-        )['products'][0];
+        )->toArray()['products'][0];
 
         self::assertSame($expected, [$product['price'] ?? null, $product['price_original'] ?? null]);
     }
@@ -110,7 +110,7 @@ final class HumanitasParserMarkupTest extends TestCase
     #[DataProvider('titles')]
     public function testTitle(string $html, ?string $expected): void
     {
-        self::assertSame($expected, Parser::parseProductPage($html)['title']);
+        self::assertSame($expected, Parser::parseProductPage($html)->fields['title']);
     }
 
     /**
@@ -177,7 +177,7 @@ final class HumanitasParserMarkupTest extends TestCase
     #[DataProvider('prices')]
     public function testPriceAndStock(string $html, array $expected): void
     {
-        $data = Parser::parseProductPage($html);
+        $data = Parser::parseProductPage($html)->fields;
 
         self::assertSame($expected, [$data['price'], $data['price_original'], $data['in_stock']]);
     }
@@ -236,6 +236,6 @@ final class HumanitasParserMarkupTest extends TestCase
     {
         return Parser::parseProductPage(
             '<meta property="og:title" content="Knyga"><div class="book-info">' . $rows . '</div>',
-        );
+        )->fields;
     }
 }

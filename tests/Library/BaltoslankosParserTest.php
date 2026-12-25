@@ -19,7 +19,7 @@ final class BaltoslankosParserTest extends TestCase
     #[DataProvider('listingProducts')]
     public function testReadsAListingProduct(int $index, array $expected): void
     {
-        $products = Parser::parseCategoryPage($this->fixture('products_page.json'))['products'];
+        $products = Parser::parseCategoryPage($this->fixture('products_page.json'))->toArray()['products'];
 
         $this->assertFields($expected, $products[$index]);
     }
@@ -66,12 +66,12 @@ final class BaltoslankosParserTest extends TestCase
 
     public function testReadsTheListingTotal(): void
     {
-        self::assertSame(2645, Parser::parseCategoryPage($this->fixture('products_page.json'))['total']);
+        self::assertSame(2645, Parser::parseCategoryPage($this->fixture('products_page.json'))->toArray()['total']);
     }
 
     public function testListingImagesAreAbsolute(): void
     {
-        $image = Parser::parseCategoryPage($this->fixture('products_page.json'))['products'][0]['image_url'] ?? null;
+        $image = Parser::parseCategoryPage($this->fixture('products_page.json'))->toArray()['products'][0]['image_url'] ?? null;
 
         self::assertIsString($image);
         self::assertStringStartsWith('https://img.baltoslankos.lt/unsafe/', $image);
@@ -83,7 +83,7 @@ final class BaltoslankosParserTest extends TestCase
         self::assertSame([
             'products' => [],
             'total' => null,
-        ], Parser::parseCategoryPage($body));
+        ], Parser::parseCategoryPage($body)->toArray());
     }
 
     public static function unreadableListings(): Iterator
@@ -123,7 +123,7 @@ final class BaltoslankosParserTest extends TestCase
                     'value' => null,
                 ]],
             ]],
-        ]))['products'];
+        ]))->toArray()['products'];
 
         self::assertCount(1, $products);
         $this->assertFields([
@@ -139,7 +139,7 @@ final class BaltoslankosParserTest extends TestCase
     {
         $data = Parser::parseProductPage(
             '<a href="/a/autorius/maggie-o-farrell" class="product-author">Maggie O&#39;Farrell</a>',
-        );
+        )->fields;
 
         self::assertSame("Maggie O'Farrell", $data['author']);
     }
@@ -148,7 +148,7 @@ final class BaltoslankosParserTest extends TestCase
     {
         $products = Parser::parseCategoryPage(
             '{"hydra:member":[{"id":7,"slug":"knyga","author":"Vardenis","defaultVariant":{"inStock":false}}]}',
-        )['products'];
+        )->toArray()['products'];
 
         $this->assertFields([
             'in_stock' => false,
@@ -163,7 +163,7 @@ final class BaltoslankosParserTest extends TestCase
     #[DataProvider('productPages')]
     public function testReadsAProductPage(string $fixture, array $expected): void
     {
-        $this->assertFields($expected, Parser::parseProductPage($this->fixture($fixture)));
+        $this->assertFields($expected, Parser::parseProductPage($this->fixture($fixture))->fields);
     }
 
     public static function productPages(): Iterator
@@ -236,7 +236,7 @@ final class BaltoslankosParserTest extends TestCase
 
     public function testReadsTheRating(): void
     {
-        $data = Parser::parseProductPage($this->fixture('audiobook_page.html'));
+        $data = Parser::parseProductPage($this->fixture('audiobook_page.html'))->fields;
 
         self::assertIsString($data['rating']);
         self::assertIsNumeric($data['rating']);
@@ -248,7 +248,7 @@ final class BaltoslankosParserTest extends TestCase
     {
         $data = Parser::parseProductPage(
             "<li data-test=\"product-price-original-item-0\"><span>Originali kaina: </span> 1\u{a0}234,50 €</li>",
-        );
+        )->fields;
 
         self::assertSame('1234.50', $data['price_original']);
     }
@@ -259,7 +259,7 @@ final class BaltoslankosParserTest extends TestCase
             'title' => null,
             'is_book_product' => false,
             'type' => 'non_book',
-        ], Parser::parseProductPage('<html></html>'));
+        ], Parser::parseProductPage('<html></html>')->fields);
     }
 
     private function fixture(string $name): string

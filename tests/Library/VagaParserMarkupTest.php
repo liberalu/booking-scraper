@@ -25,7 +25,7 @@ final class VagaParserMarkupTest extends TestCase
     #[TestWith(['<div class="product-price-wrapper price-wrapper-knygyne"></div><b>18,71€</b>', null])]
     public function testTheStorePriceIsTheOriginalPrice(string $html, ?string $original): void
     {
-        self::assertSame($original, Parser::parseProductPage($html)['price_original'] ?? null);
+        self::assertSame($original, Parser::parseProductPage($html)->fields['price_original'] ?? null);
     }
 
     #[DataProvider('notSitemaps')]
@@ -68,7 +68,7 @@ final class VagaParserMarkupTest extends TestCase
                 'image_url' => 'https://vaga.lt/a.jpg?w=1&h=2',
             ]],
             'total' => 31,
-        ], Parser::parseCategoryPage($html));
+        ], Parser::parseCategoryPage($html)->toArray());
     }
 
     public function testOneInvalidByteDoesNotLoseThePage(): void
@@ -76,20 +76,20 @@ final class VagaParserMarkupTest extends TestCase
         self::assertSame([
             'products' => [],
             'total' => 31,
-        ], Parser::parseCategoryPage("Rodoma nuo 1 iki 1 iš 31 \xC2"));
+        ], Parser::parseCategoryPage("Rodoma nuo 1 iki 1 iš 31 \xC2")->toArray());
 
         $data = Parser::parseProductPage(
             $this->jsonLd([
                 '@type' => 'Product',
                 'name' => 'Knyga',
             ]) . "<div id=\"collapse-description\">Tekstas \xC2</div>",
-        );
+        )->fields;
         self::assertSame(['Knyga', 'Tekstas ?'], [$data['title'], $data['description']]);
     }
 
     public function testAPageWithoutAProductHasNoTitleAndNoScore(): void
     {
-        $data = Parser::parseProductPage('<p>404</p>');
+        $data = Parser::parseProductPage('<p>404</p>')->fields;
 
         self::assertArrayHasKey('title', $data);
         self::assertNull($data['title']);
@@ -107,7 +107,7 @@ final class VagaParserMarkupTest extends TestCase
         self::assertSame($expected, Parser::parseProductPage($this->jsonLd([
             '@type' => 'Product',
             ...$product,
-        ]))[$field]);
+        ]))->fields[$field]);
     }
 
     /**
@@ -159,7 +159,7 @@ final class VagaParserMarkupTest extends TestCase
             ], [
                 'name' => 'Knygos &amp; kita',
             ]],
-        ]))['categories']);
+        ]))->fields['categories']);
     }
 
     /**
@@ -173,7 +173,7 @@ final class VagaParserMarkupTest extends TestCase
             $html .= "<span class=\"propery-title\">{$label}</span> <span class=\"propery-des\">{$value}</span>";
         }
 
-        self::assertSame($expected, Parser::parseProductPage($html)[$field]);
+        self::assertSame($expected, Parser::parseProductPage($html)->fields[$field]);
     }
 
     /**
@@ -220,7 +220,7 @@ final class VagaParserMarkupTest extends TestCase
                 ],
             ])
             . '<span class="propery-title">ISBN</span><span class="propery-des">9789986021234</span>',
-        );
+        )->fields;
 
         self::assertSame('9786094802966', $data['isbn']);
     }
@@ -234,16 +234,16 @@ final class VagaParserMarkupTest extends TestCase
             ],
         ]);
 
-        self::assertSame('15.90', Parser::parseProductPage($jsonLd)['price']);
+        self::assertSame('15.90', Parser::parseProductPage($jsonLd)->fields['price']);
         self::assertSame('12.50', Parser::parseProductPage(
             $jsonLd . '<span class="price-new special">12,50€</span>',
-        )['price']);
+        )->fields['price']);
     }
 
     #[DataProvider('descriptions')]
     public function testDescription(string $html, string $expected): void
     {
-        self::assertSame($expected, Parser::parseProductPage($html)['description']);
+        self::assertSame($expected, Parser::parseProductPage($html)->fields['description']);
     }
 
     /**
@@ -276,7 +276,7 @@ final class VagaParserMarkupTest extends TestCase
     #[DataProvider('plannedDates')]
     public function testPlannedAvailabilityDate(string $html, ?string $expected): void
     {
-        self::assertSame($expected, Parser::parseProductPage($html)['planned_availability_date']);
+        self::assertSame($expected, Parser::parseProductPage($html)->fields['planned_availability_date']);
     }
 
     /**
@@ -299,7 +299,7 @@ final class VagaParserMarkupTest extends TestCase
     #[DataProvider('ratings')]
     public function testRatingCountsTheFilledStars(string $html, ?float $expected): void
     {
-        self::assertSame($expected, Parser::parseProductPage($html)['rating']);
+        self::assertSame($expected, Parser::parseProductPage($html)->fields['rating']);
     }
 
     /**
@@ -323,7 +323,7 @@ final class VagaParserMarkupTest extends TestCase
     #[DataProvider('reviewLinks')]
     public function testReviewCount(string $html, ?int $expected): void
     {
-        self::assertSame($expected, Parser::parseProductPage($html)['review_count']);
+        self::assertSame($expected, Parser::parseProductPage($html)->fields['review_count']);
     }
 
     /**

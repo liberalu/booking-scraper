@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Scheduling;
 
 use App\DTO\Request\CronMutationInput;
+use App\DTO\Result\CronJobSwitch;
+use App\DTO\Result\SavedCronJob;
 use App\Exceptions\ActionFailed;
 use App\Models\CronJob;
 use App\Models\Shop;
@@ -16,17 +18,14 @@ use RuntimeException;
 
 final readonly class CronMutationsService
 {
-    private const array PHASES = ['discover', 'scan'];
+    private const array PHASES = [RunPhase::Discover->value, RunPhase::Scan->value];
 
     public function __construct(
         private CronJobRepository $jobs,
     ) {
     }
 
-    /**
-     * @return array{id: int, name: string}
-     */
-    public function store(CronMutationInput $input): array
+    public function store(CronMutationInput $input): SavedCronJob
     {
         $shop = $this->jobs->shopByName($input->shop);
         if (!$shop instanceof Shop) {
@@ -59,16 +58,10 @@ final readonly class CronMutationsService
         $this->validateStrategy($shop->name, $phase, $strategy);
         $job = $this->jobs->create($shop, $phase, $strategy, $expression, $chainToId);
 
-        return [
-            'id' => $job->id,
-            'name' => "{$shop->name}.{$job->phase}." . ($strategy ?? 'default'),
-        ];
+        return new SavedCronJob($job->id, "{$shop->name}.{$job->phase}." . ($strategy ?? 'default'));
     }
 
-    /**
-     * @return array{id: int}
-     */
-    public function update(CronMutationInput $input, CronJob $job): array
+    public function update(CronMutationInput $input, CronJob $job): void
     {
         $jobId = $job->id;
 
@@ -104,7 +97,7 @@ final readonly class CronMutationsService
         $effectiveStrategy = array_key_exists('strategy', $fields)
             ? (is_string($fields['strategy']) ? $fields['strategy'] : null)
             : $job->strategy;
-        if ($effectivePhase === 'scan') {
+        if ($effectivePhase === RunPhase::Scan->value) {
             $effectiveStrategy = null;
             $fields['strategy'] = null;
         }
@@ -144,18 +137,10 @@ final readonly class CronMutationsService
         if ($fields !== []) {
             $this->jobs->update($job, $fields);
         }
-
-        return [
-            'id' => $jobId,
-        ];
     }
 
-    /**
-     * @return array{id: int}
-     */
-    public function destroy(CronJob $job): array
+    public function destroy(CronJob $job): void
     {
-        $jobId = $job->id;
         $dependents = $this->jobs->dependents($job);
 
         if ($dependents !== []) {
@@ -169,15 +154,9 @@ final readonly class CronMutationsService
 
         $this->jobs->delete($job);
 
-        return [
-            'id' => $jobId,
-        ];
     }
 
-    /**
-     * @return array{id: int, enabled: bool}
-     */
-    public function toggle(CronJob $job): array
+    public function toggle(CronJob $job): CronJobSwitch
     {
         $jobId = $job->id;
         $enabled = !$job->enabled;
@@ -185,10 +164,7 @@ final readonly class CronMutationsService
             'enabled' => $enabled,
         ]);
 
-        return [
-            'id' => $jobId,
-            'enabled' => $enabled,
-        ];
+        return new CronJobSwitch($jobId, $enabled);
     }
 
     private function cronError(string $expression): ?string
