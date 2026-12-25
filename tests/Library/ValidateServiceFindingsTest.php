@@ -106,6 +106,10 @@ final class ValidateServiceFindingsTest extends TestCase
         yield 'zero price in stock' => [[
             'price' => 0,
         ], true, ['price_zero']];
+        yield 'free audiobook' => [[
+            'price' => 0,
+            'type' => 'audio',
+        ], true, []];
         yield 'zero price out of stock' => [[
             'price' => 0,
             'in_stock' => false,

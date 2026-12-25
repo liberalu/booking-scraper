@@ -127,11 +127,17 @@ final readonly class ValidationRepository
     }
 
     /**
+     * Publishers give audio recordings away, so only there is a zero a real price.
+     *
      * @return LazyCollection<int, ShopBook>
      */
     public function withZeroPrice(int $shopId): LazyCollection
     {
-        return $this->booksInStock($shopId)->where('price', 0)->select(['id', 'url'])->cursor();
+        return $this->booksInStock($shopId)
+            ->where('price', 0)
+            ->where('type', '!=', ShopBookType::Audio->value)
+            ->select(['id', 'url'])
+            ->cursor();
     }
 
     /**

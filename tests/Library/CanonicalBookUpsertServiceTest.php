@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Library;
 
 use App\Models\ShopBook;
+use App\Repositories\CanonicalBookRepository;
 use App\Repositories\DatabaseRow;
 use App\Services\Books\CanonicalBookUpsertService;
 use App\Support\Database;
@@ -16,6 +17,7 @@ use Tests\Support\TestDatabase;
 final class CanonicalBookUpsertServiceTest extends TestCase
 {
     private const string ISBN = '9791234567896';
+    private const string OTHER_ISBN = '9780306406157';
 
     protected function setUp(): void
     {
@@ -224,6 +226,46 @@ final class CanonicalBookUpsertServiceTest extends TestCase
         ]));
     }
 
+    public function testAShopBookFollowsItsIsbnToAnotherCanonical(): void
+    {
+        $firstId = $this->upsert([
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+        ]);
+        $secondId = $this->upsert([
+            'libis_code' => 'TEST-LIBIS-2',
+            'isbns' => [self::OTHER_ISBN],
+        ]);
+        $shopBookIds = [
+            $firstId => $this->linkedShopBook($firstId, self::ISBN),
+            $secondId => $this->linkedShopBook($secondId, self::OTHER_ISBN),
+        ];
+
+        $ownerId = $this->upsert([
+            'isbns' => [self::ISBN, self::OTHER_ISBN],
+        ]);
+
+        self::assertContains($ownerId, [$firstId, $secondId]);
+        foreach ($shopBookIds as $shopBookId) {
+            self::assertSame($ownerId, DB::table('shop_books')->where('id', $shopBookId)->value('book_id'));
+        }
+    }
+
+    public function testAShopBookWithAnotherIsbnStaysWhenOneMovesAway(): void
+    {
+        $firstId = $this->upsert([
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+        ]);
+        $shopBookId = $this->linkedShopBook($firstId, self::OTHER_ISBN);
+
+        (new CanonicalBookRepository())->assignIsbn($this->upsert([
+            'libis_code' => 'TEST-LIBIS-2',
+        ]), self::ISBN, 'unknown');
+
+        self::assertSame($firstId, DB::table('shop_books')->where('id', $shopBookId)->value('book_id'));
+    }
+
     public function testAnUpdateFillsAMissingPublisherButKeepsAKnownOneAndTheLibraryCode(): void
     {
         $bookId = $this->upsert([
@@ -330,17 +372,18 @@ final class CanonicalBookUpsertServiceTest extends TestCase
         ]);
     }
 
-    private function linkedShopBook(int $bookId): int
+    private function linkedShopBook(int $bookId, ?string $isbn = null): int
     {
-        $shopId = DB::table('shops')->insertGetId([
+        DB::table('shops')->insertOrIgnore([
             'name' => 'canonical-book-test',
             'base_url' => 'https://canonical-book.test',
-        ], 'id');
+        ]);
 
         return ShopBook::forceCreate([
-            'shop_id' => $shopId,
-            'url' => 'https://canonical-book.test/a',
+            'shop_id' => DB::table('shops')->where('name', 'canonical-book-test')->value('id'),
+            'url' => "https://canonical-book.test/{$bookId}",
             'title' => 'Knyga',
+            'isbn' => $isbn,
             'book_id' => $bookId,
         ])->id;
     }

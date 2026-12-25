@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
+use App\Books\ShopBookType;
 use App\DTO\ParsedProduct;
 use App\DTO\ValidatedItem;
 use App\Issues\CrawlerIssueType;
@@ -162,7 +163,9 @@ final class ItemValidator
         }
 
         $numericPrice = (float) $decimalPrice;
-        if ($numericPrice === 0.0 && $inStock !== false) {
+        // Publishers give audio recordings away, so only there is a zero a real price.
+        $canBeFree = ($parsed['type'] ?? null) === ShopBookType::Audio->value;
+        if ($numericPrice === 0.0 && $inStock !== false && !$canBeFree) {
             $issues->add(CrawlerIssueType::ZeroPrice, 'price', $url, $decimalPrice);
         }
 

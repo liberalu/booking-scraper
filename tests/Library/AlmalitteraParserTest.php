@@ -310,6 +310,21 @@ final class AlmalitteraParserTest extends TestCase
         $this->assertFields($expected, Parser::parseProductPage($html)->fields);
     }
 
+    #[DataProvider('ebookTitles')]
+    public function testAnEbookIsKnownByItsTitle(string $title, string $type): void
+    {
+        $this->assertFields([
+            'type' => $type,
+        ], Parser::parseProductPage($this->page($title, '000000000011002013'))->fields);
+    }
+
+    public static function ebookTitles(): Iterator
+    {
+        yield 'no space' => ['Radybos. E.knyga', 'ebook'];
+        yield 'space' => ['Radybos. E. knyga', 'ebook'];
+        yield 'word ending in e' => ['Pasaka apie. Knyga vaikams', 'book'];
+    }
+
     public static function structuredData(): Iterator
     {
         $full = [

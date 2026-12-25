@@ -67,6 +67,14 @@ final class ItemValidatorTest extends TestCase
      */
     public static function priceAnomalies(): iterable
     {
+        yield 'free audiobook' => [[
+            'price' => '0',
+            'type' => 'audio',
+        ], []];
+        yield 'zero for a paper book' => [[
+            'price' => '0',
+            'type' => 'book',
+        ], [['zero_price', 'price', '0']]];
         yield 'no price' => [[
             'price' => null,
         ], [['missing_price', 'price', null]]];

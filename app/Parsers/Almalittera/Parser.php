@@ -217,7 +217,7 @@ final class Parser implements DiscoveryParser, ProductParser
         }
 
         $titleLower = is_string($data['title']) ? mb_strtolower($data['title'], 'UTF-8') : '';
-        $isEbook = str_contains($titleLower, 'e.knyga') || str_contains($titleLower, 'epub');
+        $isEbook = preg_match('/\be\.\s*knyga/u', $titleLower) === 1 || str_contains($titleLower, 'epub');
 
         if ($isEbook) {
             $data['format'] = 'ebook';

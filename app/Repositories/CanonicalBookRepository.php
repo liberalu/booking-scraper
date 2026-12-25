@@ -86,10 +86,16 @@ final class CanonicalBookRepository
     }
 
     /**
-     * An ISBN belongs to one book, so assigning it takes it from another.
+     * An ISBN belongs to one book, so assigning it takes it from another, along with the listings
+     * linked through it: the matcher only links listings that have no book yet.
      */
     public function assignIsbn(int $bookId, string $isbn, string $type): void
     {
+        ShopBook::whereIn('book_id', BookIsbn::where('isbn', $isbn)->where('book_id', '!=', $bookId)->select('book_id'))
+            ->whereRaw("replace(replace(isbn, '-', ''), ' ', '') = ?", [$isbn])
+            ->update([
+                'book_id' => $bookId,
+            ]);
         BookIsbn::upsert(
             [[
                 'book_id' => $bookId,
