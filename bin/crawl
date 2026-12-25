@@ -286,7 +286,8 @@ if ($command === '' || isset($opts['help'])) {
       ALMALITTERA_SIGNATURE_AGENT. Set all three to enable authentication.
 
     Shops: vaga, pegasas, patogupirkti, humanitas, almalittera,
-           baltoslankos, tytoalba, ibiblioteka.
+           baltoslankos, tytoalba, mintis, jotema, obuolys,
+           kitosknygos, ibiblioteka.
 
     TXT);
 

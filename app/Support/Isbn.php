@@ -25,6 +25,17 @@ final class Isbn
         return preg_match('/^(?:\d{9}[\dX]|\d{13})$/D', $cleaned) === 1 ? $cleaned : null;
     }
 
+    /**
+     * The first valid ISBN printed in free text, as an ISBN-13.
+     */
+    public static function firstIn(string $text): ?string
+    {
+        preg_match_all('/(?<![\d-])\d[\d-]{8,16}[\dXx](?![\d-])/', $text, $candidates);
+        $isbn = array_find($candidates[0], self::isValid(...));
+
+        return self::toIsbn13($isbn);
+    }
+
     public static function isValid(?string $raw): bool
     {
         $cleaned = self::normalize($raw);

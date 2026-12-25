@@ -15,6 +15,11 @@ final class CategoryDiscoverer implements Discoverer
     private const int DEFAULT_PAGE_SIZE = 100;
     private const string PAGE_PARAMETER = '/([?&](?:page|cntnt01page|p)=)\d+/';
 
+    /**
+     * eZ Publish counts products, not pages: /knygos/(offset)/20.
+     */
+    private const string OFFSET_SEGMENT = '~/\(offset\)/\K\d+~';
+
     private readonly ListingPage $listing;
     private bool $everyPageRequested = false;
 
@@ -67,8 +72,7 @@ final class CategoryDiscoverer implements Discoverer
      */
     private function remainingPages(int $total): Generator
     {
-        $pageSize = max(1, $this->options->pageSize ?? self::DEFAULT_PAGE_SIZE);
-        $lastPage = $this->options->lastPage($total, $pageSize);
+        $lastPage = $this->options->lastPage($total, $this->pageSize());
         for ($page = 2; $page <= $lastPage; $page++) {
             $url = $this->options->templatedPageUrl($page);
             if ($url !== null) {
@@ -77,9 +81,15 @@ final class CategoryDiscoverer implements Discoverer
         }
     }
 
+    private function pageSize(): int
+    {
+        return max(1, $this->options->pageSize ?? self::DEFAULT_PAGE_SIZE);
+    }
+
     private function nextPageUrl(string $current, int $page): ?string
     {
         $next = preg_replace(self::PAGE_PARAMETER, '${1}' . $page, $current);
+        $next = preg_replace(self::OFFSET_SEGMENT, (string) (($page - 1) * $this->pageSize()), $next ?? $current);
 
         return $next === null || $next === $current ? $this->options->templatedPageUrl($page) : $next;
     }

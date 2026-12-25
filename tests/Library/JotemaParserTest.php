@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Library;
+
+use App\Parsers\Jotema\Parser;
+use Iterator;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class JotemaParserTest extends TestCase
+{
+    /**
+     * @param array<string, mixed> $expected
+     */
+    #[DataProvider('productPages')]
+    public function testReadsAProductPage(string $page, array $expected): void
+    {
+        $this->assertFields($expected, Parser::parseProductPage($this->fixture($page)));
+    }
+
+    public static function productPages(): Iterator
+    {
+        yield 'discounted' => ['discounted_page.html', [
+            'title' => 'Čia, Avalone',
+            'author' => 'Tara Isabella Burton',
+            'price' => '4.00',
+            'price_original' => '12.00',
+            'in_stock' => true,
+            'isbn' => '9786094903489',
+            'publisher' => 'Jotema',
+            'image_url' => 'https://www.jotema.lt/uploads/Products/product_1103/cia-avalone_1725278538.jpg',
+            'categories' => ['Grožinė literatūra'],
+            'year' => 2024,
+            'pages' => 320,
+            'cover_type' => 'kietas',
+            'format' => 'hardcover',
+            'translator' => 'Gabrielė Gailiūtė-Bernotienė',
+            'type' => 'book',
+            'is_book_product' => true,
+            'book_score' => 10,
+        ]];
+        yield 'no longer sold, with a mistyped ISBN-10 label' => ['withdrawn_page.html', [
+            'title' => 'Midlseksas',
+            'price' => null,
+            'price_original' => null,
+            'in_stock' => false,
+            'isbn' => '9789955130581',
+            'year' => 2006,
+            'pages' => 476,
+            'is_book_product' => true,
+        ]];
+    }
+
+    public function testRepairsAMisprintedIsbnPrefix(): void
+    {
+        $parsed = Parser::parseProductPage(
+            '<div class="book_data"><h1>Santuoka</h1><div class="desc">Jotema, 2026 m.<div>ISBN 987-609-490-515-5</div></div></div>',
+        );
+
+        self::assertSame('9786094905155', $parsed['isbn']);
+    }
+
+    public function testReadsTheListing(): void
+    {
+        $listing = Parser::parseCategoryPage($this->fixture('category_page.html'));
+
+        self::assertCount(3, $listing['products']);
+        self::assertSame(84 * 12, $listing['total']);
+        [$discounted, $plain, $withdrawn] = $listing['products'];
+        $this->assertFields([
+            'url' => 'https://www.jotema.lt/Produktas/cia-Avalone/',
+            'title' => 'Čia, Avalone',
+            'author' => 'Tara Isabella Burton',
+            'price' => '4.00',
+            'price_original' => '12.00',
+            'in_stock' => true,
+            'publisher' => 'Jotema',
+        ], $discounted);
+        $this->assertFields([
+            'price' => '10.00',
+            'price_original' => null,
+        ], $plain);
+        $this->assertFields([
+            'url' => 'https://www.jotema.lt/Produktas/Tukstantis-sauliu-skaisciu/',
+            'price' => null,
+            'in_stock' => false,
+        ], $withdrawn);
+    }
+
+    #[DataProvider('emptyListings')]
+    public function testAPageWithoutBooksIsEmpty(string $html): void
+    {
+        self::assertSame([
+            'products' => [],
+            'total' => null,
+        ], Parser::parseCategoryPage($html));
+    }
+
+    public static function emptyListings(): Iterator
+    {
+        yield 'past the last page' => ['<html></html>'];
+        yield 'card without a link' => ['<div class="block-books"><div class="item">x</div></div>'];
+    }
+
+    public function testAPageWithoutABookIsNotABook(): void
+    {
+        $parsed = Parser::parseProductPage('<html><body>404</body></html>');
+
+        self::assertNull($parsed['title']);
+        self::assertNull($parsed['description']);
+        self::assertNull($parsed['image_url']);
+        self::assertFalse($parsed['is_book_product']);
+        self::assertSame('non_book', $parsed['type']);
+    }
+
+    public function testThereIsNoSitemapDiscovery(): void
+    {
+        self::assertSame([], Parser::parseSitemapUrls('<urlset></urlset>'));
+    }
+
+    /**
+     * @param array<string, mixed> $expected
+     * @param array<string, mixed> $actual
+     */
+    private function assertFields(array $expected, array $actual): void
+    {
+        foreach ($expected as $field => $value) {
+            self::assertArrayHasKey($field, $actual);
+            self::assertSame($value, $actual[$field], $field);
+        }
+    }
+
+    private function fixture(string $name): string
+    {
+        return (string) file_get_contents(__DIR__ . '/../fixtures/jotema/' . $name);
+    }
+}

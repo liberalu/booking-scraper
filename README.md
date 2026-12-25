@@ -65,6 +65,10 @@ own (`PostPhase`), so neither needs scheduling.
 | almalittera.lt | — | none | configured, not yet crawled |
 | [baltoslankos.lt](https://baltoslankos.lt) | Sylius + Nuxt | none | 2,603 |
 | [tytoalba.lt](https://www.tytoalba.lt) | Verskis | none | 788 |
+| [mintis.eu](https://www.mintis.eu) | PrestaShop | none | configured, not yet crawled |
+| [jotema.lt](https://www.jotema.lt) | CMS Made Simple | none | configured, not yet crawled |
+| [kitosknygos.lt](https://www.kitosknygos.lt) | eZ Publish | none | configured, not yet crawled |
+| [obuolys.lt](https://obuolys.lt) | Shopify | rate limit (429) | configured, not yet crawled |
 
 Humanitas goes through the FlareSolverr sidecar, opted into per shop by a
 `[flaresolverr]` block in its TOML.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Library;
 
 use App\Support\Isbn;
+use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -93,5 +94,20 @@ final class IsbnTest extends TestCase
     public function testConvertsToIsbn10(?string $raw, ?string $expected): void
     {
         self::assertSame($expected, Isbn::toIsbn10($raw));
+    }
+
+    #[DataProvider('printedIsbns')]
+    public function testFindsTheFirstValidIsbnInText(string $text, ?string $expected): void
+    {
+        self::assertSame($expected, Isbn::firstIn($text));
+    }
+
+    public static function printedIsbns(): Iterator
+    {
+        yield 'none' => ['14x20 cm, 320 p., 2024 m.', null];
+        yield 'hyphenated' => ['ISBN 978-609-427-334-6 (spausdinta), ISBN 978-609-427-333-9 (el. knyga)', '9786094273346'];
+        yield 'ISBN-10 with an X' => ['Jotema, 2006 m. SBN 9955-13-058-X', '9789955130581'];
+        yield 'invalid one before a valid one' => ['9789955640227 9786095020192', '9786095020192'];
+        yield 'part of a longer number' => ['19786095020192', null];
     }
 }

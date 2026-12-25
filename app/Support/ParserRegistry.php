@@ -18,6 +18,10 @@ final class ParserRegistry
         'almalittera' => \App\Parsers\Almalittera\Parser::class,
         'baltoslankos' => \App\Parsers\Baltoslankos\Parser::class,
         'tytoalba' => \App\Parsers\Tytoalba\Parser::class,
+        'mintis' => \App\Parsers\Mintis\Parser::class,
+        'jotema' => \App\Parsers\Jotema\Parser::class,
+        'obuolys' => \App\Parsers\Obuolys\Parser::class,
+        'kitosknygos' => \App\Parsers\Kitosknygos\Parser::class,
         'ibiblioteka' => \App\Parsers\Ibiblioteka\Parser::class,
     ];
 

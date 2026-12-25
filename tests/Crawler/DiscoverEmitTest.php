@@ -204,6 +204,30 @@ final class DiscoverEmitTest extends TestCase
         self::assertSame([4], $this->chainedPages($spider, 3, 'https://www.patogupirkti.lt/grozine-literatura?p=3'));
     }
 
+    public function testAnOffsetListingAdvancesByAPageOfProducts(): void
+    {
+        $spider = $this->spider([
+            'shop' => 'kitosknygos',
+            'base_url' => 'https://www.kitosknygos.lt',
+            'url_template' => '',
+            'page_size' => 10,
+        ]);
+        $body = (string) file_get_contents(__DIR__ . '/../fixtures/kitosknygos/category_page.html');
+        $request = new Request('GET', 'https://www.kitosknygos.lt/knygos/(offset)/20', $spider->parse(...), [
+            'page' => 3,
+        ]);
+
+        $urls = [];
+        foreach ($spider->parse(new Response(new PsrResponse(200, [], $body), $request)) as $result) {
+            $value = $result->value();
+            if ($value instanceof Request) {
+                $urls[] = $value->getUri();
+            }
+        }
+
+        self::assertSame(['https://www.kitosknygos.lt/knygos/(offset)/30'], $urls);
+    }
+
     public function testMaxPagesStopsTheChain(): void
     {
         $spider = $this->spider([

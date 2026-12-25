@@ -1,0 +1,28 @@
+[shop]
+name = "jotema"
+base_url = "https://www.jotema.lt"
+
+[scraping]
+download_delay = 0.5
+concurrent_requests_per_domain = 2
+batch_size = 100
+batch_pause = 5
+max_retries = 2
+connect_timeout = 10
+read_timeout = 30
+hard_timeout = 60
+batch_timeout = 600
+
+[discover]
+url_include_pattern = "^https://www\\.jotema\\.lt/Produktas/[^/?#]+/$"
+
+# Books no longer sold stay listed without a price.
+[discover.categories]
+url = "https://www.jotema.lt/Produktai/knygos/?cntnt01page={page}"
+page_size = 12
+max_age_hours = 24
+
+[scan]
+
+[match]
+trust = 100
