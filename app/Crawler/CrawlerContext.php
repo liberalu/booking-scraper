@@ -166,7 +166,7 @@ final class CrawlerContext
     }
 
     /**
-     * The request never produced a usable answer; repeated failures delist the book.
+     * The request never produced a usable answer. It counts, but only a page that is gone delists the book.
      */
     public function markFetchFailed(string $url, ?int $httpStatus = null, ?string $detail = null): void
     {

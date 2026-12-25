@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
+use App\Models\DiscoveredUrl;
 use App\Parsers\ProductParser;
 use App\Parsers\ScanUrlRewriter;
 use App\Support\Config;
@@ -27,11 +28,6 @@ use RuntimeException;
 final class ScanSpider extends BasicSpider
 {
     public const string QUEUE_URL_OPTION = 'queue_url';
-
-    /**
-     * Statuses that mean "this page is gone", as opposed to a transient failure.
-     */
-    private const array GONE_STATUSES = [404, 410];
 
     public array $itemProcessors = [PersistItemProcessor::class];
 
@@ -68,7 +64,7 @@ final class ScanSpider extends BasicSpider
         $status = $response->getStatus();
         if ($status >= 400) {
             $this->crawler->markRejected($queueUrl, $status);
-            if (in_array($status, self::GONE_STATUSES, true)) {
+            if (in_array($status, DiscoveredUrl::GONE_STATUSES, true)) {
                 yield $this->decided($request, [
                     'kind' => 'unreachable',
                     'url' => $url,

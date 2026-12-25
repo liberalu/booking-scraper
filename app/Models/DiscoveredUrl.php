@@ -44,6 +44,11 @@ final class DiscoveredUrl extends Model
     use HasSqlAlchemyDefaults;
 
     /**
+     * Statuses that mean the page is gone, as opposed to a transient failure.
+     */
+    public const array GONE_STATUSES = [404, 410];
+
+    /**
      * Failures in a row after which the dashboard shows the URL as failing.
      */
     public const int FAILING_THRESHOLD = 3;

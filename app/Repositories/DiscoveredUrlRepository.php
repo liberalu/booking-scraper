@@ -232,6 +232,9 @@ final class DiscoveredUrlRepository
 
     /**
      * The request failed, so unlike recordMiss() nobody saw the page: last_seen_at stays.
+     *
+     * Only a page that is gone delists its book. An outage or a block also counts,
+     * so a URL that keeps failing is scanned less often, but it proves nothing about the book.
      */
     public function recordFetchFailure(
         int $shopId,
@@ -245,16 +248,16 @@ final class DiscoveredUrlRepository
             return null;
         }
 
-        $row->fail_count++;
+        $gone = in_array($httpStatus, DiscoveredUrl::GONE_STATUSES, true);
+        $row->fail_count = $gone ? $this->nextMiss($row) : $row->fail_count + 1;
         $row->last_checked_at = $now;
-        if ($httpStatus !== null) {
-            $row->last_http_status = $httpStatus;
-        }
+        $row->last_http_status = $httpStatus;
         if ($runId !== null) {
             $row->last_seen_run_id = $runId;
         }
 
-        if ($row->fail_count >= self::UNREACHABLE_AFTER
+        if ($gone
+            && $row->fail_count >= self::UNREACHABLE_AFTER
             && !in_array($row->url_type, [UrlType::NonProduct->value, UrlType::Unreachable->value], true)) {
             $this->retire($row);
         }
@@ -295,7 +298,7 @@ final class DiscoveredUrlRepository
     private function recordMiss(DiscoveredUrl $row, int $httpStatus, ?int $runId): void
     {
         $now = Date::now('UTC');
-        $row->fail_count++;
+        $row->fail_count = $this->nextMiss($row);
         $row->last_http_status = $httpStatus;
         $row->last_checked_at = $now;
         $row->last_seen_at = $now;
@@ -305,6 +308,16 @@ final class DiscoveredUrlRepository
         if ($row->fail_count >= self::UNREACHABLE_AFTER) {
             $this->retire($row);
         }
+    }
+
+    /**
+     * Transient failures share the counter, so a miss after one starts a new streak.
+     */
+    private function nextMiss(DiscoveredUrl $row): int
+    {
+        return in_array($row->last_http_status, [200, ...DiscoveredUrl::GONE_STATUSES], true)
+            ? $row->fail_count + 1
+            : 1;
     }
 
     private function retire(DiscoveredUrl $row): void
