@@ -1,0 +1,28 @@
+[shop]
+name = "tytoalba"
+base_url = "https://www.tytoalba.lt"
+
+[scraping]
+download_delay = 0.3
+concurrent_requests_per_domain = 4
+batch_size = 100
+batch_pause = 5
+max_retries = 2
+connect_timeout = 10
+read_timeout = 30
+hard_timeout = 60
+batch_timeout = 600
+
+[discover]
+
+# The product child of /sitemap.xml; its siblings list articles, authors and
+# menu pages. It held 788 products on 2026-12-25: past 2000 the shop adds a
+# second child with offset=2000.
+[discover.sitemap]
+url = "https://www.tytoalba.lt/products.xml?locale=LT&offset=0&limit=2000"
+max_age_hours = 24
+
+[scan]
+
+[match]
+trust = 100

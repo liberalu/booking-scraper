@@ -1461,6 +1461,7 @@ function HFAddURLDialog({ open, onClose }) {
                             { value: "knygos", label: "knygos.lt" },
                             { value: "patogupirkti", label: "patogupirkti.lt" },
                             { value: "baltoslankos", label: "baltoslankos.lt" },
+                            { value: "tytoalba", label: "tytoalba.lt" },
                             { value: "ibiblioteka", label: "ibiblioteka.lt" },
                         ]}
                     />
