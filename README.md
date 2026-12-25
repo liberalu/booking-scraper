@@ -62,7 +62,7 @@ own (`PostPhase`), so neither needs scheduling.
 | [pegasas.lt](https://pegasas.lt) | Magento 2 PWA | none | 17,416 |
 | [humanitas.lt](https://humanitas.lt) | WooCommerce + WPML | Cloudflare Managed Challenge | 13,846 |
 | ibiblioteka.lt | API | none | canonical records only |
-| almalittera.lt | — | none | configured, not yet crawled |
+| [almalittera.lt](https://almalittera.lt) | Shopify | rate limit (429) | 2,697 |
 | [baltoslankos.lt](https://baltoslankos.lt) | Sylius + Nuxt | none | 2,603 |
 | [tytoalba.lt](https://www.tytoalba.lt) | Verskis | none | 788 |
 | [mintis.eu](https://www.mintis.eu) | PrestaShop | blocks fast crawls (403) | 100 of 853 |

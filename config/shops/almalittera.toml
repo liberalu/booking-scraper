@@ -3,8 +3,10 @@ name = "almalittera"
 base_url = "https://almalittera.lt"
 
 [scraping]
-download_delay = 0.3
-concurrent_requests_per_domain = 4
+# Shopify answers 429 after a few quick requests, and counts obuolys.lt against
+# the same limit: do not crawl the two at once.
+download_delay = 5.0
+concurrent_requests_per_domain = 1
 batch_size = 100
 batch_pause = 5
 max_retries = 2

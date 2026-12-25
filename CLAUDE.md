@@ -20,6 +20,7 @@ Multi-shop Lithuanian book price scraper built with **roach-php** (crawler) and
 - **mintis.eu** — PrestaShop, ~850 books. `sitemap` finds them, scan reads everything from the page's `data-product` JSON.
 - **jotema.lt** — CMS Made Simple, ~1,000 books. `categories` (12 per page) gives title and price, scan adds the ISBN. No price means no longer sold. The shop misprints some ISBNs as `987-…`; the parser repairs the prefix.
 - **kitosknygos.lt** — eZ Publish publisher catalogue without prices (it sells through knygynas.biz), so every book is out of stock with no price. Paginates by offset: `/(offset)/N`.
+- **almalittera.lt** — Shopify, ~2,700 books and e-books among ~4,400 products. `categories` reads `products.json` (250 per page), scan reads the HTML page for ISBN, pages, year. The rest is vinyl, clothes, exercise books and cards; the parser drops them by the publisher's SKU range (`5xxxxxx`) and, for stationery numbered like books, by title. Shares Shopify's 429 limit with obuolys: 5 s apart, never both at once, so a full scan takes about four hours.
 - **obuolys.lt** — Shopify, `categories` over `products.json` (250 per page), scan reads `/products/<handle>.js` for the barcode. The feed has no author. Shopify answers 429 quickly, hence one request at a time, 5 s apart. Written from one feed page: the scan path has never succeeded live.
 
 ## Key Commands

@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\Books\BookClassifier;
 use App\Parsers\Almalittera\Parser;
 use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Typed;
 
 final class AlmalitteraParserTest extends TestCase
 {
+    private const string BOOK_SKU = '000000000001115408';
+
     /**
      * @param array<string, mixed> $product
      * @param array<string, mixed> $expected
@@ -159,6 +163,84 @@ final class AlmalitteraParserTest extends TestCase
                 'shopify_tags' => ['Romanai'],
             ],
         ]];
+    }
+
+    #[DataProvider('goods')]
+    public function testGoodsAreNotBooks(string $title, string $sku): void
+    {
+        [$listed] = $this->listing([[
+            'handle' => 'preke',
+            'title' => $title,
+            'variants' => [[
+                'price' => '9.99',
+                'sku' => $sku,
+            ]],
+        ]]);
+        self::assertSame('non_book', $listed['type']);
+        self::assertTrue(BookClassifier::rejectsListing($listed));
+
+        $page = Parser::parseProductPage($this->page($title, $sku));
+        self::assertSame('non_book', $page['type']);
+        self::assertFalse($page['is_book_product']);
+        self::assertSame(7, $page['book_score']);
+        self::assertContains([
+            'key' => 'blocked_goods',
+            'points' => 0,
+        ], Typed::array($page['book_score_reasons'] ?? null));
+    }
+
+    public static function goods(): Iterator
+    {
+        yield 'record' => ['Queen: Flash Gordon (180g)', '000000000005203143'];
+        yield 'record without padding' => ['Daft Punk Homework', '5203143'];
+        yield 'gift voucher' => ['Dovanų kuponas', '000000000021001390'];
+        yield 'packing fee' => ['Pakavimo mokestis', '000000000021001412'];
+        yield 'exercise book' => ['Sąsiuvinis MINDAUGAS KARALIUS, 12 l., linijomis', self::BOOK_SKU];
+        yield 'branded exercise book' => ['Holly Webb sąsiuvinis BRITA, 24 l., langeliais', self::BOOK_SKU];
+        yield 'music book' => ['Natų sąsiuvinis MUZIKA, A5, 12 l. (2022)', self::BOOK_SKU];
+        yield 'notebook' => ['Iš širdies į širdį. Mano žvilganti užrašinė', self::BOOK_SKU];
+        yield 'bookmark' => ['Knygos skirtukas „Drakonų diena“', self::BOOK_SKU];
+        yield 'card deck' => ['Apie pinigus su vaikais. Diskusijų kortelės', self::BOOK_SKU];
+        yield 'free gift' => ['DOVANA „Makalius“ kojinės', self::BOOK_SKU];
+        yield 'reading log' => ['Skaitinių dienoraštis. Perskaityk knygą ir aprašyk', self::BOOK_SKU];
+        yield 'calendar' => ['Mikė Pūkuotukas. Gerų minčių kalendorius 2027 ', '000000000022865288'];
+        yield 'poster' => ['Kakė Makė. Abėcėlė. Dvipusis spalvinimo plakatas', self::BOOK_SKU];
+    }
+
+    #[DataProvider('booksNamedLikeGoods')]
+    public function testBooksNamedLikeGoodsStayBooks(string $title, string $sku): void
+    {
+        [$listed] = $this->listing([[
+            'handle' => 'knyga',
+            'title' => $title,
+            'variants' => [[
+                'sku' => $sku,
+            ]],
+        ]]);
+        self::assertSame('book', $listed['type']);
+
+        $page = Parser::parseProductPage($this->page($title, $sku));
+        self::assertSame('book', $page['type']);
+        self::assertTrue($page['is_book_product']);
+        self::assertNotContains('blocked_goods', array_column(Typed::array($page['book_score_reasons'] ?? null), 'key'));
+    }
+
+    public static function booksNamedLikeGoods(): Iterator
+    {
+        yield 'novel about an exercise book' => ['Storas sąsiuvinis', self::BOOK_SKU];
+        yield 'novel about a notebook' => ['Dainos iš mėlynos užrašinės', self::BOOK_SKU];
+        yield 'title with a gift' => ['Dovana. 12 gyvenimo pamokų', self::BOOK_SKU];
+        yield 'activity calendar' => ['Kakės Makės veiklos kalendorius', self::BOOK_SKU];
+        yield 'atlas with a poster' => ['Pirmasis atlasas. Su pasaulio žemėlapio plakatu', self::BOOK_SKU];
+        yield 'licensed title' => ['Zuikiai. Nuotykiai pievelėje', '000000000002193031'];
+        yield 'e-book range is not the voucher range' => ['Žemė', '000000000011001390'];
+        yield 'digits around a goods number' => ['Žemė', '000000000015203143'];
+        yield 'digits after a goods number' => ['Žemė', '000000000052031431'];
+    }
+
+    public function testARecordIsKnownByItsTag(): void
+    {
+        self::assertSame('non_book', Parser::bookTypeFromShopify('', ['Naujienos', 'nop', 'vinilai']));
     }
 
     public function testSkipsProductsWithoutAHandle(): void
@@ -529,6 +611,26 @@ final class AlmalitteraParserTest extends TestCase
         return Parser::parseCategoryPage(json_encode([
             'products' => $products,
         ], JSON_THROW_ON_ERROR))['products'];
+    }
+
+    /**
+     * A page the shared classifier alone takes for a book.
+     */
+    private function page(string $title, string $sku): string
+    {
+        return self::ld([
+            '@type' => 'Product',
+            'name' => $title,
+            'brand' => [
+                'name' => 'Jonas Jonaitis',
+            ],
+            'gtin13' => '9786090171363',
+            'offers' => [
+                'sku' => $sku,
+            ],
+        ]) . self::specs([
+            'Leidimo metai' => '2021 10 22',
+        ]);
     }
 
     /**

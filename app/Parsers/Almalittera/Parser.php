@@ -22,7 +22,21 @@ final class Parser implements DiscoveryParser, ProductParser
     private const array NON_BOOK_MARKERS = [
         'zaisl', 'zaidim', 'delion', 'sasiuvin', 'kortel', 'zemelap', 'rastin',
         'kalendor', 'atviruk', 'hobio', 'popier', 'lavinam', 'dovan', 'puodel',
+        'vinil',
     ];
+
+    /**
+     * The publisher numbers its own books 111xxxx and e-books 110xxxxx. Records, clothes and bags
+     * are 5xxxxxx, the gift voucher and the packing fee 21001xxx.
+     */
+    private const string GOODS_SKU = '/^0*(?:5\d{6}|21001\d{3})$/D';
+
+    /**
+     * Stationery numbered like the books, some of it with an ISBN. "Storas sąsiuvinis" is a novel,
+     * so an exercise book is recognised by its ruling.
+     */
+    private const string GOODS_TITLE = '/^natų sąsiuvinis|sąsiuvinis\b.*(?:langeliais|linijomis)|mano žvilganti užrašinė$'
+        . '|^knygos skirtukas|\bkortelės\b|^dovana „|^skaitinių dienoraštis|\bkalendorius 20\d\d$|spalvinimo plakatas$/iu';
 
     /**
      * @return list<string>
@@ -64,16 +78,21 @@ final class Parser implements DiscoveryParser, ProductParser
                 'shopify_tags' => $tags,
             ];
 
+            $title = self::unescape($item['title'] ?? null);
+            $sku = self::trimmedOrNull($variant['sku'] ?? null);
+
             $products[] = [
                 'url' => self::BASE_URL . '/products/' . $handle,
-                'title' => self::unescape($item['title'] ?? null),
+                'title' => $title,
                 'author' => self::vendorToAuthor($item['vendor'] ?? null),
                 'price' => self::stringOrNull($variant['price'] ?? null),
                 'price_original' => self::stringOrNull($variant['compare_at_price'] ?? null),
                 'in_stock' => in_array(true, array_map(boolval(...), array_column($variants, 'available')), true),
-                'sku' => self::trimmedOrNull($variant['sku'] ?? null),
+                'sku' => $sku,
                 'image_url' => self::firstImageSrc($item['images'] ?? null),
-                'type' => self::bookTypeFromShopify($item['product_type'] ?? null, $item['tags'] ?? null),
+                'type' => self::isGoods($title, $sku)
+                    ? 'non_book'
+                    : self::bookTypeFromShopify($item['product_type'] ?? null, $item['tags'] ?? null),
                 'categories' => [],
                 'properties' => $properties === [] ? null : $properties,
             ];
@@ -227,6 +246,14 @@ final class Parser implements DiscoveryParser, ProductParser
         $data['schema_types'] = $schemaTypes;
 
         $classification = BookClassifier::classify($data);
+        if ($classification['is_book_product'] && self::isGoods($data['title'], $data['sku'])) {
+            // A record has a performer and a year, which scores like an author and book metadata.
+            $classification['is_book_product'] = false;
+            $classification['reasons'][] = [
+                'key' => 'blocked_goods',
+                'points' => 0,
+            ];
+        }
         $data['is_book_product'] = $classification['is_book_product'];
         $data['book_score'] = $classification['score'];
         $data['book_score_reasons'] = $classification['reasons'];
@@ -278,6 +305,12 @@ final class Parser implements DiscoveryParser, ProductParser
         return in_array(mb_strtolower($cleaned, 'UTF-8'), self::PLACEHOLDER_VENDORS, true)
             ? null
             : $cleaned;
+    }
+
+    private static function isGoods(mixed $title, ?string $sku): bool
+    {
+        return preg_match(self::GOODS_SKU, $sku ?? '') === 1
+            || (is_string($title) && preg_match(self::GOODS_TITLE, trim($title)) === 1);
     }
 
     /**
