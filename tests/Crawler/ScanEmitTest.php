@@ -6,6 +6,7 @@ namespace Tests\Crawler;
 
 use App\Crawler\CrawlerContext;
 use App\Crawler\IssueBuffer;
+use App\Crawler\ItemValidator;
 use App\Crawler\ScanSpider;
 use PHPUnit\Framework\TestCase;
 use RoachPHP\Http\Request;
@@ -26,6 +27,22 @@ final class ScanEmitTest extends TestCase
             'key' => 'pwa_shell_no_data',
             'points' => 0,
         ]], $items[0]['book_score_reasons']);
+    }
+
+    public function testAPegasasScanLeavesThePriceToTheListing(): void
+    {
+        $body = (string) file_get_contents(__DIR__ . '/../fixtures/pegasas_graphql_category.json');
+        $items = $this->parse('pegasas', 'https://www.pegasas.lt', 'https://www.pegasas.lt/some-book-123', $body);
+
+        self::assertCount(1, $items);
+        $parsed = Typed::map($items[0]['parsed']);
+        self::assertNotEmpty($parsed['title']);
+        self::assertArrayNotHasKey('price', $parsed);
+        self::assertArrayNotHasKey('price_original', $parsed);
+
+        $issues = new IssueBuffer();
+        ItemValidator::apply($parsed, 'https://www.pegasas.lt/some-book-123', issues: $issues);
+        self::assertNotContains('missing_price', array_column($issues->drain(), 'issue'));
     }
 
     public function testATitledPageTheClassifierRejectsIsANonProduct(): void

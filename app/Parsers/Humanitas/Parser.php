@@ -8,13 +8,14 @@ use App\Books\BookClassifier;
 use App\Crawler\CrawlerTypes;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
+use App\Parsers\StatesOriginalPrice;
 use App\Support\CoverType;
 use App\Support\Isbn;
 
 /**
  * @phpstan-import-type ParsedItem from CrawlerTypes
  */
-final class Parser implements DiscoveryParser, ProductParser
+final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPrice
 {
     private const string BASE_URL = 'https://www.humanitas.lt';
     private const string PRODUCT_ANCHOR = '/<a\b(?=[^>]*\bclass="[^"]*\bbook-item\b[^"]*")[^>]*\bhref="([^"]+)"/i';

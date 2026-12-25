@@ -11,8 +11,10 @@ use App\DTO\FieldChange;
 use App\DTO\ScrapedBook;
 use App\DTO\UpsertResult;
 use App\Models\ShopBook;
+use App\Parsers\StatesOriginalPrice;
 use App\Repositories\ShopBookRelationsRepository;
 use App\Repositories\ShopBookRepository;
+use App\Support\ParserRegistry;
 use App\Support\UrlUtils;
 use Illuminate\Support\Facades\Date;
 use Psr\Log\LoggerInterface;
@@ -152,6 +154,10 @@ final readonly class ShopBookUpsertService
         }
         $shopBook->fill([...$tracked, ...$this->reported($scraped->untrackedColumns())]);
 
+        if ($this->discountEnded($shopBook, $scraped)) {
+            $shopBook->price_original = null;
+        }
+
         if ($shopBook->isbn !== $oldIsbn) {
             $changes = [...$changes, ...$this->unlinkFromForeignCanonical($shopBook)];
         }
@@ -166,6 +172,17 @@ final readonly class ShopBookUpsertService
         $this->markSeen($shopBook, $scraped, $runId);
 
         return new UpsertResult($shopBook, false, $oldPrice, $changes);
+    }
+
+    private function discountEnded(ShopBook $shopBook, ScrapedBook $scraped): bool
+    {
+        if ($scraped->price === null || $scraped->priceOriginal !== null || $shopBook->price_original === null) {
+            return false;
+        }
+
+        $shop = $shopBook->shop->name;
+
+        return ParserRegistry::has($shop) && is_a(ParserRegistry::for($shop), StatesOriginalPrice::class, true);
     }
 
     private function markSeen(ShopBook $shopBook, ScrapedBook $scraped, ?int $runId): void

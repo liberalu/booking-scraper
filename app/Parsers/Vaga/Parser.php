@@ -8,6 +8,7 @@ use App\Books\BookClassifier;
 use App\Crawler\CrawlerTypes;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
+use App\Parsers\StatesOriginalPrice;
 use App\Support\CoverType;
 use DOMDocument;
 use DOMNode;
@@ -17,9 +18,10 @@ use Symfony\Component\DomCrawler\Crawler;
 /**
  * @phpstan-import-type ParsedItem from CrawlerTypes
  */
-final class Parser implements DiscoveryParser, ProductParser
+final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPrice
 {
     private const string CARD_PRICE = '/class="price(?:\s+[a-z-]+)*"[^>]*>\s*([0-9,]+)€/u';
+    private const string STORE_PRICE = '/class="price-knygyne(?:\s[^"]*)?"[^>]*>[^<\d]*([\d,]+)\s*€/u';
     private const string CARD_PRICE_OLD = '/class="price-old[^"]*"[^>]*>[^<]*?([0-9,]+)€/u';
     private const array ALLOWED_DESCRIPTION_TAGS = [
         'p', 'br', 'strong', 'em', 'b', 'i', 'u', 'ul', 'ol', 'li',
@@ -198,7 +200,7 @@ final class Parser implements DiscoveryParser, ProductParser
             $data['price'] = $special;
         }
 
-        $data['price_original'] = self::firstPrice('/class="price-knygyne">([0-9,]+)€/u', $html);
+        $data['price_original'] = self::firstPrice(self::STORE_PRICE, $html);
 
         if (preg_match('/<div[^>]*id=["\']collapse-description["\'][^>]*>(.*?)<\/div>/is', $html, $desc) === 1) {
             $rich = self::sanitizeDescriptionHtml($desc[1]);

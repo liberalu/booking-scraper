@@ -7,6 +7,7 @@ namespace Tests\Library;
 use App\Parsers\Vaga\Parser;
 use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class VagaParserMarkupTest extends TestCase
@@ -17,6 +18,14 @@ final class VagaParserMarkupTest extends TestCase
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
             . "<url><loc>\n  https://vaga.lt/a\n</loc></url><url><loc> </loc></url></urlset>",
         ));
+    }
+
+    #[TestWith(['<span class="price-knygyne">24,39€</span>', '24.39'])]
+    #[TestWith(['<span class="price-knygyne price-in-store">Knygyne: 18,71€</span>', '18.71'])]
+    #[TestWith(['<div class="product-price-wrapper price-wrapper-knygyne"></div><b>18,71€</b>', null])]
+    public function testTheStorePriceIsTheOriginalPrice(string $html, ?string $original): void
+    {
+        self::assertSame($original, Parser::parseProductPage($html)['price_original'] ?? null);
     }
 
     #[DataProvider('notSitemaps')]

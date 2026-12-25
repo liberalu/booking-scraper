@@ -6,6 +6,7 @@ namespace App\Crawler;
 
 use App\DTO\ValidatedItem;
 use App\Issues\CrawlerIssueType;
+use App\Parsers\PricedByListing;
 use App\Support\Isbn;
 use App\Support\Markdown;
 
@@ -153,7 +154,7 @@ final class ItemValidator
         $inStock = $parsed['in_stock'] ?? null;
 
         if ($decimalPrice === null) {
-            if ($inStock !== false) {
+            if ($inStock !== false && !isset($parsed[PricedByListing::PRICE_LEFT_OUT])) {
                 $issues->add(CrawlerIssueType::MissingPrice, 'price', $url);
             }
 

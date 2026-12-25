@@ -7,6 +7,7 @@ namespace App\Parsers\Pegasas;
 use App\Crawler\CrawlerTypes;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\LupaSearchParser;
+use App\Parsers\PricedByListing;
 use App\Parsers\ProductParser;
 use App\Parsers\ScanUrlRewriter;
 use App\Support\CoverType;
@@ -36,7 +37,7 @@ use Normalizer;
  *     properties: array<string, mixed>|null
  * }
  */
-final class Parser implements DiscoveryParser, LupaSearchParser, ProductParser, ScanUrlRewriter
+final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing, ProductParser, ScanUrlRewriter
 {
     private const string BASE_URL = 'https://www.pegasas.lt';
     private const string SKU_FROM_SLUG = '/-(\d+)\/?$/';

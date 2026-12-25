@@ -66,6 +66,64 @@ final class ShopBookUpsertServiceTest extends TestCase
         self::assertTrue($result->shopBook->is_active);
     }
 
+    #[DataProvider('laterPrices')]
+    public function testTheOriginalPriceGoesOnlyWhenTheShopSaysTheDiscountIsOver(
+        string $shop,
+        ?string $price,
+        ?string $original,
+        ?string $expected,
+    ): void {
+        $shopId = Shop::firstOrCreate(
+            [
+                'name' => $shop,
+            ],
+            [
+                'base_url' => "https://{$shop}.test",
+            ],
+        )->id;
+        $url = "https://{$shop}.test/discount-ended";
+        $this->repo->upsert($shopId, $url, 'Book', [
+            'price' => '5.25',
+            'price_original' => '9.97',
+        ]);
+
+        $this->repo->upsert($shopId, $url, 'Book', [
+            'price' => $price,
+            'price_original' => $original,
+        ]);
+
+        self::assertSame($expected, ShopBook::where('url', $url)->firstOrFail()->price_original);
+    }
+
+    public function testAPageThatLeavesThePriceOutKeepsTheDiscount(): void
+    {
+        $url = 'https://testshop.test/priced-by-listing';
+        $this->repo->upsert($this->shopId, $url, 'Book', [
+            'price' => '14.39',
+            'price_original' => '17.99',
+        ]);
+
+        $this->repo->upsert($this->shopId, $url, 'Book', [
+            'year' => 2026,
+        ]);
+
+        $book = ShopBook::where('url', $url)->firstOrFail();
+        self::assertSame(['14.39', '17.99', 2026], [$book->price, $book->price_original, $book->year]);
+    }
+
+    /**
+     * @return Iterator<string, array{string, string|null, string|null, string|null}>
+     */
+    public static function laterPrices(): Iterator
+    {
+        yield 'vaga: discount over' => ['vaga', '9.97', null, null];
+        yield 'humanitas: discount over' => ['humanitas', '5.25', null, null];
+        yield 'still discounted' => ['vaga', '6.00', '9.97', '9.97'];
+        yield 'no price on the page at all' => ['vaga', null, null, '9.97'];
+        yield 'product page does not show the original' => ['patogupirkti', '5.25', null, '9.97'];
+        yield 'shop without a parser' => ['testshop', '5.25', null, '9.97'];
+    }
+
     public function testNormalizesTheUrlBeforeWriting(): void
     {
 

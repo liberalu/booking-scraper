@@ -6,6 +6,7 @@ namespace App\Crawler;
 
 use App\Issues\CrawlerIssueType;
 use App\Models\DiscoveredUrl;
+use App\Parsers\PricedByListing;
 use App\Parsers\ProductParser;
 use App\Parsers\ScanUrlRewriter;
 use App\Support\Config;
@@ -201,6 +202,11 @@ final class ScanSpider extends BasicSpider
         }
         if (($parsed['_emit_as'] ?? null) === 'book') {
             return CrawlItem::canonical($url, $parsed);
+        }
+
+        if (is_a($this->parser(), PricedByListing::class, true)) {
+            unset($parsed['price'], $parsed['price_original']);
+            $parsed[PricedByListing::PRICE_LEFT_OUT] = true;
         }
 
         $item = CrawlItem::book($url, $parsed);
