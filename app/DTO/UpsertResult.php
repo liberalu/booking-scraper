@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Repositories;
+namespace App\DTO;
 
 use App\Models\ShopBook;
 
 final readonly class UpsertResult
 {
     /**
-     * @param list<array{field: string, old: mixed, new: mixed}> $changes
+     * @param list<FieldChange> $changes
      */
     public function __construct(
         public ShopBook $shopBook,

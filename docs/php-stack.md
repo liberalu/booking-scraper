@@ -378,7 +378,7 @@ Two exclusions, both measured rather than assumed:
 ### What the upsert has to get right
 
 Ported from `upsert_shop_book()`; every branch is covered by
-`tests/ShopBookRepositoryTest.php`:
+`tests/Library/ShopBookUpsertServiceTest.php`:
 
 - **SKU before URL.** A renamed slug updates the existing row instead of
   creating a duplicate.

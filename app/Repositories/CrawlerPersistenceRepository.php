@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\DTO\UpsertResult;
 use App\Models\Price;
 use App\Repositories\Contracts\CrawlerPersistenceRepositoryInterface;
 use Closure;
@@ -61,9 +62,9 @@ final class CrawlerPersistenceRepository implements CrawlerPersistenceRepository
             $rows[] = [
                 'shop_book_id' => $result->shopBook->id,
                 'scrape_run_id' => $runId,
-                'field' => $change['field'],
-                'old_value' => $change['old'],
-                'new_value' => $change['new'],
+                'field' => $change->field,
+                'old_value' => $change->old,
+                'new_value' => $change->new,
                 'changed_at' => $now,
             ];
         }

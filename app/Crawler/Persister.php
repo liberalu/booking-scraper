@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
+use App\DTO\UpsertResult;
 use App\Repositories\Contracts\CrawlerPersistenceRepositoryInterface;
 use App\Repositories\CrawlerPersistenceRepository;
 use App\Repositories\DiscoveredUrlRepository;
 use App\Repositories\ShopBookRepository;
-use App\Repositories\UpsertResult;
+use App\Services\Books\ShopBookUpsertService;
 use InvalidArgumentException;
 
 /**
@@ -21,6 +22,7 @@ final readonly class Persister
      * @param AttributeSchema|null $attributeSchema
      */
     public function __construct(
+        private ShopBookUpsertService $upserts = new ShopBookUpsertService(),
         private ShopBookRepository $shopBooks = new ShopBookRepository(),
         private DiscoveredUrlRepository $urls = new DiscoveredUrlRepository(),
         private CrawlerPersistenceRepositoryInterface $persistence = new CrawlerPersistenceRepository(),
@@ -66,7 +68,7 @@ final readonly class Persister
         $bookUrl = $canonicalUrl ?? $url;
 
         return $this->persistence->transaction(function () use ($shopId, $url, $bookUrl, $title, $data, $properties, $runId, $isConfirmedBook): array {
-            $result = $this->shopBooks->upsert($shopId, $bookUrl, $title, $data, $properties, $runId);
+            $result = $this->upserts->upsert($shopId, $bookUrl, $title, $data, $properties, $runId);
 
             $this->persistence->recordChanges($result, $runId);
             $this->recordClearedFields($result, $bookUrl);
@@ -90,31 +92,14 @@ final readonly class Persister
     private function recordClearedFields(UpsertResult $result, string $url): void
     {
         foreach ($result->changes as $change) {
-            if ($change['old'] !== null && $change['new'] === null) {
+            if ($change->old !== null && $change->new === null) {
                 $this->issues->add(
                     'field_cleared',
-                    $change['field'],
+                    $change->field,
                     $url,
-                    'was: ' . $this->displayValue($change['old']),
+                    'was: ' . $change->old,
                 );
             }
         }
-    }
-
-    private function displayValue(mixed $value): string
-    {
-        if (is_string($value)) {
-            return $value;
-        }
-        if (is_int($value) || is_float($value)) {
-            return (string) $value;
-        }
-        if (is_bool($value)) {
-            return $value ? 'true' : 'false';
-        }
-
-        $encoded = json_encode($value);
-
-        return is_string($encoded) ? $encoded : get_debug_type($value);
     }
 }

@@ -8,7 +8,7 @@ use App\Models\BookIsbn;
 use App\Models\Shop;
 use App\Models\ShopBook;
 use App\Models\ShopBookAttribute;
-use App\Repositories\ShopBookRepository;
+use App\Services\Books\ShopBookUpsertService;
 use App\Support\Database;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\Date;
@@ -18,10 +18,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TestDatabase;
 
-final class ShopBookRepositoryTest extends TestCase
+final class ShopBookUpsertServiceTest extends TestCase
 {
     private static ?Capsule $capsule = null;
-    private ShopBookRepository $repo;
+    private ShopBookUpsertService $repo;
     private int $shopId;
     private static int $isbnCounter = 0;
 
@@ -33,7 +33,7 @@ final class ShopBookRepositoryTest extends TestCase
 
         DB::beginTransaction();
 
-        $this->repo = new ShopBookRepository();
+        $this->repo = new ShopBookUpsertService();
         $this->shopId = Shop::firstOrCreate(
             [
                 'name' => 'testshop',
@@ -105,13 +105,13 @@ final class ShopBookRepositoryTest extends TestCase
                 'field' => 'title',
             ],
             [
-                'old' => $byField['title']['old'],
-                'new' => $byField['title']['new'],
+                'old' => $byField['title']->old,
+                'new' => $byField['title']->new,
                 'field' => 'title',
             ],
         );
-        self::assertSame('Old Pub', $byField['publisher']['old']);
-        self::assertSame('New Pub', $byField['publisher']['new']);
+        self::assertSame('Old Pub', $byField['publisher']->old);
+        self::assertSame('New Pub', $byField['publisher']->new);
     }
 
     #[DataProvider('incomingTitles')]
@@ -195,7 +195,7 @@ final class ShopBookRepositoryTest extends TestCase
         self::assertSame('https://testshop.test/new-slug', $result->shopBook->url);
 
         $urlChange = array_column($result->changes, null, 'field')['url'];
-        self::assertSame('https://testshop.test/old-slug', $urlChange['old']);
+        self::assertSame('https://testshop.test/old-slug', $urlChange->old);
     }
 
     public function testStaleSkuSplitIdentityDetachesRatherThanViolatingTheUrlConstraint(): void
@@ -330,27 +330,6 @@ final class ShopBookRepositoryTest extends TestCase
             ->pluck('shop_authors.name')
             ->all();
         self::assertSame(['B Author'], $remaining);
-    }
-
-    /**
-     * @param array<mixed> $expected
-     */
-    #[DataProvider('authorStrings')]
-    public function testAuthorSplitting(string $raw, array $expected): void
-    {
-        self::assertSame($expected, ShopBookRepository::splitAuthors($raw));
-    }
-
-    public static function authorStrings(): Iterator
-    {
-        yield ['Solo Author', ['Solo Author']];
-        yield ['A, B', ['A', 'B']];
-        yield ['A; B', ['A', 'B']];
-        yield ['A & B', ['A', 'B']];
-        yield ['A / B', ['A', 'B']];
-        yield ['A and B', ['A', 'B']];
-        yield ['A ir B', ['A', 'B']];
-        yield ['Tolkien,J.R.R.', ['Tolkien,J.R.R.']];
     }
 
     public function testPartialPropertiesDoNotDropEarlierAttributes(): void

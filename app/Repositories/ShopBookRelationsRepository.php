@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Books\AuthorNames;
 use App\Models\ShopAuthor;
 use App\Models\ShopBookAttribute;
 use Illuminate\Support\Facades\Date;
@@ -11,8 +12,6 @@ use Illuminate\Support\Facades\DB;
 
 final class ShopBookRelationsRepository
 {
-    private const string MULTI_AUTHOR_PATTERN = '/(?:,\s|;|\s&\s|\s\/\s|\s+and\s+|\s+ir\s+)/iu';
-
     /**
      * @param array<string, mixed> $properties
      */
@@ -38,12 +37,15 @@ final class ShopBookRelationsRepository
         }
     }
 
-    public function syncAuthors(int $shopBookId, ?string $authorRaw): void
+    /**
+     * @param list<string> $names in the order the shop lists them
+     */
+    public function syncAuthors(int $shopBookId, array $names): void
     {
         $desired = [];
         $position = 0;
-        foreach (self::splitAuthors($authorRaw) as $name) {
-            $normalized = self::normalizeAuthor($name);
+        foreach ($names as $name) {
+            $normalized = AuthorNames::normalize($name);
             if ($normalized === '') {
                 continue;
             }
@@ -85,28 +87,6 @@ final class ShopBookRelationsRepository
                     ]);
             }
         }
-    }
-
-    /**
-     * @return list<string>
-     */
-    public static function splitAuthors(?string $raw): array
-    {
-        if ($raw === null || trim($raw) === '') {
-            return [];
-        }
-        $split = preg_split(self::MULTI_AUTHOR_PATTERN, $raw);
-        $parts = array_values(array_filter(
-            array_map(trim(...), $split === false ? [] : $split),
-            static fn (string $part): bool => $part !== '',
-        ));
-
-        return $parts !== [] ? $parts : [trim($raw)];
-    }
-
-    public static function normalizeAuthor(string $name): string
-    {
-        return trim(preg_replace('/\s+/u', ' ', mb_strtolower($name, 'UTF-8')) ?? '');
     }
 
     private function pythonString(mixed $value): ?string

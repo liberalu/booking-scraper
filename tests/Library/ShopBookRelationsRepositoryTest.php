@@ -40,54 +40,17 @@ final class ShopBookRelationsRepositoryTest extends TestCase
         DB::rollBack();
     }
 
-    /**
-     * @param list<string> $expected
-     */
-    #[DataProvider('authorStrings')]
-    public function testSplitsAnAuthorString(?string $raw, array $expected): void
-    {
-        self::assertSame($expected, ShopBookRelationsRepository::splitAuthors($raw));
-    }
-
-    /**
-     * @return iterable<string, array{string|null, list<string>}>
-     */
-    public static function authorStrings(): iterable
-    {
-        yield 'null' => [null, []];
-        yield 'blank' => ['   ', []];
-        yield 'leading separator' => ['; Jonas Biliūnas; Žemaitė', ['Jonas Biliūnas', 'Žemaitė']];
-        yield 'empty part between' => ['Jonas Biliūnas;; Žemaitė', ['Jonas Biliūnas', 'Žemaitė']];
-        yield 'only a separator' => [' ; ', [';']];
-    }
-
-    #[DataProvider('authorNames')]
-    public function testNormalisesAnAuthorName(string $name, string $expected): void
-    {
-        self::assertSame($expected, ShopBookRelationsRepository::normalizeAuthor($name));
-    }
-
-    /**
-     * @return iterable<string, array{string, string}>
-     */
-    public static function authorNames(): iterable
-    {
-        yield 'lithuanian capitals' => ['ŽEMAITĖ', 'žemaitė'];
-        yield 'outer and inner spaces' => ["  Jonas \t Biliūnas ", 'jonas biliūnas'];
-        yield 'outer no-break spaces' => ["\u{A0}Jonas\u{A0}Biliūnas\u{A0}", 'jonas biliūnas'];
-    }
-
     public function testAuthorPositionsFollowTheListedOrder(): void
     {
         $relations = new ShopBookRelationsRepository();
 
-        $relations->syncAuthors($this->bookId, 'Pirmas Autorius; PIRMAS AUTORIUS; Antras Autorius');
+        $relations->syncAuthors($this->bookId, ['Pirmas Autorius', 'PIRMAS AUTORIUS', '', 'Antras Autorius']);
         self::assertSame([
             'Pirmas Autorius' => 0,
             'Antras Autorius' => 1,
         ], $this->positions());
 
-        $relations->syncAuthors($this->bookId, 'Antras Autorius; Pirmas Autorius');
+        $relations->syncAuthors($this->bookId, ['Antras Autorius', 'Pirmas Autorius']);
         self::assertSame([
             'Antras Autorius' => 0,
             'Pirmas Autorius' => 1,

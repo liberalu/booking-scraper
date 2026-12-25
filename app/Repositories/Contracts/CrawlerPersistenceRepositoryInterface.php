@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Contracts;
 
-use App\Repositories\UpsertResult;
+use App\DTO\UpsertResult;
 use Closure;
 
 interface CrawlerPersistenceRepositoryInterface

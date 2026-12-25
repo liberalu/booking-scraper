@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\DTO\UpsertResult;
 use App\Models\Shop;
 use App\Repositories\CrawlerPersistenceRepository;
-use App\Repositories\ShopBookRepository;
-use App\Repositories\UpsertResult;
+use App\Services\Books\ShopBookUpsertService;
 use App\Support\Database;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -99,6 +99,6 @@ final class CrawlerPersistenceRepositoryTest extends TestCase
      */
     private function upsert(array $data, string $title = 'Original'): UpsertResult
     {
-        return (new ShopBookRepository())->upsert($this->shopId, 'https://persistence-test.test/a', $title, $data);
+        return (new ShopBookUpsertService())->upsert($this->shopId, 'https://persistence-test.test/a', $title, $data);
     }
 }

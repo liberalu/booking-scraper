@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Repositories\CanonicalBookRepository;
-use App\Repositories\ShopBookRepository;
+use App\Services\Books\ShopBookUpsertService;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\FixtureDatabase;
@@ -140,7 +140,7 @@ final class BookEditingTest extends TestCase
     {
         $shopId = Typed::int(DB::table('shops')->orderBy('id')->value('id'));
 
-        return (new ShopBookRepository())->upsert($shopId, self::URL, 'Giria', [
+        return (new ShopBookUpsertService())->upsert($shopId, self::URL, 'Giria', [
             'isbn' => $isbn,
         ])->shopBook->id;
     }

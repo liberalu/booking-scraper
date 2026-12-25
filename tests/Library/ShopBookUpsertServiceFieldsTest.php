@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\DTO\FieldChange;
 use App\Models\Shop;
 use App\Models\ShopBook;
-use App\Repositories\ShopBookRepository;
+use App\Services\Books\ShopBookUpsertService;
 use App\Support\Database;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,12 +16,12 @@ use Psr\Log\AbstractLogger;
 use Stringable;
 use Tests\Support\TestDatabase;
 
-final class ShopBookRepositoryUpsertTest extends TestCase
+final class ShopBookUpsertServiceFieldsTest extends TestCase
 {
     private const string URL = 'https://upsert-test.test/a';
 
     private int $shopId;
-    private ShopBookRepository $repo;
+    private ShopBookUpsertService $repo;
 
     protected function setUp(): void
     {
@@ -31,7 +32,7 @@ final class ShopBookRepositoryUpsertTest extends TestCase
         ], [
             'base_url' => 'https://upsert-test.test',
         ])->id;
-        $this->repo = new ShopBookRepository();
+        $this->repo = new ShopBookUpsertService();
     }
 
     protected function tearDown(): void
@@ -226,11 +227,7 @@ final class ShopBookRepositoryUpsertTest extends TestCase
             'isbn' => '9780306406157',
         ]);
 
-        self::assertSame([[
-            'field' => 'isbn',
-            'old' => null,
-            'new' => '9780306406157',
-        ]], $result->changes);
+        self::assertEquals([FieldChange::between('isbn', null, '9780306406157')], $result->changes);
     }
 
     /**
@@ -268,7 +265,7 @@ final class ShopBookRepositoryUpsertTest extends TestCase
     public function testASkuMatchAtTheSameUrlIsNotAConflict(): void
     {
         $logger = $this->logger();
-        $repo = new ShopBookRepository($logger);
+        $repo = new ShopBookUpsertService($logger);
         $data = [
             'sku' => 'SKU-9',
         ];
@@ -283,7 +280,7 @@ final class ShopBookRepositoryUpsertTest extends TestCase
     public function testDetachingAStaleSkuIsLogged(): void
     {
         $logger = $this->logger();
-        $repo = new ShopBookRepository($logger);
+        $repo = new ShopBookUpsertService($logger);
         $data = [
             'sku' => 'SKU-9',
         ];
