@@ -71,6 +71,37 @@ final class BookClassifierTest extends TestCase
         yield 'toy category with isbn' => [$title + $toys + $isbn, [0, 3, 0, 0, 0, -4], -1, false, true];
         yield 'toy category with author' => [$title + $toys + $author, [0, 0, 2, 0, 0, -4], -2, false, false];
         yield 'toy category on a full book' => [$title + $toys + $isbn + $author + $pages, [0, 3, 2, 2, 0, -4], 3, true, true];
+        // vaga gives its phone holders and mugs a brand as the author, a hard cover and one page.
+        foreach (['Viskas namams', 'Jaukiems namams', 'Šventinė atributika'] as $label) {
+            $household = [
+                'categories' => [$label],
+            ];
+            yield "{$label}: goods with a brand as author" => [$title + $household + $author + $pages, [0, 0, 2, 2, 0, -4], 0, false, true];
+            yield "{$label}: a full book" => [$title + $household + $isbn + $author + $pages, [0, 3, 2, 2, 0, -4], 3, true, true];
+        }
+        $stationery = [
+            'categories' => ['Darbo knygos ir kalendoriai'],
+        ];
+        $tarot = [
+            'categories' => ['Taro ir Orakulo kortos'],
+        ];
+        $full = $isbn + $author + $pages;
+        yield 'stationery without isbn' => [$title + $stationery + $author + $pages, [0, 0, 2, 2, 0, -4], 0, false, true];
+        yield 'stationery with a barcode for an isbn' => [$title + $stationery + $author + $pages + [
+            'isbn' => '4771275504024',
+        ], [0, 0, 2, 2, 0, -4], 0, false, true];
+        yield 'stationery with a book isbn' => [$title + $stationery + $isbn, [0, 3, 0, 0, 0, 0], 3, true, true];
+        yield 'tarot deck with every signal' => [$title + $tarot + $full, [0, 3, 2, 2, 0, -4], 3, false, true, 'blocked_goods_with_isbn'];
+        foreach (['Užrašinė. Slapta meilė', ' UŽRAŠŲ KNYGELĖ, MIDI'] as $notebook) {
+            $name = [
+                'title' => $notebook,
+            ];
+            yield "{$notebook}: on the stationery shelf" => [$name + $stationery + $full, [0, 3, 2, 2, 0, -4], 3, false, true, 'blocked_goods_with_isbn'];
+            yield "{$notebook}: a novel by that name" => [$name + $full, [0, 3, 2, 2, 0, 0], 7, true, true];
+        }
+        yield 'notebook only mentioned in the title' => [[
+            'title' => 'Mano užrašinė',
+        ] + $stationery + $full, [0, 3, 2, 2, 0, 0], 7, true, true];
         yield 'toy category with every book signal' => [$title + $isbn + $author + $pages + [
             'categories' => ['Grožinė literatūra', 'Žaislai'],
         ], [3, 3, 2, 2, 0, -4], 6, true, true];

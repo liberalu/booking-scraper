@@ -15,7 +15,22 @@ final class BookClassifier
         'knygos anglų kalba',
         'audioknygos',
     ];
-    private const array NON_BOOK_CATEGORY_KEYWORDS = ['žaisl', 'album'];
+    private const array NON_BOOK_CATEGORY_KEYWORDS = [
+        'žaisl',
+        'album',
+        'viskas namams',
+        'jaukiems namams',
+        'šventinė atributika',
+    ];
+
+    /**
+     * Shelves that mix goods with real books: only a book ISBN tells them apart.
+     */
+    private const array NON_BOOK_WITHOUT_ISBN_CATEGORY_KEYWORDS = [self::STATIONERY_CATEGORY];
+
+    private const string STATIONERY_CATEGORY = 'darbo knygos ir kalendoriai';
+    private const string TAROT_CATEGORY = 'taro ir orakulo kortos';
+    private const string NOTEBOOK_TITLE = '/^\s*užraš(?:inė|ų knygel)/u';
     private const array AUDIO_FORMATS = ['audiobook', 'audio', 'audiobookas'];
     private const array EBOOK_FORMATS = ['ebook', 'e-book', 'eknyga', 'e-knyga', 'elektroninė knyga'];
     private const array BOOK_FORMATS = ['book', 'hardcover', 'paperback'];
@@ -50,12 +65,15 @@ final class BookClassifier
 
         $categories = $data['categories'] ?? null;
         $hasBookCategory = self::categoriesContainLabels($categories, self::BOOK_CATEGORY_LABELS);
-        $hasNonBookCategory = self::categoriesContainKeywords(
-            $categories,
-            self::NON_BOOK_CATEGORY_KEYWORDS,
-        );
         $isbn = $data['isbn'] ?? null;
         $validIsbn = Isbn::isValid(is_string($isbn) ? $isbn : null);
+        $isGoodsWithIsbn = self::isGoodsEvenWithIsbn($title, $categories);
+        $hasNonBookCategory = $isGoodsWithIsbn || self::categoriesContainKeywords(
+            $categories,
+            $validIsbn
+                ? self::NON_BOOK_CATEGORY_KEYWORDS
+                : [...self::NON_BOOK_CATEGORY_KEYWORDS, ...self::NON_BOOK_WITHOUT_ISBN_CATEGORY_KEYWORDS],
+        );
         $author = $data['author'] ?? null;
         $hasAuthor = is_string($author) && trim($author) !== '';
 
@@ -86,6 +104,7 @@ final class BookClassifier
         }
 
         $blockedBy = match (true) {
+            $isGoodsWithIsbn => 'blocked_goods_with_isbn',
             $hasNonBookCategory && !($hasBookCategory || $validIsbn || $hasAuthor) => 'blocked_non_book_category',
             $titleIsNonBook && !($hasBookCategory || $validIsbn || $hasBookMetadata) => 'blocked_game_toy_title',
             default => null,
@@ -101,7 +120,7 @@ final class BookClassifier
 
         return [
             'score' => $score,
-            'is_book_product' => $score >= 3 && $hasPrimary,
+            'is_book_product' => $score >= 3 && $hasPrimary && !$isGoodsWithIsbn,
             'reasons' => $reasons,
             'has_primary_book_signal' => $hasPrimary,
         ];
@@ -165,6 +184,17 @@ final class BookClassifier
         $normalized = self::normalizeText($title);
 
         return array_any(self::GAME_OR_TOY_PATTERNS, fn ($pattern): bool => preg_match($pattern, $normalized) === 1);
+    }
+
+    /**
+     * Card decks and notebooks carry real ISBNs. The title alone is not enough:
+     * Camus and Sparks both wrote an "Užrašų knygelė".
+     */
+    private static function isGoodsEvenWithIsbn(string $title, mixed $categories): bool
+    {
+        return self::categoriesContainKeywords($categories, [self::TAROT_CATEGORY])
+            || (self::categoriesContainKeywords($categories, [self::STATIONERY_CATEGORY])
+                && preg_match(self::NOTEBOOK_TITLE, self::normalizeText($title)) === 1);
     }
 
     /**
