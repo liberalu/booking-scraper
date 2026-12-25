@@ -65,7 +65,7 @@ own (`PostPhase`), so neither needs scheduling.
 | [almalittera.lt](https://almalittera.lt) | Shopify | rate limit (429) | 2,697 |
 | [baltoslankos.lt](https://baltoslankos.lt) | Sylius + Nuxt | none | 2,603 |
 | [tytoalba.lt](https://www.tytoalba.lt) | Verskis | none | 788 |
-| [mintis.eu](https://www.mintis.eu) | PrestaShop | blocks fast crawls (403) | 100 of 853 |
+| [mintis.eu](https://www.mintis.eu) | PrestaShop | blocks fast crawls (403) | 846 |
 | [jotema.lt](https://www.jotema.lt) | CMS Made Simple | none | 1,003 |
 | [kitosknygos.lt](https://www.kitosknygos.lt) | eZ Publish | none | 475 |
 | [obuolys.lt](https://obuolys.lt) | Shopify | rate limit (429) | configured, not yet crawled |

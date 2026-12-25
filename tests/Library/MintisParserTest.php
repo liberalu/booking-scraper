@@ -101,6 +101,30 @@ final class MintisParserTest extends TestCase
         ], $parsed);
     }
 
+    #[DataProvider('sparseProducts')]
+    public function testASparsePageIsABookUnlessItIsKnownToBeSomethingElse(string $name, string $category, ?string $code, string $type): void
+    {
+        $parsed = Parser::parseProductPage($this->page([
+            'name' => $name,
+            'category_name' => $category,
+            'features' => $code === null ? [] : [[
+                'name' => 'ISBN / EAN',
+                'value' => $code,
+            ]],
+        ]))->fields;
+
+        self::assertSame($type, $parsed['type']);
+        self::assertSame($type === 'book', $parsed['is_book_product']);
+    }
+
+    public static function sparseProducts(): Iterator
+    {
+        yield 'a book without any details' => ['Kasdienis Dao: darnaus gyvenimo menas', 'Filosofija', null, 'book'];
+        yield 'a card set with a goods code' => ['Sidabriniai debesėliai', 'Psichologija', '4777000008638', 'non_book'];
+        yield 'a film' => ['DVD Meistras', 'Kita', null, 'non_book'];
+        yield 'a notebook' => ['Užrašinė ŽYDĖJIMAS KETURIOSE', 'Užrašinės', null, 'non_book'];
+    }
+
     #[DataProvider('unreadablePages')]
     public function testAPageWithoutAProductIsNotABook(string $html): void
     {

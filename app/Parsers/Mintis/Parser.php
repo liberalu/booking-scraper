@@ -19,6 +19,14 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPrice
 {
+    private const string GOODS_TITLE = '/^DVD\b/i';
+    private const array GOODS_CATEGORIES = ['Atvirukai, suvenyrai ir kt.', 'Užrašinės'];
+
+    /**
+     * The EAN of films and card sets, where a book has its ISBN.
+     */
+    private const string LITHUANIAN_GOODS_PREFIX = '477';
+
     private const string UNAVAILABLE = 'unavailable';
 
     /**
@@ -67,14 +75,29 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         ];
 
         $classification = BookClassifier::classify($data);
+        $isBook = self::isBook($data['title'], $category, $features['ISBN / EAN'] ?? '', $classification['is_book_product']);
 
         return new ParsedProduct([
             ...$data,
-            'is_book_product' => $classification['is_book_product'],
+            'is_book_product' => $isBook,
             'book_score' => $classification['score'],
             'book_score_reasons' => $classification['reasons'],
-            'type' => $classification['is_book_product'] ? 'book' : 'non_book',
+            'type' => $isBook ? 'book' : 'non_book',
         ]);
+    }
+
+    /**
+     * The shop sells little but books and leaves some without an ISBN or author,
+     * so a page is turned away only for what it is, not for what it lacks.
+     */
+    private static function isBook(?string $title, ?string $category, string $code, bool $classifiedAsBook): bool
+    {
+        if ($title === null || preg_match(self::GOODS_TITLE, $title) === 1) {
+            return false;
+        }
+
+        return $classifiedAsBook
+            || (!str_starts_with($code, self::LITHUANIAN_GOODS_PREFIX) && !in_array($category, self::GOODS_CATEGORIES, true));
     }
 
     /**
