@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
+use App\Issues\CrawlerIssueType;
 use App\Models\DiscoveredUrl;
 use App\Parsers\ProductParser;
 use App\Parsers\ScanUrlRewriter;
@@ -11,7 +12,6 @@ use App\Support\Config;
 use App\Support\CrawlerUrlPolicy;
 use App\Support\ParserRegistry;
 use App\Support\UrlUtils;
-use Closure;
 use Generator;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -25,9 +25,22 @@ use RoachPHP\Spider\BasicSpider;
 use RoachPHP\Spider\ParseResult;
 use RuntimeException;
 
+/**
+ * @phpstan-import-type Payload from CrawlItem
+ */
 final class ScanSpider extends BasicSpider
 {
     public const string QUEUE_URL_OPTION = 'queue_url';
+    private const string BOOK_URL_OPTION = 'canonical_url';
+    private const string DEFAULT_SHOP = 'vaga';
+    private const int MAX_REDIRECTS = 5;
+
+    /**
+     * Bytes. A real product page is never this short; an error or an empty shell is.
+     */
+    private const int SHORTEST_PAGE = 1024;
+
+    private const string CANONICAL_LINK = '/<link\b(?=[^>]*\brel=["\']canonical["\'])[^>]*\bhref=["\']([^"\']+)["\']/i';
 
     public array $itemProcessors = [PersistItemProcessor::class];
 
@@ -56,116 +69,22 @@ final class ScanSpider extends BasicSpider
     public function parse(Response $response): Generator
     {
         $request = $response->getRequest();
+        $url = $this->bookUrl($request);
+        $status = $response->getStatus();
 
-        $canonicalUrl = $request->getOptions()['canonical_url'] ?? null;
-        $url = is_string($canonicalUrl) ? $canonicalUrl : $request->getUri();
+        $item = $status >= 400
+            ? $this->reject($request, $url, $status)
+            : $this->judge($request, $url, $status, $response->getBody());
+        if ($item === null) {
+            return;
+        }
 
         $queueUrl = self::queuedUrl($request);
-        $status = $response->getStatus();
-        if ($status >= 400) {
-            $this->crawler->markRejected($queueUrl, $status);
-            if (in_array($status, DiscoveredUrl::GONE_STATUSES, true)) {
-                yield $this->decided($request, [
-                    'kind' => 'unreachable',
-                    'url' => $url,
-                    'http_status' => $status,
-                ]);
-            } else {
-                $this->crawler->increment('failed');
-            }
-
-            return;
+        if ($queueUrl !== $item['url']) {
+            $item['queue_url'] = $queueUrl;
         }
 
-        $parser = $this->parser();
-        $body = $response->getBody();
-        $this->crawler->markFetched($queueUrl, $status, strlen($body));
-
-        $parsed = $parser::parseProductPage($body);
-        $gone = $this->hasReason($parsed, ProductParser::REASON_NO_SUCH_PRODUCT);
-        $apiError = $this->hasReason($parsed, ProductParser::REASON_API_ERROR);
-
-        if ($apiError || (!$gone && strlen($body) < 1024)) {
-            $this->crawler->issues()->add('empty_response', 'response', $url, 'len=' . strlen($body));
-        }
-        if ($apiError) {
-            // Like a 5xx: transient, so it must not count towards delisting.
-            $this->crawler->increment('failed');
-
-            return;
-        }
-
-        $rewritten = ($request->getOptions()['canonical_url'] ?? null) !== null;
-        if (!$rewritten) {
-            $requestUrl = explode('?', $request->getUri())[0];
-            $responseUri = $response->getUri();
-            $finalUrl = is_string($responseUri) ? $responseUri : '';
-            if ($finalUrl !== '' && $finalUrl !== $requestUrl) {
-                $contextBase = $this->context['base_url'] ?? null;
-                $base = rtrim(is_string($contextBase) ? $contextBase : '', '/');
-                $path = str_replace($base, '', $finalUrl);
-                if ($path === '' || $path === '/' || substr_count($path, '/') === 1) {
-                    $this->crawler->issues()->add(
-                        'redirect_to_homepage',
-                        'url',
-                        $requestUrl,
-                        "redirected to {$finalUrl}",
-                    );
-                }
-            }
-        }
-
-        if ($gone) {
-            // A 200 whose body says "no such product" — pegasas' GraphQL answers
-            // an empty item list for a delisted SKU — is the API form of a 404.
-            yield $this->decided($request, [
-                'kind' => 'unreachable',
-                'url' => $url,
-                'http_status' => $status,
-            ]);
-
-            return;
-        }
-
-        if (($parsed['is_book_product'] ?? false) !== true) {
-            yield $this->decided($request, [
-                'kind' => 'non_product',
-                'url' => $url,
-                'book_score' => $parsed['book_score'] ?? 0,
-                'book_score_reasons' => $parsed['book_score_reasons'] ?? [],
-            ]);
-
-            return;
-        }
-
-        $title = $parsed['title'] ?? null;
-        if (!is_string($title) || trim($title) === '') {
-            $this->crawler->issues()->add('missing_title', 'title', $url, 'product page parsed without a title');
-
-            return;
-        }
-
-        if (($parsed['_emit_as'] ?? null) === 'book') {
-            yield $this->decided($request, [
-                'kind' => 'canonical',
-                'url' => $url,
-                'parsed' => $parsed,
-            ]);
-
-            return;
-        }
-
-        $item = [
-            'kind' => 'book',
-            'url' => $url,
-            'parsed' => $parsed,
-        ];
-        $declared = $this->declaredCanonical($body, $url);
-        if ($declared !== null) {
-            $item['canonical_url'] = $declared;
-        }
-
-        yield $this->decided($request, $item);
+        yield $this->item($item);
     }
 
     /**
@@ -180,60 +99,20 @@ final class ScanSpider extends BasicSpider
 
     protected function initialRequests(): array
     {
-        $urls = $this->strings($this->context['urls'] ?? null);
         $baseUrl = $this->baseUrl();
+        $urls = $this->options()->strings('urls');
         foreach ($urls as $url) {
             CrawlerUrlPolicy::assertAllowed($url, $baseUrl);
         }
 
-        $parser = $this->parser();
-
-        return array_map(
-            function (string $url) use ($parser): Request {
-
-                $options = [
-                    ...$this->requestOptions(),
-                    self::QUEUE_URL_OPTION => $url,
-                ];
-                if (is_a($parser, ScanUrlRewriter::class, true)) {
-                    $rewrite = $parser::rewriteScanUrl($url);
-                    if ($rewrite !== null) {
-                        CrawlerUrlPolicy::assertAllowed($rewrite['url'], $this->baseUrl());
-
-                        return new Request('GET', $rewrite['url'], $this->parse(...), [
-                            ...$options,
-                            'headers' => $rewrite['headers'],
-                            'canonical_url' => $url,
-                        ]);
-                    }
-                }
-
-                return new Request('GET', $url, $this->parse(...), $options);
-            },
-            $urls,
-        );
+        return array_map(fn (string $url): Request => $this->pageRequest($url, $baseUrl), $urls);
     }
 
-    /**
-     * @return class-string<ProductParser>
-     */
-    private function parser(): string
+    private function pageRequest(string $url, string $baseUrl): Request
     {
-        $shop = $this->context['shop'] ?? null;
-
-        return ParserRegistry::for(is_string($shop) ? $shop : 'vaga');
-    }
-
-    /**
-     * @return array{allow_redirects: array{max: int, strict: bool, on_redirect: Closure}}
-     */
-    private function requestOptions(): array
-    {
-        $baseUrl = $this->baseUrl();
-
-        return [
+        $options = [
             'allow_redirects' => [
-                'max' => 5,
+                'max' => self::MAX_REDIRECTS,
                 'strict' => true,
                 'on_redirect' => static function (
                     RequestInterface $request,
@@ -243,36 +122,122 @@ final class ScanSpider extends BasicSpider
                     CrawlerUrlPolicy::assertAllowed((string) $uri, $baseUrl);
                 },
             ],
+            self::QUEUE_URL_OPTION => $url,
         ];
+
+        $parser = $this->parser();
+        $rewrite = is_a($parser, ScanUrlRewriter::class, true) ? $parser::rewriteScanUrl($url) : null;
+        if ($rewrite === null) {
+            return new Request('GET', $url, $this->parse(...), $options);
+        }
+
+        CrawlerUrlPolicy::assertAllowed($rewrite['url'], $baseUrl);
+
+        return new Request('GET', $rewrite['url'], $this->parse(...), [
+            ...$options,
+            'headers' => $rewrite['headers'],
+            self::BOOK_URL_OPTION => $url,
+        ]);
+    }
+
+    /**
+     * The page's own URL, also when it was fetched through the shop's API.
+     */
+    private function bookUrl(Request $request): string
+    {
+        $url = $request->getOptions()[self::BOOK_URL_OPTION] ?? null;
+
+        return is_string($url) ? $url : $request->getUri();
+    }
+
+    /**
+     * @return Payload|null null for a transient failure, which decides nothing about the URL
+     */
+    private function reject(Request $request, string $url, int $status): ?array
+    {
+        $this->crawler->markRejected(self::queuedUrl($request), $status);
+        if (in_array($status, DiscoveredUrl::GONE_STATUSES, true)) {
+            return CrawlItem::unreachable($url, $status);
+        }
+        $this->crawler->increment(CrawlCounter::Failed);
+
+        return null;
+    }
+
+    /**
+     * @return Payload|null null when the page decides nothing about the URL
+     */
+    private function judge(Request $request, string $url, int $status, string $body): ?array
+    {
+        $this->crawler->markFetched(self::queuedUrl($request), $status, strlen($body));
+
+        $parsed = $this->parser()::parseProductPage($body);
+        $gone = $this->hasReason($parsed, ProductParser::REASON_NO_SUCH_PRODUCT);
+        $apiError = $this->hasReason($parsed, ProductParser::REASON_API_ERROR);
+
+        if ($apiError || (!$gone && strlen($body) < self::SHORTEST_PAGE)) {
+            $this->crawler->issues()->add(CrawlerIssueType::EmptyResponse, 'response', $url, 'len=' . strlen($body));
+        }
+        if ($apiError) {
+            // Like a 5xx: transient, so it must not count towards delisting.
+            $this->crawler->increment(CrawlCounter::Failed);
+
+            return null;
+        }
+        if ($gone) {
+            // A 200 whose body says "no such product" — pegasas' GraphQL answers
+            // an empty item list for a delisted SKU — is the API form of a 404.
+            return CrawlItem::unreachable($url, $status);
+        }
+        if (($parsed['is_book_product'] ?? false) !== true) {
+            return CrawlItem::nonProduct($url, $parsed);
+        }
+
+        $title = $parsed['title'] ?? null;
+        if (!is_string($title) || trim($title) === '') {
+            $this->crawler->issues()->add(CrawlerIssueType::MissingTitle, 'title', $url, 'product page parsed without a title');
+
+            return null;
+        }
+        if (($parsed['_emit_as'] ?? null) === 'book') {
+            return CrawlItem::canonical($url, $parsed);
+        }
+
+        $item = CrawlItem::book($url, $parsed);
+        $declared = $this->declaredCanonical($body, $url);
+        if ($declared !== null) {
+            $item['canonical_url'] = $declared;
+        }
+
+        return $item;
+    }
+
+    private function options(): SpiderContext
+    {
+        return new SpiderContext($this->context);
+    }
+
+    /**
+     * @return class-string<ProductParser>
+     */
+    private function parser(): string
+    {
+        return ParserRegistry::for($this->options()->string('shop', self::DEFAULT_SHOP));
     }
 
     private function baseUrl(): string
     {
-        $baseUrl = $this->context['base_url'] ?? null;
-        if (is_string($baseUrl) && $baseUrl !== '') {
+        $baseUrl = $this->options()->string('base_url');
+        if ($baseUrl !== '') {
             return $baseUrl;
         }
-        // bin/crawl starts scans with only `shop` and `urls`; the shop config
-        // is the source of truth for its base URL anyway.
-        $shop = $this->context['shop'] ?? null;
-        if (!is_string($shop) || $shop === '') {
+        // The shop config is the source of truth for a scan started without one.
+        $shop = $this->options()->string('shop');
+        if ($shop === '') {
             throw new RuntimeException('Crawler base URL is missing');
         }
 
         return Config::forShop($shop)->baseUrl();
-    }
-
-    /**
-     * @param array<string, mixed> $item
-     */
-    private function decided(Request $request, array $item): ParseResult
-    {
-        $queueUrl = self::queuedUrl($request);
-        if ($queueUrl !== $item['url']) {
-            $item['queue_url'] = $queueUrl;
-        }
-
-        return $this->item($item);
     }
 
     /**
@@ -294,12 +259,11 @@ final class ScanSpider extends BasicSpider
      */
     private function declaredCanonical(string $body, string $url): ?string
     {
-        $shop = $this->context['shop'] ?? null;
-        if (!is_string($shop) || !Config::forShop($shop)->followCanonical()) {
+        $shop = $this->options()->string('shop');
+        if ($shop === '' || !Config::forShop($shop)->followCanonical()) {
             return null;
         }
-        $pattern = '/<link\b(?=[^>]*\brel=["\']canonical["\'])[^>]*\bhref=["\']([^"\']+)["\']/i';
-        if (preg_match($pattern, $body, $m) !== 1) {
+        if (preg_match(self::CANONICAL_LINK, $body, $m) !== 1) {
             return null;
         }
         $canonical = UrlUtils::normalize(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
@@ -311,24 +275,5 @@ final class ScanSpider extends BasicSpider
         }
 
         return $canonical;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function strings(mixed $values): array
-    {
-        if (!is_array($values)) {
-            return [];
-        }
-
-        $strings = [];
-        foreach ($values as $value) {
-            if (is_string($value)) {
-                $strings[] = $value;
-            }
-        }
-
-        return $strings;
     }
 }

@@ -4,25 +4,28 @@ declare(strict_types=1);
 
 namespace Tests\Crawler;
 
+use App\Crawler\CrawlerContext;
 use App\Crawler\DiscoverSpider;
+use App\Crawler\Discovery\DiscoverOptions;
+use App\Crawler\Discovery\ListingPage;
+use App\Crawler\SpiderContext;
 use App\Discovery\IbibliotekaApiUrls;
 use App\Support\Config;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
 use RoachPHP\Http\Request;
 use RoachPHP\Http\Response;
 use RoachPHP\ItemPipeline\ItemInterface;
-use RoachPHP\Spider\ParseResult;
 use Tests\Support\Typed;
 
 final class DiscoverEmitTest extends TestCase
 {
     public function testAFullListingRowEmitsAUrlAndABook(): void
     {
-        $items = $this->emit($this->spider(), [[
+        $items = $this->emit([[
             'url' => 'https://vaga.lt/a-book',
             'title' => 'A Book',
             'author' => 'An Author',
@@ -39,7 +42,7 @@ final class DiscoverEmitTest extends TestCase
 
     public function testRelativeUrlsAreAbsolutisedAgainstBaseUrl(): void
     {
-        $items = $this->emit($this->spider(), [[
+        $items = $this->emit([[
             'url' => '/relative-book',
             'title' => 'T',
             'price' => '1.00',
@@ -49,34 +52,13 @@ final class DiscoverEmitTest extends TestCase
     }
 
     /**
-     * Its pattern holds a '#', which once ended the regex early and dropped every URL.
-     */
-    public function testAShopPatternMayExcludeUrlFragments(): void
-    {
-        $spider = $this->spider([
-            'url_include_pattern' => Config::forShop('baltoslankos')->urlIncludePattern() ?? '',
-        ]);
-
-        $items = $this->emit($spider, [
-            [
-                'url' => 'https://baltoslankos.lt/p/vakar-3630',
-            ],
-            [
-                'url' => 'https://baltoslankos.lt/c/knygos-2',
-            ],
-        ]);
-
-        self::assertSame(['https://baltoslankos.lt/p/vakar-3630'], array_column($items, 'url'));
-    }
-
-    /**
-     * @param array<mixed> $product
+     * @param array<string, mixed> $product
      */
     #[DataProvider('incompleteListings')]
     public function testIncompleteRowsStillRecordTheUrlButNoBook(array $product): void
     {
 
-        $items = $this->emit($this->spider(), [$product]);
+        $items = $this->emit([$product]);
 
         self::assertCount(1, $items);
         self::assertSame('url', $items[0]['kind']);
@@ -103,7 +85,7 @@ final class DiscoverEmitTest extends TestCase
     public function testKnownNonBookRecordsTheUrlButNeverABookRow(): void
     {
 
-        $items = $this->emit($this->spider(), [[
+        $items = $this->emit([[
             'url' => 'https://vaga.lt/board-game',
             'title' => 'Stalo žaidimas',
             'price' => '25.00',
@@ -116,7 +98,7 @@ final class DiscoverEmitTest extends TestCase
 
     public function testACardThatLooksLikeAToyRecordsItsUrlButNoBook(): void
     {
-        $items = $this->emit($this->spider(), [[
+        $items = $this->emit([[
             'url' => 'https://vaga.lt/stalo-zaidimas-monopolis',
             'title' => 'Stalo žaidimas Monopolis',
             'price' => '29.99',
@@ -128,7 +110,7 @@ final class DiscoverEmitTest extends TestCase
 
     public function testACardTypedNonBookByItsParserRecordsItsUrlButNoBook(): void
     {
-        $items = $this->emit($this->spider(), [[
+        $items = $this->emit([[
             'url' => 'https://vaga.lt/sasiuvinis',
             'title' => 'Sąsiuvinis A5',
             'price' => '2.50',
@@ -141,7 +123,7 @@ final class DiscoverEmitTest extends TestCase
 
     public function testASparseBookCardIsStillABook(): void
     {
-        $items = $this->emit($this->spider(), [[
+        $items = $this->emit([[
             'url' => 'https://vaga.lt/romanas',
             'title' => 'Romanas',
             'price' => '12.00',
@@ -153,7 +135,7 @@ final class DiscoverEmitTest extends TestCase
 
     public function testRowsWithoutAUrlAreSkippedEntirely(): void
     {
-        self::assertSame([], $this->emit($this->spider(), [
+        self::assertSame([], $this->emit([
             [
                 'title' => 'No URL',
                 'price' => '1.00',
@@ -168,7 +150,7 @@ final class DiscoverEmitTest extends TestCase
 
     public function testListingDefaultsInStockTrue(): void
     {
-        $items = $this->emit($this->spider(), [[
+        $items = $this->emit([[
             'url' => 'https://vaga.lt/x',
             'title' => 'T',
             'price' => '1.00',
@@ -177,22 +159,37 @@ final class DiscoverEmitTest extends TestCase
         self::assertTrue(Typed::array($items[1]['parsed'])['in_stock']);
     }
 
-    public function testPageOneEnqueuesEveryRemainingPageUpfront(): void
+    #[TestWith([350, 0, 4])]
+    #[TestWith([9910, 3, 3])]
+    #[TestWith([40, 0, 1])]
+    public function testTheLastPageFollowsFromTheTotalAndTheCap(int $total, int $maxPages, int $last): void
     {
-
-        $pages = $this->enqueuedPages(total: 350, maxPages: 0);
-
-        self::assertSame([2, 3, 4], $pages, 'ceil(350/100) = 4 pages');
+        self::assertSame($last, $this->options([
+            'max_pages' => $maxPages,
+        ])->lastPage($total, 100));
     }
 
     public function testMaxPagesCapsTheUpfrontEnqueue(): void
     {
-        self::assertSame([2, 3], $this->enqueuedPages(total: 9910, maxPages: 3));
+        $spider = $this->spider([
+            'max_pages' => 3,
+        ]);
+        $vaga = (string) file_get_contents(__DIR__ . '/../fixtures/vaga_category_page.html');
+
+        self::assertSame([2, 3], $this->chainedPages($spider, 1, 'https://vaga.lt/knygos?limit=100&page=1', $vaga));
     }
 
-    public function testASinglePageTotalEnqueuesNothing(): void
+    /**
+     * Its pattern holds a '#', which once ended the regex early and dropped every URL.
+     */
+    public function testAShopPatternMayExcludeUrlFragments(): void
     {
-        self::assertSame([], $this->enqueuedPages(total: 40, maxPages: 0));
+        $options = $this->options([
+            'url_include_pattern' => Config::forShop('baltoslankos')->urlIncludePattern() ?? '',
+        ]);
+
+        self::assertTrue($options->includesUrl('https://baltoslankos.lt/p/vakar-3630'));
+        self::assertFalse($options->includesUrl('https://baltoslankos.lt/c/knygos-2'));
     }
 
     public function testAPageWithoutATotalChainsTheNextPageOnEveryPage(): void
@@ -245,8 +242,13 @@ final class DiscoverEmitTest extends TestCase
         $request = new Request('GET', 'https://vaga.lt/', $spider->parse(...));
         $response = new Response(new \Nyholm\Psr7\Response(200, [], $html), $request);
 
-        $method = (new ReflectionClass($spider))->getMethod('internalLinks');
-        $links = $method->invoke($spider, $response, 'https://vaga.lt');
+        $links = [];
+        foreach ($spider->parse($response) as $result) {
+            $value = $result->value();
+            if ($value instanceof Request) {
+                $links[] = $value->getUri();
+            }
+        }
 
         self::assertSame([
             'https://vaga.lt/atmosfera',
@@ -265,7 +267,7 @@ final class DiscoverEmitTest extends TestCase
         $response = new Response(new \Nyholm\Psr7\Response(200, [], $xml), $request);
 
         $urls = [];
-        foreach ($spider->parseSitemap($response) as $result) {
+        foreach ($spider->parse($response) as $result) {
             $value = $result->value();
             if ($value instanceof ItemInterface) {
                 $urls[] = Typed::string($value->get('url'));
@@ -308,26 +310,42 @@ final class DiscoverEmitTest extends TestCase
     private function spider(array $context = []): DiscoverSpider
     {
         $spider = new DiscoverSpider();
-        $spider->withContext($context + [
-            'shop' => 'vaga',
-            'strategy' => 'categories',
-            'base_url' => 'https://vaga.lt',
-            'url_template' => 'https://vaga.lt/knygos?limit=100&page={page}',
-            'page_size' => 100,
-        ]);
+        $spider->withContext($this->context($context));
 
         return $spider;
     }
 
     /**
-     * @param array<mixed> $products
+     * @param array<string, int|string> $context
+     */
+    private function options(array $context = []): DiscoverOptions
+    {
+        return DiscoverOptions::fromContext(new SpiderContext($this->context($context)));
+    }
+
+    /**
+     * @param array<string, int|string> $context
+     * @return array<string, int|string>
+     */
+    private function context(array $context): array
+    {
+        return $context + [
+            'shop' => 'vaga',
+            'strategy' => 'categories',
+            'base_url' => 'https://vaga.lt',
+            'url_template' => 'https://vaga.lt/knygos?limit=100&page={page}',
+            'page_size' => 100,
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $products
      * @return list<array<string, mixed>>
      */
-    private function emit(DiscoverSpider $spider, array $products): array
+    private function emit(array $products): array
     {
-        $method = (new ReflectionClass($spider))->getMethod('emitProducts');
         $out = [];
-        foreach ($this->results($method->invoke($spider, $products)) as $result) {
+        foreach ((new ListingPage($this->options(), new CrawlerContext()))->emit($products) as $result) {
             $value = $result->value();
             if ($value instanceof ItemInterface) {
                 $out[] = Typed::map($value->all());
@@ -335,42 +353,6 @@ final class DiscoverEmitTest extends TestCase
         }
 
         return $out;
-    }
-
-    /**
-     * @return list<ParseResult>
-     */
-    private function results(mixed $generator): array
-    {
-        self::assertIsIterable($generator);
-        $results = [];
-        foreach ($generator as $result) {
-            self::assertInstanceOf(ParseResult::class, $result);
-            $results[] = $result;
-        }
-
-        return $results;
-    }
-
-    /**
-     * @return int[]
-     */
-    private function enqueuedPages(int $total, int $maxPages): array
-    {
-        $spider = $this->spider([
-            'max_pages' => $maxPages,
-        ]);
-        $method = (new ReflectionClass($spider))->getMethod('enqueueRemainingPages');
-        $pages = [];
-        foreach ($this->results($method->invoke($spider, $total)) as $result) {
-            $value = $result->value();
-            if ($value instanceof Request) {
-                parse_str((string) parse_url($value->getUri(), PHP_URL_QUERY), $query);
-                $pages[] = (int) ($query['page'] ?? 0);
-            }
-        }
-
-        return $pages;
     }
 
     /**
@@ -385,7 +367,7 @@ final class DiscoverEmitTest extends TestCase
         $response = new Response(new \Nyholm\Psr7\Response(200, [], $body), $request);
 
         $pages = [];
-        foreach ($spider->parseCategories($response) as $result) {
+        foreach ($spider->parse($response) as $result) {
             $value = $result->value();
             if ($value instanceof Request) {
                 parse_str((string) parse_url($value->getUri(), PHP_URL_QUERY), $query);
@@ -406,11 +388,11 @@ final class DiscoverEmitTest extends TestCase
             'shop' => 'ibiblioteka',
             'strategy' => 'ibiblioteka_api',
         ] + $context);
-        $request = new Request('POST', $url, $spider->parseIbiblioteka(...), [
+        $request = new Request('POST', $url, $spider->parse(...), [
             'page' => 1,
         ]);
         $out = [];
-        foreach ($spider->parseIbiblioteka(new Response(new PsrResponse(200, [], $body), $request)) as $result) {
+        foreach ($spider->parse(new Response(new PsrResponse(200, [], $body), $request)) as $result) {
             $value = $result->value();
             $out[] = $value instanceof ItemInterface
                 ? Typed::string($value->get('url'))

@@ -19,7 +19,7 @@ final class ItemValidatorCharacterisationTest extends TestCase
     {
         foreach ($this->cases() as $case) {
             $issues = new IssueBuffer();
-            ['item' => $item, 'reject' => $reject] = ItemValidator::apply(
+            $validated = ItemValidator::apply(
                 $case['item'],
                 $case['url'],
                 $case['attributes'],
@@ -31,9 +31,9 @@ final class ItemValidatorCharacterisationTest extends TestCase
                     static fn (mixed $v): mixed => is_scalar($v) && !is_string($v)
                         ? self::scalarToString($v)
                         : $v,
-                    array_filter($item, static fn (mixed $v): bool => $v !== null),
+                    array_filter($validated->fields, static fn (mixed $v): bool => $v !== null),
                 ),
-                'reject' => $reject !== null,
+                'reject' => $validated->rejection !== null,
                 'issues' => $this->sortedIssues($issues->drain()),
             ];
 

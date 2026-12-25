@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
+use App\Discovery\UrlSource;
 use LogicException;
 use RoachPHP\ItemPipeline\ItemInterface;
 use RoachPHP\ItemPipeline\Processors\ItemProcessorInterface;
@@ -32,18 +33,17 @@ final class PersistItemProcessor implements ItemProcessorInterface
 
         try {
             $url = $this->requiredString($item->get('url'), 'url');
-            $kind = $item->get('kind', 'book');
-            $kind = is_string($kind) ? $kind : 'book';
+            $kind = ItemKind::tryFrom($this->string($item->get('kind'), '')) ?? ItemKind::Book;
 
             match ($kind) {
-                'url' => $this->persistUrl(
+                ItemKind::Url => $this->persistUrl(
                     $url,
-                    $this->string($item->get('source', 'sitemap'), 'sitemap'),
+                    $this->string($item->get('source'), UrlSource::Sitemap->value),
                 ),
-                'non_product' => $this->markNonProduct($url, $item),
-                'canonical' => $this->persistCanonical($url, $this->parsed($item->get('parsed'))),
-                'unreachable' => $this->markUnreachable($url, $item),
-                default => $this->persistBook(
+                ItemKind::NonProduct => $this->markNonProduct($url, $item),
+                ItemKind::Canonical => $this->persistCanonical($url, $this->parsed($item->get('parsed'))),
+                ItemKind::Unreachable => $this->markUnreachable($url, $item),
+                ItemKind::Book => $this->persistBook(
                     $url,
                     $this->parsed($item->get('parsed')),
                     is_string($item->get('canonical_url')) ? $item->get('canonical_url') : null,
@@ -51,13 +51,13 @@ final class PersistItemProcessor implements ItemProcessorInterface
             };
         } catch (Throwable $throwable) {
 
-            $this->context->increment('failed');
+            $this->context->increment(CrawlCounter::Failed);
             fwrite(STDERR, sprintf(
                 "  persist failed  %s  %s\n",
                 $url ?? '<missing-url>',
                 $throwable->getMessage(),
             ));
-            if (isset($url) && ($kind ?? 'book') !== 'url') {
+            if (isset($url) && ($kind ?? ItemKind::Book) !== ItemKind::Url) {
                 $this->context->markPersistFailed($this->string($item->get('queue_url'), $url), $throwable->getMessage());
             }
         }
@@ -76,7 +76,7 @@ final class PersistItemProcessor implements ItemProcessorInterface
             $this->integer($item->get('book_score', 0), 0),
             $this->scoreReasons($item->get('book_score_reasons', [])),
         );
-        $this->context->increment('non_product');
+        $this->context->increment(CrawlCounter::NonProduct);
     }
 
     /**
@@ -88,7 +88,7 @@ final class PersistItemProcessor implements ItemProcessorInterface
         $parsed['source_url'] = $url;
         $this->context->canonical()->upsert($parsed);
         $this->context->urls()->markCanonical($this->context->shopId(), $url, $this->context->runId());
-        $this->context->increment('canonical');
+        $this->context->increment(CrawlCounter::Canonical);
     }
 
     private function persistUrl(string $url, string $source): void
@@ -99,7 +99,7 @@ final class PersistItemProcessor implements ItemProcessorInterface
             $source,
             $this->context->runId(),
         );
-        $this->context->increment('urls');
+        $this->context->increment(CrawlCounter::Urls);
     }
 
     private function markUnreachable(string $url, ItemInterface $item): void
@@ -113,7 +113,7 @@ final class PersistItemProcessor implements ItemProcessorInterface
         );
         // A 200 here is an API saying the product is gone: an answer, not an error.
         if ($httpStatus !== 200) {
-            $this->context->increment('failed');
+            $this->context->increment(CrawlCounter::Failed);
         }
     }
 
@@ -129,7 +129,7 @@ final class PersistItemProcessor implements ItemProcessorInterface
             $this->context->runId(),
             $canonicalUrl,
         ) ?? throw new LogicException('crawler persistence is not configured');
-        $this->context->increment($result->created ? 'added' : 'updated');
+        $this->context->increment($result->created ? CrawlCounter::Added : CrawlCounter::Updated);
     }
 
     private function requiredString(mixed $value, string $field): string

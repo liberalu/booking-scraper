@@ -11,6 +11,7 @@ namespace App\Crawler;
  * @phpstan-type BufferedIssue array{url: string, field: string, issue: string, raw_value: string|null}
  * @phpstan-type FlareResponse array{status: int, body: string, url: string, headers: array<string, string>}
  * @phpstan-type BookScoreReason array{key: string, points: int}
+ * @phpstan-type Tally array{added: int, updated: int, urls: int, non_product: int, canonical: int, failed: int}
  * @phpstan-type DiscoveryResult array{products: list<ParsedItem>, total: int|null}
  */
 final class CrawlerTypes

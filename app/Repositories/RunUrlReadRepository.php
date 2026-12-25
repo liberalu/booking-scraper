@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Discovery\DiscoveryStrategy;
+use App\Discovery\UrlSource;
 use App\DTO\ReadModel\Page;
 use App\DTO\ReadModel\RunUrlItem;
 use App\DTO\Request\RunQueryInput;
@@ -25,9 +26,9 @@ final class RunUrlReadRepository
         . " when '" . UrlItemStatus::Failed->value . "' then 2"
         . " when '" . UrlItemStatus::Done->value . "' then 3 else 4 end";
     private const array PHASE_TO_SOURCE = [
-        RunPhase::DISCOVER_PREFIX . DiscoveryStrategy::Sitemap->value => 'sitemap',
-        RunPhase::DISCOVER_PREFIX . DiscoveryStrategy::Categories->value => 'category',
-        RunPhase::DISCOVER_PREFIX . DiscoveryStrategy::FullCrawl->value => 'full_crawl',
+        RunPhase::DISCOVER_PREFIX . DiscoveryStrategy::Sitemap->value => UrlSource::Sitemap->value,
+        RunPhase::DISCOVER_PREFIX . DiscoveryStrategy::Categories->value => UrlSource::Category->value,
+        RunPhase::DISCOVER_PREFIX . DiscoveryStrategy::FullCrawl->value => UrlSource::FullCrawl->value,
     ];
 
     /**

@@ -240,7 +240,7 @@ final class GraphQlSubdivisionTest extends TestCase
         $response = new Response(new \Nyholm\Psr7\Response($status, [], $body), $request);
 
         $out = [];
-        foreach ($spider->parseGraphQl($response) as $result) {
+        foreach ($spider->parse($response) as $result) {
             $value = $result->value();
             if ($value instanceof Request) {
                 $out[] = GraphQlUrls::parsePageUrl($value->getUri());

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\DTO\UpsertResult;
+use App\Issues\CrawlerIssueType;
 use App\Repositories\Contracts\CrawlerPersistenceRepositoryInterface;
 use App\Repositories\CrawlerPersistenceRepository;
 use App\Repositories\DiscoveredUrlRepository;
@@ -43,15 +44,16 @@ final readonly class Persister
         ?string $canonicalUrl = null,
     ): array {
 
-        ['item' => $parsed, 'reject' => $reject] = ItemValidator::apply(
+        $item = ItemValidator::apply(
             $parsed,
             $url,
             $this->attributeSchema,
             $this->issues,
         );
-        if ($reject !== null) {
-            throw new InvalidArgumentException("{$reject} ({$url})");
+        if ($item->rejection !== null) {
+            throw new InvalidArgumentException("{$item->rejection} ({$url})");
         }
+        $parsed = $item->fields;
 
         $title = $parsed['title'] ?? null;
         if (!is_string($title)) {
@@ -94,7 +96,7 @@ final readonly class Persister
         foreach ($result->changes as $change) {
             if ($change->old !== null && $change->new === null) {
                 $this->issues->add(
-                    'field_cleared',
+                    CrawlerIssueType::FieldCleared,
                     $change->field,
                     $url,
                     'was: ' . $change->old,

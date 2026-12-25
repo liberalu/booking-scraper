@@ -16,7 +16,7 @@ final class ItemValidatorUtf8Test extends TestCase
      */
     public function testInvalidUtf8IsScrubbedAtTheBoundary(): void
     {
-        ['item' => $item, 'reject' => $reject] = ItemValidator::apply(
+        $validated = ItemValidator::apply(
             [
                 'title' => "Milijonieriaus u\xc5\xbera\xc5\xa1ai",
                 'description' => "jus:\n\n\xb7 8 paprastus",
@@ -27,7 +27,8 @@ final class ItemValidatorUtf8Test extends TestCase
             'https://vaga.lt/milijonieriaus-uzrasai',
         );
 
-        self::assertNull($reject);
+        $item = $validated->fields;
+        self::assertNull($validated->rejection);
         self::assertIsString($item['description']);
         self::assertTrue(mb_check_encoding($item['description'], 'UTF-8'));
         self::assertIsArray($item['properties']);

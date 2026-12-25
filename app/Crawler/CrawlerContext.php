@@ -10,9 +10,11 @@ use App\Repositories\DiscoveredUrlRepository;
 use App\Runs\FailureReason;
 use App\Runs\ProgressReporter;
 use Closure;
-use InvalidArgumentException;
 use Throwable;
 
+/**
+ * @phpstan-import-type Tally from CrawlerTypes
+ */
 final class CrawlerContext
 {
     private ?Persister $persister = null;
@@ -30,12 +32,10 @@ final class CrawlerContext
      */
     private array $seen = [];
 
-    private int $added;
-    private int $updated;
-    private int $urlCount;
-    private int $nonProduct;
-    private int $canonicalCount;
-    private int $failed;
+    /**
+     * @var Tally
+     */
+    private array $tally;
 
     public function __construct(
         private readonly IssueBuffer $issues = new IssueBuffer(),
@@ -69,48 +69,36 @@ final class CrawlerContext
 
     public function reset(): void
     {
-        $this->added = 0;
-        $this->updated = 0;
-        $this->urlCount = 0;
-        $this->nonProduct = 0;
-        $this->canonicalCount = 0;
-        $this->failed = 0;
+        $this->tally = [
+            CrawlCounter::Added->value => 0,
+            CrawlCounter::Updated->value => 0,
+            CrawlCounter::Urls->value => 0,
+            CrawlCounter::NonProduct->value => 0,
+            CrawlCounter::Canonical->value => 0,
+            CrawlCounter::Failed->value => 0,
+        ];
         $this->filtered = 0;
         $this->seen = [];
         $this->issues->reset();
     }
 
     /**
-     * @return array{added: int, updated: int, urls: int, non_product: int, canonical: int, failed: int}
+     * @return Tally
      */
     public function tally(): array
     {
-        return [
-            'added' => $this->added,
-            'updated' => $this->updated,
-            'urls' => $this->urlCount,
-            'non_product' => $this->nonProduct,
-            'canonical' => $this->canonicalCount,
-            'failed' => $this->failed,
-        ];
+        return $this->tally;
     }
 
-    public function increment(string $key): void
+    public function increment(CrawlCounter|string $counter): void
     {
-        match ($key) {
-            'added' => $this->added++,
-            'updated' => $this->updated++,
-            'urls' => $this->urlCount++,
-            'non_product' => $this->nonProduct++,
-            'canonical' => $this->canonicalCount++,
-            'failed' => $this->failed++,
-            default => throw new InvalidArgumentException("Unknown crawler tally: {$key}"),
-        };
+        $counter = is_string($counter) ? CrawlCounter::from($counter) : $counter;
+        $this->tally[$counter->value]++;
     }
 
     public function tick(): void
     {
-        $this->progress?->tick($this->tally());
+        $this->progress?->tick($this->tally);
     }
 
     public function persister(): ?Persister

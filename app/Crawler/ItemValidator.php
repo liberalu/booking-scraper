@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
+use App\DTO\ValidatedItem;
+use App\Issues\CrawlerIssueType;
 use App\Support\Isbn;
 use App\Support\Markdown;
 
@@ -15,6 +17,9 @@ final class ItemValidator
 {
     private const int MIN_YEAR = 1800;
     private const int MAX_YEAR = 2030;
+    private const int MIN_TITLE_LENGTH = 2;
+    private const int MAX_TITLE_LENGTH = 300;
+    private const int EXCERPT_LENGTH = 100;
     private const string HTML_TAG = '/<[a-zA-Z\/][^>]*>/';
     private const array PAGED_FORMATS = ['book', 'hardcover', 'paperback'];
 
@@ -26,46 +31,26 @@ final class ItemValidator
     /**
      * @param  ParsedItem  $parsed
      * @param  AttributeSchema|null  $attributeSchema
-     * @return array{item: ParsedItem, reject: string|null}
      */
     public static function apply(
         array $parsed,
         string $url,
         ?array $attributeSchema = null,
         IssueBuffer $issues = new IssueBuffer(),
-    ): array {
+    ): ValidatedItem {
         $parsed = self::scrubEncoding($parsed);
 
-        if (array_key_exists('price', $parsed) && $parsed['price'] !== null) {
+        if (($parsed['price'] ?? null) !== null) {
             $price = self::decimal($parsed['price']);
             if ($price === null) {
-                $rawPrice = self::displayValue($parsed['price']);
-                $issues->add('invalid_price', 'price', $url, $rawPrice);
+                $rawPrice = RawValue::display($parsed['price']);
+                $issues->add(CrawlerIssueType::InvalidPrice, 'price', $url, $rawPrice);
 
-                return [
-                    'item' => $parsed,
-                    'reject' => "Invalid price: {$rawPrice}",
-                ];
+                return new ValidatedItem($parsed, "Invalid price: {$rawPrice}");
             }
             $parsed['price'] = $price;
         }
-
-        if (array_key_exists('price_original', $parsed) && $parsed['price_original'] !== null) {
-            $original = self::decimal($parsed['price_original']);
-            if ($original === null) {
-                $issues->add(
-                    'invalid_price_original',
-                    'price_original',
-                    $url,
-                    self::displayValue($parsed['price_original']),
-                );
-
-                $parsed['price_original'] = null;
-            } else {
-                $parsed['price_original'] = $original;
-            }
-        }
-
+        $parsed = self::normaliseOriginalPrice($parsed, $url, $issues);
         self::checkPriceAnomalies($parsed, $url, $issues);
 
         $description = $parsed['description'] ?? null;
@@ -74,27 +59,77 @@ final class ItemValidator
         }
 
         if (($parsed['title'] ?? null) === null || $parsed['title'] === '') {
-            $issues->add('missing_title', 'title', $url);
+            $issues->add(CrawlerIssueType::MissingTitle, 'title', $url);
 
-            return [
-                'item' => $parsed,
-                'reject' => 'Missing title',
-            ];
+            return new ValidatedItem($parsed, 'Missing title');
         }
 
         $parsed = self::validateYear($parsed, $url, $issues);
+        $parsed = self::normaliseIsbn($parsed, $url, $issues);
+        $parsed = self::trimNames($parsed);
 
-        if (array_key_exists('isbn', $parsed) && $parsed['isbn'] !== null) {
-            $isbn = self::scalarString($parsed['isbn']);
-            if ($isbn !== null && Isbn::isValid($isbn)) {
-                $parsed['isbn'] = Isbn::normalize($isbn);
-            } else {
+        if (!str_starts_with($url, 'http://') && !str_starts_with($url, 'https://')) {
+            $issues->add(CrawlerIssueType::InvalidUrl, 'url', $url);
 
-                $issues->add('invalid_isbn', 'isbn', $url, self::displayValue($parsed['isbn']));
-                $parsed['isbn'] = null;
-            }
+            return new ValidatedItem($parsed, "Invalid URL: {$url}");
         }
 
+        self::checkContentQuality($parsed, $url, $issues);
+        self::checkFormatConsistency($parsed, $url, $issues);
+        if ($attributeSchema !== null) {
+            (new AttributeValidator($attributeSchema, $issues))->check($parsed['properties'] ?? null, $url);
+        }
+
+        return new ValidatedItem($parsed);
+    }
+
+    /**
+     * @param  ParsedItem  $parsed
+     * @return ParsedItem
+     */
+    private static function normaliseOriginalPrice(array $parsed, string $url, IssueBuffer $issues): array
+    {
+        $raw = $parsed['price_original'] ?? null;
+        if ($raw === null) {
+            return $parsed;
+        }
+
+        $parsed['price_original'] = self::decimal($raw);
+        if ($parsed['price_original'] === null) {
+            $issues->add(CrawlerIssueType::InvalidPriceOriginal, 'price_original', $url, RawValue::display($raw));
+        }
+
+        return $parsed;
+    }
+
+    /**
+     * @param  ParsedItem  $parsed
+     * @return ParsedItem
+     */
+    private static function normaliseIsbn(array $parsed, string $url, IssueBuffer $issues): array
+    {
+        $raw = $parsed['isbn'] ?? null;
+        if ($raw === null) {
+            return $parsed;
+        }
+
+        $isbn = RawValue::scalar($raw);
+        if ($isbn !== null && Isbn::isValid($isbn)) {
+            $parsed['isbn'] = Isbn::normalize($isbn);
+        } else {
+            $issues->add(CrawlerIssueType::InvalidIsbn, 'isbn', $url, RawValue::display($raw));
+            $parsed['isbn'] = null;
+        }
+
+        return $parsed;
+    }
+
+    /**
+     * @param  ParsedItem  $parsed
+     * @return ParsedItem
+     */
+    private static function trimNames(array $parsed): array
+    {
         foreach (['title', 'author', 'publisher'] as $field) {
             if (is_string($parsed[$field] ?? null)) {
                 $trimmed = trim($parsed[$field]);
@@ -106,25 +141,7 @@ final class ItemValidator
             $parsed['author'] = $author !== '' ? $author : null;
         }
 
-        if ($url === '' || !str_starts_with($url, 'http://') && !str_starts_with($url, 'https://')) {
-            $issues->add('invalid_url', 'url', $url);
-
-            return [
-                'item' => $parsed,
-                'reject' => "Invalid URL: {$url}",
-            ];
-        }
-
-        self::checkContentQuality($parsed, $url, $issues);
-        self::checkFormatConsistency($parsed, $url, $issues);
-        if ($attributeSchema !== null) {
-            self::checkAttributes($parsed, $url, $attributeSchema, $issues);
-        }
-
-        return [
-            'item' => $parsed,
-            'reject' => null,
-        ];
+        return $parsed;
     }
 
     /**
@@ -137,7 +154,7 @@ final class ItemValidator
 
         if ($decimalPrice === null) {
             if ($inStock !== false) {
-                $issues->add('missing_price', 'price', $url);
+                $issues->add(CrawlerIssueType::MissingPrice, 'price', $url);
             }
 
             return;
@@ -145,13 +162,13 @@ final class ItemValidator
 
         $numericPrice = (float) $decimalPrice;
         if ($numericPrice === 0.0 && $inStock !== false) {
-            $issues->add('zero_price', 'price', $url, $decimalPrice);
+            $issues->add(CrawlerIssueType::ZeroPrice, 'price', $url, $decimalPrice);
         }
 
         $decimalOriginal = self::decimal($parsed['price_original'] ?? null);
         if ($decimalOriginal > 0.0 && $numericPrice > $decimalOriginal) {
             $issues->add(
-                'price_higher_than_original',
+                CrawlerIssueType::PriceHigherThanOriginal,
                 'price',
                 $url,
                 "{$decimalPrice}>{$decimalOriginal}",
@@ -184,12 +201,12 @@ final class ItemValidator
         IssueBuffer $issues,
     ): void {
         if ($after === null) {
-            $issues->add('invalid_year', 'year', $url, self::displayValue($before));
+            $issues->add(CrawlerIssueType::InvalidYear, 'year', $url, RawValue::display($before));
 
             return;
         }
         if (!is_numeric($before) || (int) $before !== $after) {
-            $issues->add('year_pages_swap', 'year', $url, self::displayValue($before));
+            $issues->add(CrawlerIssueType::YearPagesSwap, 'year', $url, RawValue::display($before));
         }
     }
 
@@ -249,7 +266,7 @@ final class ItemValidator
         foreach (['title', 'author'] as $field) {
             $value = $parsed[$field] ?? null;
             if (is_string($value) && preg_match(self::HTML_TAG, $value) === 1) {
-                $issues->add('html_in_text', $field, $url, mb_substr($value, 0, 100));
+                $issues->add(CrawlerIssueType::HtmlInText, $field, $url, mb_substr($value, 0, self::EXCERPT_LENGTH));
             }
         }
 
@@ -258,10 +275,10 @@ final class ItemValidator
             return;
         }
         $length = mb_strlen($title);
-        if ($length < 2) {
-            $issues->add('suspicious_title', 'title', $url, $title);
-        } elseif ($length > 300) {
-            $issues->add('suspicious_title', 'title', $url, "len={$length}");
+        if ($length < self::MIN_TITLE_LENGTH) {
+            $issues->add(CrawlerIssueType::SuspiciousTitle, 'title', $url, $title);
+        } elseif ($length > self::MAX_TITLE_LENGTH) {
+            $issues->add(CrawlerIssueType::SuspiciousTitle, 'title', $url, "len={$length}");
         }
     }
 
@@ -274,79 +291,10 @@ final class ItemValidator
         $properties = is_array($parsed['properties'] ?? null) ? $parsed['properties'] : [];
 
         if ($format === 'audiobook' && array_key_exists('pages', $properties)) {
-            $issues->add('format_mismatch', 'format', $url, 'audiobook with pages');
+            $issues->add(CrawlerIssueType::FormatMismatch, 'format', $url, 'audiobook with pages');
         }
         if (in_array($format, self::PAGED_FORMATS, true) && array_key_exists('duration', $properties)) {
-            $issues->add('format_mismatch', 'format', $url, "{$format} with duration");
-        }
-    }
-
-    /**
-     * @param  ParsedItem  $parsed
-     * @param  AttributeSchema  $schema
-     */
-    private static function checkAttributes(
-        array $parsed,
-        string $url,
-        array $schema,
-        IssueBuffer $issues,
-    ): void {
-        $properties = $parsed['properties'] ?? null;
-        if (!is_array($properties)) {
-            return;
-        }
-        $allowed = $schema['allowed_keys'];
-
-        foreach ($properties as $key => $value) {
-            if (!is_string($key)) {
-                $issues->add(
-                    'attribute_unknown_key',
-                    'properties',
-                    $url,
-                    self::displayValue($key) . '=' . self::displayValue($value),
-                );
-
-                continue;
-            }
-            if (!in_array($key, $allowed, true)) {
-                $issues->add(
-                    'attribute_unknown_key',
-                    'properties',
-                    $url,
-                    $key . '=' . self::displayValue($value),
-                );
-
-                continue;
-            }
-            $rule = $schema['rules'][$key] ?? null;
-            if ($rule === null || $value === null) {
-                continue;
-            }
-            $stringValue = self::scalarString($value);
-            if ($stringValue === null) {
-                $issues->add('attribute_invalid_value', $key, $url, 'value is not scalar');
-
-                continue;
-            }
-            $enum = self::stringList($rule['enum'] ?? null);
-            if ($enum !== null && !in_array($stringValue, $enum, true)) {
-                $issues->add(
-                    'attribute_invalid_value',
-                    $key,
-                    $url,
-                    "not in enum: {$stringValue}",
-                );
-            }
-            $pattern = $rule['pattern'] ?? null;
-            if (is_string($pattern)
-                && preg_match('/^(?:' . $pattern . ')$/u', $stringValue) !== 1) {
-                $issues->add(
-                    'attribute_invalid_value',
-                    $key,
-                    $url,
-                    "pattern mismatch: {$stringValue}",
-                );
-            }
+            $issues->add(CrawlerIssueType::FormatMismatch, 'format', $url, "{$format} with duration");
         }
     }
 
@@ -363,50 +311,6 @@ final class ItemValidator
         return preg_match('/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/', $trimmed) === 1
             ? $trimmed
             : null;
-    }
-
-    private static function scalarString(mixed $value): ?string
-    {
-        if (is_string($value)) {
-            return $value;
-        }
-        if (is_int($value) || is_float($value)) {
-            return (string) $value;
-        }
-
-        return null;
-    }
-
-    private static function displayValue(mixed $value): string
-    {
-        $scalar = self::scalarString($value);
-        if ($scalar !== null) {
-            return $scalar;
-        }
-
-        $encoded = json_encode($value);
-
-        return is_string($encoded) ? $encoded : get_debug_type($value);
-    }
-
-    /**
-     * @return list<string>|null
-     */
-    private static function stringList(mixed $value): ?array
-    {
-        if (!is_array($value)) {
-            return null;
-        }
-
-        $strings = [];
-        foreach ($value as $item) {
-            if (!is_string($item)) {
-                return null;
-            }
-            $strings[] = $item;
-        }
-
-        return $strings;
     }
 
     /**

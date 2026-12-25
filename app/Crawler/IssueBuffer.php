@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
+use App\Issues\CrawlerIssueType;
 use App\Repositories\ValidationIssueRepository;
 use App\Support\Database;
 use Throwable;
@@ -24,11 +25,12 @@ final class IssueBuffer
     }
 
     public function add(
-        string $issue,
+        CrawlerIssueType|string $issue,
         string $field,
         string $url,
         string $rawValue = '',
     ): void {
+        $issue = $issue instanceof CrawlerIssueType ? $issue->value : $issue;
         $this->issues[] = [
             'url' => $url,
             'field' => $field,

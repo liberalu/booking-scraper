@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Issues\CrawlerIssueType;
 use App\Issues\ValidatorIssueType;
 use App\Support\IssueMetadata;
+use BackedEnum;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -14,18 +17,17 @@ use Tests\Support\Typed;
 
 final class IssueMetadataTest extends TestCase
 {
-    public function testEveryValidatorIssueHasASeverity(): void
+    /**
+     * @param class-string<BackedEnum> $issues
+     */
+    #[TestWith([ValidatorIssueType::class])]
+    #[TestWith([CrawlerIssueType::class])]
+    public function testEveryIssueHasASeverityAndADescription(string $issues): void
     {
-        $missing = array_diff(array_column(ValidatorIssueType::cases(), 'value'), array_keys(IssueMetadata::SEVERITY));
+        $keys = array_column($issues::cases(), 'value');
 
-        self::assertSame([], array_values($missing));
-    }
-
-    public function testEveryValidatorIssueHasADescription(): void
-    {
-        $missing = array_diff(array_column(ValidatorIssueType::cases(), 'value'), array_keys(IssueMetadata::DESCRIPTIONS));
-
-        self::assertSame([], array_values($missing));
+        self::assertSame([], array_values(array_diff($keys, array_keys(IssueMetadata::SEVERITY))));
+        self::assertSame([], array_values(array_diff($keys, array_keys(IssueMetadata::DESCRIPTIONS))));
     }
 
     public function testEveryIssueTheCrawlerEmitsIsRegistered(): void

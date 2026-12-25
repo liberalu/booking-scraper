@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Discovery\UrlSource;
 use App\Discovery\UrlType;
 use App\Issues\LifecycleState;
 use App\Models\DiscoveredUrl;
@@ -113,7 +114,7 @@ final class DiscoveredUrlRepository
         $record->url = $url;
         $record->normalized_url = $normalized;
 
-        $record->source = 'category';
+        $record->source = UrlSource::Category->value;
         $record->url_type = $targetType;
         $record->first_seen_at = $now;
         $record->last_seen_at = $now;

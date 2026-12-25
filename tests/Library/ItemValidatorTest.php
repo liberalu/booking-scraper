@@ -357,8 +357,8 @@ final class ItemValidatorTest extends TestCase
         self::assertNotNull($result);
 
         return [
-            $result['item'],
-            $result['reject'],
+            $result->fields,
+            $result->rejection,
             array_map(
                 static fn (array $issue): array => [$issue['issue'], $issue['field'], $issue['raw_value']],
                 $buffer->drain(),

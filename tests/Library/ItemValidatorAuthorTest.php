@@ -23,8 +23,8 @@ final class ItemValidatorAuthorTest extends TestCase
             'https://www.pegasas.lt/sinopse-1',
         );
 
-        self::assertNull($result['reject']);
-        self::assertSame($expected, $result['item']['author'] ?? null);
+        self::assertNull($result->rejection);
+        self::assertSame($expected, $result->fields['author'] ?? null);
     }
 
     public static function authors(): Iterator
