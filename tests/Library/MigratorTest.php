@@ -33,10 +33,13 @@ final class MigratorTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach ((array) glob($this->dir . '/*') as $file) {
-            unlink((string) $file);
+        // Empty when setUp() could not connect, and then the glob would be '/*'.
+        if ($this->dir !== '') {
+            foreach ((array) glob($this->dir . '/*') as $file) {
+                unlink((string) $file);
+            }
+            rmdir($this->dir);
         }
-        rmdir($this->dir);
         $this->connect('postgres')->exec('DROP DATABASE IF EXISTS "' . $this->database . '" WITH (FORCE)');
     }
 
