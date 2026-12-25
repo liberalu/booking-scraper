@@ -82,7 +82,7 @@ final class RunLifecycle
         return $this->baseline;
     }
 
-    public static function adopt(int $runId, float $lockWaitSeconds = 0.0): self
+    public static function adopt(int $runId, float $lockWaitSeconds = 0.0, bool $retryRateLimited = false): self
     {
         $repository = new RunLifecycleRepository();
         $run = $repository->find($runId);
@@ -110,7 +110,7 @@ final class RunLifecycle
         $repository->adopt($runId);
 
         $released = $reconciler->releaseStuckProcessing($runId);
-        $retried = $reconciler->resetRetryableFailures($runId);
+        $retried = $reconciler->resetRetryableFailures($runId, retryRateLimited: $retryRateLimited);
         if ($released > 0 || $retried > 0) {
             printf(
                 "  inherited queue: %d released from processing, %d retryable failure(s) reset\n",

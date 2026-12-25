@@ -42,6 +42,7 @@ php artisan crawler:run scan --shop=vaga --urls=https://vaga.lt/some-book
 php artisan crawler:run discover --shop=pegasas --strategy=graphql       # full LT metadata, slow
 php artisan crawler:run discover --shop=pegasas --strategy=lupasearch    # fast price/stock rescan
 php artisan crawler:run discover --shop=humanitas --strategy=categories  # via FlareSolverr (~10 min)
+php artisan crawler:run discover --shop=patogupirkti --strategy=browser_categories --dry-run
 php artisan books:validate --shop=vaga                         # data-quality validator
 php artisan books:match --shop=vaga                            # steps 1 + 2
 php artisan books:match --shop=vaga --synthesis                # + step 3
@@ -81,6 +82,17 @@ curl -s 'http://localhost:12345/-/ready'                             # Alloy rea
 > Starting the scheduler fires every schedule whose window has passed, one per
 > tick, against live shops — after downtime that is a backlog. Check with
 > `docker compose run --rm scheduler php artisan runs:schedule --dry-run` first.
+>
+> Patogupirkti's `browser_categories` strategy walks the five book sections in
+> `config/shops/patogupirkti.toml` and their subcategories
+> using local Google Chrome and the `playwright-core` dependency installed by
+> `npm ci`. Run it on a machine with Chrome and a desktop session. `--dry-run`
+> reports the catalog without a database connection. `--max-pages=N` limits the
+> total number of category pages for a smaller check.
+> The separate Compose runner uses Chromium with Xvfb and defaults to dry-run.
+> Run the full catalog with `docker compose run --build --rm --no-deps patogupirkti-runner --dry-run`.
+> Its sandbox uses the [Docker 29.8.2 seccomp defaults](https://github.com/moby/moby/blob/docker-v29.8.2/vendor/github.com/moby/profiles/seccomp/default.json)
+> with the [Playwright 1.60 user-namespace rule](https://github.com/microsoft/playwright/blob/v1.60.0/utils/docker/seccomp_profile.json).
 >
 > There is deliberately no crawler service: a crawl is a child process of
 > whoever asked for it, so restarting a container kills the crawls it started —

@@ -99,6 +99,9 @@ final class Config
     public function flaresolverr(): ?array
     {
         $block = $this->map($this->shop['flaresolverr'] ?? null);
+        if ($this->name === 'almalittera' && getenv('ALMALITTERA_FLARESOLVERR') === '1') {
+            $block += ['endpoint' => 'http://127.0.0.1:8191/v1', 'max_timeout_ms' => 25000];
+        }
         $configuredEndpoint = $block['endpoint'] ?? null;
         if (!is_string($configuredEndpoint) || $configuredEndpoint === '') {
             return null;

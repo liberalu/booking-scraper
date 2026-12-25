@@ -15,10 +15,16 @@ final class PatogupirktiParserDifferentialTest extends TestCase
 
     public function testCategoryPageMatchesPython(): void
     {
-        $this->assertMatchesGolden(
-            'patogu_category',
-            Parser::parseCategoryPage(self::fixture('category_page.html')),
-        );
+        $category = Parser::parseCategoryPage(self::fixture('category_page.html'));
+        foreach ($category['products'] as &$product) {
+            // These fields were added after the Python output was recorded.
+            if (is_array($product['properties'] ?? null)) {
+                unset($product['properties']['availability_status'], $product['properties']['availability_text']);
+            }
+        }
+        unset($product);
+
+        $this->assertMatchesGolden('patogu_category', $category);
     }
 
     public function testProductPageMatchesPython(): void

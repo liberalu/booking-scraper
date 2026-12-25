@@ -4,12 +4,13 @@
     "type": "module",
     "scripts": {
         "build": "node bin/build-frontend.mjs",
-        "lint": "eslint public/static/hifi bin/build-frontend.mjs",
-        "format": "prettier --write public/static/hifi bin/build-frontend.mjs eslint.config.js package.json",
-        "format:check": "prettier --check public/static/hifi bin/build-frontend.mjs eslint.config.js package.json",
+        "lint": "eslint public/static/hifi bin/*.mjs",
+        "format": "prettier --write public/static/hifi bin/*.mjs eslint.config.js package.json",
+        "format:check": "prettier --check public/static/hifi bin/*.mjs eslint.config.js package.json",
         "test": "npm run build && node --test tests/Frontend/*.mjs"
     },
     "dependencies": {
+        "playwright-core": "1.60.0",
         "react": "18.3.1",
         "react-dom": "18.3.1"
     },

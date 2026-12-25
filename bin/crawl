@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 use App\Support\Config;
 use App\Support\CrawlSpawner;
+use App\Crawler\BrowserCategoryDiscoverer;
 use App\Crawler\CrawlerContext;
 use App\Crawler\PostPhase;
 use App\Discovery\GraphQlUrls;
@@ -41,6 +42,8 @@ use App\Repositories\PostPhaseRepository;
 use App\Repositories\ShopRepository;
 use App\Services\MatchService;
 use App\Support\Database;
+use GuzzleHttp\Client as GuzzleClient;
+use Psr\Http\Message\ResponseInterface;
 use RoachPHP\Roach;
 use RoachPHP\Spider\Configuration\Overrides;
 
@@ -91,6 +94,41 @@ function flattenBatches(iterable $batches): Generator
             yield $url;
         }
     }
+}
+
+function fetchDryRunPage(GuzzleClient $client, string $url, Config $config): ResponseInterface
+{
+    \App\Support\CrawlerUrlPolicy::assertAllowed($url, $config->baseUrl());
+
+    return $client->get($url, ['http_errors' => false]);
+}
+
+/** @return array<string, string> */
+function almalitteraSignature(string $shopName): array
+{
+    if ($shopName !== 'almalittera') {
+        return [];
+    }
+
+    $headers = [];
+    foreach ([
+        'Signature-Input' => 'ALMALITTERA_SIGNATURE_INPUT',
+        'Signature' => 'ALMALITTERA_SIGNATURE',
+        'Signature-Agent' => 'ALMALITTERA_SIGNATURE_AGENT',
+    ] as $header => $variable) {
+        $value = getenv($variable);
+        if ($value !== false && $value !== '') {
+            if (preg_match('/^[\x20-\x7e]+$/D', $value) !== 1) {
+                fail("invalid Shopify Web Bot Auth header in {$variable}");
+            }
+            $headers[$header] = $value;
+        }
+    }
+    if ($headers !== [] && count($headers) !== 3) {
+        fail('Shopify Web Bot Auth requires all three ALMALITTERA_SIGNATURE variables');
+    }
+
+    return $headers;
 }
 
 
@@ -212,8 +250,11 @@ if ($command === '' || isset($opts['help'])) {
 
       discover
         --strategy=S     sitemap (default), categories, graphql, lupasearch,
-                         ibiblioteka_api or full_crawl
+                         ibiblioteka_api, full_crawl or browser_categories
         --max-pages=N    cap category pages (dev runs)
+        --dry-run        fetch and parse direct categories without a database
+                         (one page by default), or browse the complete category
+                         tree with browser_categories (Patogupirkti, local Chrome)
         --max-bands=N    ibiblioteka_api only: cap how many years are
                          searched. Without it a run covers every year in the
                          configured year range (1990 to the end of
@@ -239,6 +280,10 @@ if ($command === '' || isset($opts['help'])) {
         belongs to a process the restart killed) and flag it resumable
 
       --database=DSN     override DATABASE_URL
+
+      Alma littera crawl runs can use Shopify crawler access headers from
+      ALMALITTERA_SIGNATURE_INPUT, ALMALITTERA_SIGNATURE and
+      ALMALITTERA_SIGNATURE_AGENT. Set all three to enable authentication.
 
     Shops: vaga, pegasas, patogupirkti, humanitas, almalittera, ibiblioteka.
 
@@ -297,7 +342,68 @@ if (!in_array($scanMode, ['delta', 'full'], true)) {
     fail("mode '{$scanMode}' is not valid (delta|full)");
 }
 
-Database::boot($opts['database'] ?? null);
+$config = Config::forShop($shopName);
+$signature = almalitteraSignature($shopName);
+if ($signature !== []) {
+    fwrite(STDOUT, "Shopify Web Bot Auth headers configured for almalittera\n");
+}
+$dryRunClient = static fn (): GuzzleClient => (new RoachContainer(
+    requestDelaySeconds: $config->downloadDelay(),
+    requestTimeout: $config->requestTimeout(),
+    connectTimeout: $config->connectTimeout(),
+    userAgent: 'Scrapy',
+    almalitteraSignature: $signature,
+))->httpClient(retryRateLimits: $signature === []);
+if ($dryRun && $command === 'discover') {
+    $strategy = $opts['strategy'] ?? 'sitemap';
+    if ($strategy === 'browser_categories' && $config->hasStrategy($strategy)) {
+        try {
+            printf("discover %s/%s [DRY RUN]\n", $shopName, $strategy);
+            (new BrowserCategoryDiscoverer($config))->run(max(0, (int) ($opts['max-pages'] ?? 0)), summaryOnly: true);
+        } catch (Throwable $e) {
+            fail($e->getMessage());
+        }
+        exit(0);
+    }
+    if ($strategy !== 'categories' || !$config->hasStrategy($strategy) || $config->flaresolverr() !== null) {
+        fail('discover --dry-run supports direct category discovery');
+    }
+    $parser = App\Support\ParserRegistry::for($shopName);
+    if (!is_subclass_of($parser, App\Parsers\DiscoveryParser::class)) {
+        fail("shop '{$shopName}' does not implement category discovery");
+    }
+    $client = $dryRunClient();
+    $maxPages = max(1, (int) ($opts['max-pages'] ?? 1));
+    foreach ($config->strategyUrls($strategy) as $template) {
+        for ($page = 1; $page <= $maxPages; $page++) {
+            $url = str_replace('{page}', (string) $page, $template);
+            try {
+                $response = fetchDryRunPage($client, $url, $config);
+            } catch (Throwable $e) {
+                fail('catalog request failed: ' . $e->getMessage());
+            }
+            if ($response->getStatusCode() !== 200) {
+                fail(sprintf('catalog returned HTTP %d: %s', $response->getStatusCode(), $url));
+            }
+            $products = $parser::parseCategoryPage((string) $response->getBody())['products'];
+            printf("catalog page %d: %d product(s) [DRY RUN]\n", $page, count($products));
+            foreach ($products as $product) {
+                printf("  %s\n", $product['url']);
+            }
+            if ($products === [] || !str_contains($template, '{page}')) {
+                break;
+            }
+            usleep((int) ($config->downloadDelay() * 1_000_000));
+        }
+    }
+    exit(0);
+}
+
+$explicitDryRun = $dryRun && (isset($opts['urls']) || isset($opts['urls-file']));
+if (!$explicitDryRun) {
+    Database::boot($opts['database'] ?? null);
+    $config->applyShopSettings($shopName);
+}
 $repositoryFactory = new DatabaseRepositoryFactory;
 $shops = new ShopRepository;
 $queue = new CrawlerQueueRepository;
@@ -309,11 +415,7 @@ $postPhase = new PostPhase(
     $failsafe,
     new CrawlSpawner,
 );
-$config = Config::forShop($shopName);
-
-
-$config->applyShopSettings($shopName);
-$shop = $shops->byName($shopName);
+$shop = $explicitDryRun ? null : $shops->byName($shopName);
 
 
 
@@ -326,7 +428,7 @@ $stallTimeout = max(
 
 if ($command === 'discover') {
     $strategy = $opts['strategy'] ?? 'sitemap';
-    $known = ['sitemap', 'categories', 'graphql', 'lupasearch', 'ibiblioteka_api', 'full_crawl'];
+    $known = ['sitemap', 'categories', 'graphql', 'lupasearch', 'ibiblioteka_api', 'full_crawl', 'browser_categories'];
     if (!in_array($strategy, $known, true)) {
         fail("strategy '{$strategy}' is not ported (" . implode('|', $known) . ')');
     }
@@ -408,7 +510,7 @@ if ($command === 'discover') {
 
     $lifecycle = new RunLifecycle(
         $shop->id,
-        "discover_{$strategy}",
+        $strategy === 'browser_categories' ? 'discover_categories' : "discover_{$strategy}",
         lockWaitSeconds: $resumedAttempt > 0 ? $lockWaitSeconds : 0.0,
     );
     $run = $lifecycle->start();
@@ -459,10 +561,14 @@ if ($command === 'discover') {
         userAgent: 'Scrapy',
         runId: $run->id,
         crawler: $crawler,
+        almalitteraSignature: $signature,
     ));
 
     try {
-        if ($strategy === 'categories' && $config->flaresolverr() !== null) {
+        if ($strategy === 'browser_categories') {
+            $products = (new BrowserCategoryDiscoverer($config))->run($maxPages, $crawler->recordActivity(...));
+            $tally = (new SerialCategoryDiscoverer($shopName, $config, $crawler))->persistBrowserListings($products);
+        } elseif ($strategy === 'categories' && $config->flaresolverr() !== null) {
             printf("flaresolverr: serial category discovery\n");
             $tally = (new SerialCategoryDiscoverer($shopName, $config, $crawler))
                 ->run($config->strategyUrls($strategy), $maxPages);
@@ -554,7 +660,11 @@ if ($adoptRunId !== null) {
 $lifecycle = null;
 $run = null;
 if ($resumable !== null) {
-    $lifecycle = RunLifecycle::adopt((int) $resumable->id, $lockWaitSeconds);
+    $lifecycle = RunLifecycle::adopt(
+        (int) $resumable->id,
+        $lockWaitSeconds,
+        retryRateLimited: $signature !== [] || ($shopName === 'almalittera' && $config->flaresolverr() !== null),
+    );
     $run = $lifecycle->run()
         ?? throw new RuntimeException('adopted lifecycle has no run');
     // --max-urls sized the queue when it was written; a resume takes the rest.
@@ -624,6 +734,8 @@ if ($dryRun) {
     $flareSolverr = $fsConfig === null
         ? null
         : new App\Crawler\FlareSolverr($fsConfig['endpoint'], $fsConfig['max_timeout_ms'], $fsConfig['session_ttl_minutes']);
+    $client = $dryRunClient();
+    $failed = 0;
     foreach (flattenBatches($urlBatches) as $url) {
         if ($flareSolverr !== null) {
             try {
@@ -633,11 +745,23 @@ if ($dryRun) {
                 $body = false;
             }
         } else {
-            $body = @file_get_contents($url, false, stream_context_create([
-                'http' => ['header' => "User-Agent: Scrapy\r\n", 'timeout' => $config->requestTimeout()],
-            ]));
+            try {
+                $response = fetchDryRunPage($client, $url, $config);
+                $status = $response->getStatusCode();
+                if ($status === 429) {
+                    fail("product returned HTTP 429: {$url}");
+                }
+                $body = $status === 200 ? (string) $response->getBody() : false;
+                if ($body === false) {
+                    printf("  HTTP %d  %s\n", $status, $url);
+                }
+            } catch (Throwable $e) {
+                printf("  %s\n", $e->getMessage());
+                $body = false;
+            }
         }
         if ($body === false) {
+            $failed++;
             printf("  FETCH FAIL  %s\n", $url);
             continue;
         }
@@ -652,7 +776,7 @@ if ($dryRun) {
         usleep((int) ($config->downloadDelay() * 1_000_000));
     }
     $flareSolverr?->close();
-    exit(0);
+    exit($failed > 0 ? 1 : 0);
 }
 
 
@@ -737,6 +861,10 @@ if ($config->flaresolverr() !== null) {
         exit(0);
     } catch (Throwable $e) {
         $watchdog->stop();
+        if ($shopName === 'almalittera' && $e->getCode() === 429) {
+            $failsafe->finalize($run->id, 'failed', 'http_429', true);
+            fail($e->getMessage());
+        }
         $lifecycle->fail($e);
         $crawler->issues()->flush($shop->id, $run->id);
         $postPhase->chainSkipped($run->id, $cronJobId, substr($e->getMessage(), 0, 200));
@@ -767,6 +895,7 @@ Roach::useContainer(new RoachContainer(
     userAgent: 'Scrapy',
     runId: $run->id,
     crawler: $crawler,
+    almalitteraSignature: $signature,
 ));
 
 try {

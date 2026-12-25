@@ -26,8 +26,9 @@ final readonly class RunReconciler
     public function resetRetryableFailures(
         int $runId,
         int $cap = self::RETRY_CAP,
+        bool $retryRateLimited = false,
     ): int {
-        return $this->repository->resetRetryableFailures($runId, $cap);
+        return $this->repository->resetRetryableFailures($runId, $cap, $retryRateLimited);
     }
 
     public function releaseStuckProcessing(int $runId): int

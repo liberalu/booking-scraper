@@ -121,11 +121,61 @@ final class PatogupirktiParserTest extends TestCase
                 'price_original' => '12.99',
             ],
         ];
+        yield 'price without registration and warehouse stock' => [
+            [
+                'price' => '15.78',
+            ],
+            '<div class="price-wrapper"><div class="pp-price pp-price--card">'
+            . '<div class="pp-price__row"><span class="pp-price__main">15,78&nbsp;'
+            . '<span class="currency-symbol notranslate">€</span></span></div>'
+            . '<div class="pp-price__regular">Be registracijos 25,29&nbsp;'
+            . '<span class="currency-symbol notranslate">€</span></div></div></div>'
+            . "<div class=\"instock stock-status font-10\">\nTurime sandėlyje\n</div>",
+            [
+                'price' => '25.29',
+                'price_original' => null,
+                'in_stock' => true,
+                'properties' => [
+                    'magento_id' => '7',
+                    'availability_status' => 'in_stock',
+                    'availability_text' => 'Turime sandėlyje',
+                ],
+            ],
+        ];
+        yield 'shipping later is distinct from being unavailable' => [
+            [],
+            "<div class=\"outstock stock-status font-10\">\nIšsiųsime per 3-6 d. d.\n</div>",
+            [
+                'in_stock' => false,
+                'properties' => [
+                    'magento_id' => '7',
+                    'availability_status' => 'ships_later',
+                    'availability_text' => 'Išsiųsime per 3-6 d. d.',
+                ],
+            ],
+        ];
+        yield 'expected stock keeps the announced date in its label' => [
+            [],
+            '<div class="outstock stock-status font-10">'
+            . 'Planuojame turėti:&nbsp;<span class="semibold">2027-01-18</span></div>',
+            [
+                'in_stock' => false,
+                'properties' => [
+                    'magento_id' => '7',
+                    'availability_status' => 'expected',
+                    'availability_text' => 'Planuojame turėti: 2027-01-18',
+                ],
+            ],
+        ];
         yield 'stock class in another case' => [[], '<div class="InStock stock-status"></div>', [
             'in_stock' => true,
         ]];
         yield 'not for sale' => [[], '<span>Neparduodama</span>', [
             'in_stock' => false,
+            'properties' => [
+                'magento_id' => '7',
+                'availability_status' => 'out_of_stock',
+            ],
         ]];
         yield 'numeric title' => [[
             'name' => 1984,
@@ -201,6 +251,79 @@ final class PatogupirktiParserTest extends TestCase
 
         self::assertSame(['Tyla', 'Kita'], array_column($products, 'title'));
         self::assertSame([self::CARD_URL, $other], array_column($products, 'url'));
+    }
+
+    public function testCategoryCardsUseTheirOwnTrackingAndSoldOutOverridesPrices(): void
+    {
+        $products = Parser::parseCategoryPage(<<<'HTML'
+            <script>var product_tracking_data_71 = {"name":"Mažoji sesutė","price":"12.99"};</script>
+            <div class="product" itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+                <a href="https://www.patogupirkti.lt/knyga/mazoji-sesute.html" onclick="trackProductClick(product_tracking_data_71)">Mažoji sesutė</a>
+                <div class="price-wrapper"><p class="color-orange bold">
+                    Išparduota
+                </p></div>
+            </div>
+            <script>var product_tracking_data_72 = {"name":"Klanas","price":"26.29"};</script>
+            <div class="product" itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+                <a href="https://www.patogupirkti.lt/knyga/klanas.html" onclick="trackProductClick(product_tracking_data_72)">Klanas</a>
+                <div class="price-wrapper"><div class="pp-price__regular">Be registracijos 26,29&nbsp;€</div></div>
+                <div class="outstock stock-status font-10">Planuojame turėti: <span>2027-01-26</span></div>
+            </div>
+            HTML)['products'];
+
+        self::assertCount(2, $products);
+        $this->assertFields([
+            'title' => 'Mažoji sesutė',
+            'price' => null,
+            'price_original' => null,
+            'in_stock' => false,
+            'properties' => [
+                'magento_id' => '71',
+                'availability_status' => 'out_of_stock',
+                'availability_text' => 'Išparduota',
+            ],
+        ], $products[0]);
+        $this->assertFields([
+            'title' => 'Klanas',
+            'price' => '26.29',
+            'in_stock' => false,
+            'properties' => [
+                'magento_id' => '72',
+                'availability_status' => 'expected',
+                'availability_text' => 'Planuojame turėti: 2027-01-26',
+            ],
+        ], $products[1]);
+    }
+
+    public function testEnglishCategoryCardsReadTitlesWhenTrackingHasNoName(): void
+    {
+        $products = Parser::parseCategoryPage(<<<'HTML'
+            <div class="product">
+                <script>var product_tracking_data_73 = [];</script>
+                <h5><a href="https://www.patogupirkti.lt/knyga/from-blood-and-ash.html" onclick="trackProductClick(product_tracking_data_73)">From Blood &amp; Ash</a></h5>
+                <div class="price-wrapper"><div class="pp-price__regular">Be registracijos 26,29&nbsp;€</div></div>
+                <div class="instock stock-status font-10">Turime sandėlyje</div>
+            </div>
+            <script>var product_tracking_data_74 = {"quantity":"1"};</script>
+            <div class="product" itemprop="itemListElement">
+                <h5><a href="https://www.patogupirkti.lt/knyga/another-book.html" onclick="trackProductClick(product_tracking_data_74)">Another Book</a></h5>
+                <div class="price-wrapper"><p class="color-orange bold">Išparduota</p></div>
+            </div>
+            HTML)['products'];
+
+        self::assertCount(2, $products);
+        $this->assertFields([
+            'title' => 'From Blood & Ash',
+            'price' => '26.29',
+            'price_without_registration' => '26.29',
+            'in_stock' => true,
+        ], $products[0]);
+        $this->assertFields([
+            'title' => 'Another Book',
+            'price' => null,
+            'in_stock' => false,
+        ], $products[1]);
+        self::assertArrayNotHasKey('price_without_registration', $products[1]);
     }
 
     public function testMarkupBeforeTheFirstCardIsNoProduct(): void

@@ -20,13 +20,17 @@ use DOMXPath;
 final class Parser implements DiscoveryParser, ProductParser
 {
     private const string SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
-    private const string CARD_OPEN = '/<div\s+class="product">/i';
+    private const string CARD_OPEN = '/<div\s+class="product"[^>]*>/i';
     private const string CARD_LINK = '/href="(https?:\/\/www\.patogupirkti\.lt\/knyga\/[^"]+\.html)"/i';
+    private const string CARD_TITLE = '/<h5\b[^>]*>\s*<a\b[^>]*>(.*?)<\/a>\s*<\/h5>/si';
+    private const string CARD_TRACKING_ID = '/trackProductClick\(\s*product_tracking_data_(\d+)\b/';
     private const string TRACKING_DATA = '/var\s+product_tracking_data_(\d+)\s*=\s*(\{.*?\})\s*;/s';
     private const string PRICE_VALUE = '/([\d ]+[.,]\d+)\s*(?:<[^>]+>)?\s*€/u';
     private const string NEW_PRICE = '/<div\s+class="new-price"[^>]*>(.*?)<\/div>/si';
     private const string OLD_PRICE = '/<strong[^>]*\bclass="[^"]*\bold-price\b[^"]*"[^>]*>(.*?)<\/strong>/si';
-    private const string STOCK = '/<div\s+class="(instock|outstock)\s+stock-status/i';
+    private const string REGULAR_PRICE = '/<div\s+class="pp-price__regular"[^>]*>(.*?)<\/div>/si';
+    private const string SOLD_OUT = '/<div\s+class="price-wrapper"[^>]*>\s*<p\b[^>]*>\s*Išparduota\s*<\/p>/iu';
+    private const string STOCK = '/<div\s+class="(instock|outstock)\s+stock-status\b[^"]*"[^>]*>(.*?)<\/div>/si';
     private const string IN_STOCK = '/(?:^|\/)InStock$/i';
     private const string NOT_FOR_SALE = '/neparduodama/i';
     private const string SPEC_ROW = '/<td\s+class="title"[^>]*>\s*([^<]+?)\s*:?\s*<\/td>\s*'
@@ -85,15 +89,28 @@ final class Parser implements DiscoveryParser, ProductParser
     {
         $products = [];
         $seen = [];
+        $trackingById = [];
+        preg_match_all(self::TRACKING_DATA, $html, $trackingRecords, PREG_SET_ORDER);
+        foreach ($trackingRecords as $record) {
+            $trackingById[$record[1]] ??= $record[2];
+        }
 
         foreach (self::splitCards($html) as $card) {
-            if (preg_match(self::TRACKING_DATA, $card, $tracking) !== 1) {
-
+            preg_match(self::TRACKING_DATA, $card, $tracking);
+            if (preg_match(self::CARD_TRACKING_ID, $card, $reference) === 1) {
+                $magentoId = $reference[1];
+                $trackingJson = ($tracking[1] ?? null) === $magentoId
+                    ? $tracking[2]
+                    : ($trackingById[$magentoId] ?? '');
+            } elseif ($tracking !== []) {
+                $magentoId = $tracking[1];
+                $trackingJson = $tracking[2];
+            } else {
                 continue;
             }
-            $data = json_decode($tracking[2], true);
+            $data = json_decode($trackingJson, true);
             if (!is_array($data)) {
-                continue;
+                $data = [];
             }
 
             if (preg_match(self::CARD_LINK, $card, $link) !== 1) {
@@ -106,6 +123,9 @@ final class Parser implements DiscoveryParser, ProductParser
             $seen[] = $url;
 
             $title = self::unescape(self::scalarString($data['name'] ?? null));
+            if ($title === null && preg_match(self::CARD_TITLE, $card, $heading) === 1) {
+                $title = self::unescape(strip_tags($heading[1]));
+            }
             if ($title === null) {
                 continue;
             }
@@ -121,17 +141,38 @@ final class Parser implements DiscoveryParser, ProductParser
                 $priceOriginal = null;
             }
 
-            if (preg_match(self::STOCK, $card, $stock) === 1) {
-                $inStock = strtolower($stock[1]) === 'instock';
-            } elseif (preg_match(self::NOT_FOR_SALE, $card) === 1) {
-                $inStock = false;
-            } else {
-                $inStock = true;
+            $regularPrice = self::priceWithoutRegistration($card);
+            if ($regularPrice !== null) {
+                $price = $regularPrice;
+                $priceOriginal = null;
             }
 
             $properties = [
-                'magento_id' => $tracking[1],
+                'magento_id' => $magentoId,
             ];
+            $inStock = preg_match(self::NOT_FOR_SALE, $card) !== 1;
+            if (preg_match(self::SOLD_OUT, $card) === 1) {
+                $price = null;
+                $priceOriginal = null;
+                $inStock = false;
+                $properties['availability_status'] = 'out_of_stock';
+                $properties['availability_text'] = 'Išparduota';
+            } elseif (preg_match(self::STOCK, $card, $stock) === 1) {
+                $inStock = strtolower($stock[1]) === 'instock';
+                $availabilityText = self::unescape(strip_tags($stock[2]));
+                $availabilityLabel = mb_strtolower($availabilityText ?? '');
+                $properties['availability_status'] = match (true) {
+                    str_starts_with($availabilityLabel, 'išsiųsime per') => 'ships_later',
+                    str_starts_with($availabilityLabel, 'planuojame turėti') => 'expected',
+                    $inStock => 'in_stock',
+                    default => 'out_of_stock',
+                };
+                if ($availabilityText !== null) {
+                    $properties['availability_text'] = $availabilityText;
+                }
+            } elseif (!$inStock) {
+                $properties['availability_status'] = 'out_of_stock';
+            }
             if (is_string($data['variant'] ?? null) && trim($data['variant']) !== '') {
                 $properties['variant_raw'] = trim($data['variant']);
             }
@@ -147,6 +188,9 @@ final class Parser implements DiscoveryParser, ProductParser
                 'author' => self::unescape(self::scalarString($data['brand'] ?? null)),
                 'price' => $price,
                 'price_original' => $priceOriginal,
+                ...($regularPrice !== null && $price !== null ? [
+                    'price_without_registration' => $regularPrice,
+                ] : []),
                 'in_stock' => $inStock,
                 'categories' => $categories,
                 'properties' => $properties,
@@ -431,6 +475,19 @@ final class Parser implements DiscoveryParser, ProductParser
         $value = str_replace([' ', '€', ','], ['', '', '.'], $raw ?? '');
 
         return is_numeric($value) && preg_match('/[1-9]/', $value) === 1 ? $value : null;
+    }
+
+    private static function priceWithoutRegistration(string $card): ?string
+    {
+        if (preg_match(self::REGULAR_PRICE, $card, $regular) !== 1) {
+            return null;
+        }
+
+        $text = self::unescape(strip_tags($regular[1]));
+
+        return $text !== null && str_starts_with($text, 'Be registracijos')
+            ? self::normalizePrice($text)
+            : null;
     }
 
     private static function normalizePrice(?string $raw): ?string

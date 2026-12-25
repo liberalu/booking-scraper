@@ -29,6 +29,16 @@ url = [
 max_age_hours = 24
 max_pages = 500
 
+[discover.browser_categories]
+# Catalog sections in the shop's book navigation.
+url = [
+  "https://www.patogupirkti.lt/grozine-literatura",
+  "https://www.patogupirkti.lt/dalykine-literatura",
+  "https://www.patogupirkti.lt/knygos-vaikams",
+  "https://www.patogupirkti.lt/vadoveliai-ir-leidiniai-mokyklai",
+  "https://www.patogupirkti.lt/knygos-anglu-kalba",
+]
+
 [scan]
 
 [match]

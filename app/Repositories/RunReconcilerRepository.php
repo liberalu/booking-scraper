@@ -8,6 +8,7 @@ use App\Runs\FailureReason;
 use App\Runs\RunStatus;
 use App\Runs\UrlItemStatus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Query\Builder;
 
 final readonly class RunReconcilerRepository
 {
@@ -57,7 +58,7 @@ final readonly class RunReconcilerRepository
         return $result;
     }
 
-    public function resetRetryableFailures(int $runId, int $cap = self::RETRY_CAP): int
+    public function resetRetryableFailures(int $runId, int $cap = self::RETRY_CAP, bool $retryRateLimited = false): int
     {
         $ids = DB::table('scrape_url_items')
             ->join(
@@ -70,7 +71,12 @@ final readonly class RunReconcilerRepository
             ->where('scrape_url_items.status', UrlItemStatus::Failed->value)
             ->where('scrape_url_items.attempts', '<', $cap)
             ->where('scrape_failures.run_id', $runId)
-            ->whereIn('scrape_failures.error_reason', self::RETRYABLE_REASONS)
+            ->where(static function (Builder $query) use ($retryRateLimited): void {
+                $query->whereIn('scrape_failures.error_reason', self::RETRYABLE_REASONS);
+                if ($retryRateLimited) {
+                    $query->orWhere('scrape_failures.http_status', 429);
+                }
+            })
             ->distinct()
             ->pluck('scrape_url_items.id')
             ->all();

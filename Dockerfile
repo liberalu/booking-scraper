@@ -63,3 +63,20 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 
 ENTRYPOINT ["tini", "--"]
 CMD ["start-dashboard"]
+
+FROM base AS patogupirkti-browser
+
+USER root
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends chromium chromium-sandbox xvfb xauth; \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=frontend /usr/local/bin/node /usr/local/bin/node
+COPY --from=frontend /app/node_modules/playwright-core /app/node_modules/playwright-core
+
+ENV PATOGUPIRKTI_CHROMIUM_PATH=/usr/bin/chromium
+USER app
+HEALTHCHECK NONE
+
+FROM base AS production

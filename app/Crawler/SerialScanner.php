@@ -58,7 +58,11 @@ final readonly class SerialScanner
             'non_product' => 0,
             'failed' => 0,
         ];
-        $delayMicroseconds = (int) ($this->config->downloadDelay() * 1_000_000);
+        $delaySeconds = $this->config->downloadDelay();
+        if ($this->shop === 'almalittera') {
+            $delaySeconds = max($delaySeconds, 3.0);
+        }
+        $delayMicroseconds = (int) ($delaySeconds * 1_000_000);
         $first = true;
 
         try {
@@ -84,6 +88,12 @@ final readonly class SerialScanner
                 }
 
                 $this->watchdog?->recordActivity();
+
+                if ($this->shop === 'almalittera' && ($response['status'] === 429 || trim($response['body']) === 'local_rate_limited')) {
+                    $this->markFetchFailed($url, 429);
+
+                    throw new RuntimeException("HTTP 429 from Alma littera; scan stopped with the remaining queue intact", 429);
+                }
 
                 if ($response['status'] !== 200) {
                     $tally['failed']++;

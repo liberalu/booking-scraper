@@ -13,6 +13,9 @@ use LogicException;
 use RuntimeException;
 use Throwable;
 
+/**
+ * @phpstan-import-type ParsedItem from CrawlerTypes
+ */
 final readonly class SerialCategoryDiscoverer
 {
     private const array LISTING_FIELDS = [
@@ -98,9 +101,22 @@ final readonly class SerialCategoryDiscoverer
     }
 
     /**
-     * @param array<string, mixed> $product
+     * @param list<ParsedItem> $products
+     * @return array{added: int, updated: int, urls: int, non_product: int, canonical: int, failed: int}
      */
-    private function persist(array $product): void
+    public function persistBrowserListings(array $products): array
+    {
+        foreach ($products as $product) {
+            $this->persist($product, includeSoldOut: true);
+        }
+
+        return $this->crawler->tally();
+    }
+
+    /**
+     * @param ParsedItem $product
+     */
+    private function persist(array $product, bool $includeSoldOut = false): void
     {
         $url = $product['url'] ?? null;
         if (!is_string($url) || $url === '') {
@@ -124,9 +140,12 @@ final readonly class SerialCategoryDiscoverer
                 $this->crawler->runId(),
             );
             $this->crawler->increment('urls');
+            $properties = $product['properties'] ?? null;
+            $soldOut = $includeSoldOut && ($product['in_stock'] ?? null) === false
+                && is_array($properties) && ($properties['availability_text'] ?? null) === 'Išparduota';
             if (($product['is_book_product'] ?? null) === false
                 || ($product['title'] ?? null) === null
-                || ($product['price'] ?? null) === null
+                || (!$soldOut && ($product['price'] ?? null) === null)
                 || BookClassifier::rejectsListing($product)) {
                 $this->crawler->tick();
 

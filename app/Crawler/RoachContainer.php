@@ -7,10 +7,14 @@ namespace App\Crawler;
 use App\Crawler\Scheduling\SubSecondClock;
 use App\Crawler\Scheduling\SubSecondRequestScheduler;
 use App\Repositories\CrawlerRetryRepository;
+use DateTimeImmutable;
+use DateTimeInterface;
+use DateTimeZone;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
+use InvalidArgumentException;
 use League\Container\Container as LeagueContainer;
 use League\Container\ReflectionContainer;
 use Monolog\Handler\StreamHandler;
@@ -40,6 +44,7 @@ final readonly class RoachContainer implements ContainerInterface
     private LeagueContainer $container;
     private SubSecondRequestScheduler $scheduler;
 
+    /** @param array<string, string> $almalitteraSignature */
     public function __construct(
         private float $requestDelaySeconds,
         private float $requestTimeout,
@@ -48,6 +53,7 @@ final readonly class RoachContainer implements ContainerInterface
         private ?int $runId = null,
         private CrawlerRetryRepository $retries = new CrawlerRetryRepository(),
         private CrawlerContext $crawler = new CrawlerContext(),
+        private array $almalitteraSignature = [],
     ) {
         $this->container = (new LeagueContainer())->delegate(new ReflectionContainer());
         $this->scheduler = new SubSecondRequestScheduler(new SubSecondClock());
@@ -69,6 +75,61 @@ final readonly class RoachContainer implements ContainerInterface
     public function scheduler(): SubSecondRequestScheduler
     {
         return $this->scheduler;
+    }
+
+    public function httpClient(bool $retryRateLimits = true): GuzzleClient
+    {
+        $stack = HandlerStack::create();
+        $stack->push(Middleware::retry(
+            function (
+                int $retries,
+                RequestInterface $request,
+                ?ResponseInterface $response,
+                ?Throwable $exception,
+            ) use ($retryRateLimits): bool {
+                $retry = $retries < 2 && (
+                    $exception instanceof ConnectException
+                    || ($retryRateLimits && $response?->getStatusCode() === 429)
+                    || ($response instanceof ResponseInterface && $response->getStatusCode() >= 500)
+                );
+                if ($retry && $this->runId !== null) {
+                    $this->retries->record(
+                        $this->runId,
+                        (string) $request->getUri(),
+                        $retries + 1,
+                        $response?->getStatusCode(),
+                        $exception?->getMessage(),
+                    );
+                }
+
+                return $retry;
+            },
+            $this->retryDelay(...),
+        ));
+
+        if ($this->almalitteraSignature !== []) {
+            $stack->push(Middleware::mapRequest(function (RequestInterface $request): RequestInterface {
+                $uri = $request->getUri();
+                if ($uri->getScheme() !== 'https' || $uri->getAuthority() !== 'almalittera.lt') {
+                    throw new InvalidArgumentException('Shopify Web Bot Auth requires the exact Alma littera HTTPS origin');
+                }
+                foreach ($this->almalitteraSignature as $name => $value) {
+                    $request = $request->withHeader($name, $value);
+                }
+
+                return $request;
+            }));
+        }
+
+        return new GuzzleClient([
+            'handler' => $stack,
+            'allow_redirects' => $this->almalitteraSignature === [],
+            'timeout' => $this->requestTimeout,
+            'connect_timeout' => $this->connectTimeout,
+            'headers' => [
+                'User-Agent' => $this->userAgent,
+            ],
+        ]);
     }
 
     private function registerBindings(): void
@@ -116,44 +177,22 @@ final readonly class RoachContainer implements ContainerInterface
         );
     }
 
-    private function httpClient(): GuzzleClient
+    private function retryDelay(int $retries, ?ResponseInterface $response): int
     {
-        $stack = HandlerStack::create();
-        $stack->push(Middleware::retry(
-            function (
-                int $retries,
-                RequestInterface $request,
-                ?ResponseInterface $response,
-                ?Throwable $exception,
-            ): bool {
-                $retry = $retries < 2 && (
-                    $exception instanceof ConnectException
-                    || $response?->getStatusCode() === 429
-                    || ($response instanceof ResponseInterface && $response->getStatusCode() >= 500)
-                );
-                if ($retry && $this->runId !== null) {
-                    $this->retries->record(
-                        $this->runId,
-                        (string) $request->getUri(),
-                        $retries + 1,
-                        $response?->getStatusCode(),
-                        $exception?->getMessage(),
-                    );
-                }
+        $backoff = 500 * (2 ** max(0, $retries - 1));
+        $retryAfter = trim($response?->getHeaderLine('Retry-After') ?? '');
+        if (ctype_digit($retryAfter)) {
+            $seconds = min((int) $retryAfter, intdiv(PHP_INT_MAX, 1_000_000));
 
-                return $retry;
-            },
-            static fn (int $retries): int => 500 * (2 ** max(0, $retries - 1)),
-        ));
+            return max($backoff, $seconds * 1000);
+        }
 
-        return new GuzzleClient([
-            'handler' => $stack,
-            'timeout' => $this->requestTimeout,
-            'connect_timeout' => $this->connectTimeout,
-            'headers' => [
-                'User-Agent' => $this->userAgent,
-            ],
-        ]);
+        $date = DateTimeImmutable::createFromFormat(DateTimeInterface::RFC7231, $retryAfter, new DateTimeZone('GMT'));
+        if ($date !== false && $date->format(DateTimeInterface::RFC7231) === $retryAfter) {
+            return max($backoff, ($date->getTimestamp() - time()) * 1000);
+        }
+
+        return $backoff;
     }
 
     private function itemPipeline(): ItemPipelineInterface

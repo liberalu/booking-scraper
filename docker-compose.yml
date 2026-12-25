@@ -50,6 +50,19 @@ services:
     ports:
       - "127.0.0.1:8191:8191"
 
+  patogupirkti-runner:
+    image: book-scraper-patogupirkti
+    profiles: ["patogupirkti"]
+    build:
+      context: .
+      target: patogupirkti-browser
+    entrypoint: ["tini", "-g", "--", "xvfb-run", "-a", "php", "artisan", "crawler:run", "discover", "--shop=patogupirkti", "--strategy=browser_categories"]
+    command: ["--dry-run"]
+    shm_size: "256m"
+    security_opt:
+      - seccomp=./docker/playwright-seccomp.json
+    network_mode: bridge
+
 
   dashboard:
     image: book-scraper-php
