@@ -14,16 +14,12 @@ use App\Repositories\RunSpawnRepository;
 use App\Runs\RunLaunchRequest;
 use App\Runs\RunPhase;
 use App\Runs\RunStatus;
+use App\Runs\ScanMode;
 use App\Support\Config;
 use Throwable;
 
 final readonly class RunSpawnService
 {
-    /**
-     * A discover run's phase is this and its strategy.
-     */
-    private const string DISCOVER_PREFIX = 'discover_';
-
     public function __construct(
         private RunSpawnRepository $runs,
         private RunReservationService $reservations,
@@ -42,24 +38,19 @@ final readonly class RunSpawnService
                 'detail' => "Unknown phase: {$input->phase}",
             ]);
         }
-        if (!in_array($input->mode, ['delta', 'full', 'sample'], true)) {
-            throw ActionFailed::badRequest([
-                'detail' => "Unknown scan mode: {$input->mode}",
-            ]);
-        }
         if ($input->strategy !== '' && $phase !== RunPhase::Discover) {
             throw ActionFailed::badRequest([
                 'detail' => 'A discovery strategy only applies to discover runs',
             ]);
         }
-        if ($input->urls !== '' && $input->mode !== 'delta') {
+        if ($input->urls !== '' && $input->mode !== ScanMode::Delta) {
             throw ActionFailed::badRequest([
                 'detail' => 'Explicit URLs cannot be combined with a scan mode',
             ]);
         }
 
         $runPhase = $phase === RunPhase::Discover && $input->strategy !== ''
-            ? self::DISCOVER_PREFIX . $input->strategy
+            ? RunPhase::DISCOVER_PREFIX . $input->strategy
             : $input->phase;
         $this->preflight($input->shop, $runPhase);
         $this->spawnRequest(new RunLaunchRequest(
@@ -76,7 +67,7 @@ final readonly class RunSpawnService
             'shop' => $input->shop,
             'phase' => $input->phase,
             'strategy' => $input->strategy,
-            'mode' => $input->mode,
+            'mode' => $input->mode->value,
         ];
     }
 
@@ -94,7 +85,7 @@ final readonly class RunSpawnService
         $shop = $run->shop->name;
         $this->preflight($shop, $run->phase);
         $adoptRunId = $this->reservations->reserveRerun($run);
-        [$phase, $strategy] = $this->splitPhase($run->phase);
+        [$phase, $strategy] = RunPhase::split($run->phase);
         $this->spawn($phase, $shop, $strategy, adoptRunId: $adoptRunId);
 
         return [
@@ -149,7 +140,7 @@ final readonly class RunSpawnService
      */
     private function relaunch(ScrapeRun $run, RunStateSnapshot $previous): void
     {
-        [$phase, $strategy] = $this->splitPhase($run->phase);
+        [$phase, $strategy] = RunPhase::split($run->phase);
 
         try {
             $this->spawn($phase, $run->shop->name, $strategy, adoptRunId: $run->id);
@@ -177,7 +168,7 @@ final readonly class RunSpawnService
             ]);
         }
 
-        [$basePhase, $strategy] = $this->splitPhase($phase);
+        [$basePhase, $strategy] = RunPhase::split($phase);
         if ($basePhase === RunPhase::Discover->value && ($strategy === '' || !$config->hasStrategy($strategy))) {
             throw ActionFailed::badRequest([
                 'detail' => "Unknown discover strategy: {$strategy}",
@@ -217,17 +208,5 @@ final readonly class RunSpawnService
                 'detail' => $throwable->getMessage(),
             ]);
         }
-    }
-
-    /**
-     * @return array{string, string}
-     */
-    private function splitPhase(string $phase): array
-    {
-        if (str_starts_with($phase, self::DISCOVER_PREFIX)) {
-            return [RunPhase::Discover->value, substr($phase, strlen(self::DISCOVER_PREFIX))];
-        }
-
-        return [$phase, ''];
     }
 }

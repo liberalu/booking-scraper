@@ -6,10 +6,11 @@ namespace App\Crawler;
 
 use App\Contracts\RunLauncher;
 use App\Models\CronJob;
-use App\Repositories\MatchingRepository;
 use App\Repositories\PostPhaseRepository;
 use App\Runs\RunEvent;
 use App\Runs\RunFailsafe;
+use App\Runs\RunPhase;
+use App\Runs\ScanMode;
 use App\Services\MatchService;
 use App\Support\CronSchedule;
 use Throwable;
@@ -36,7 +37,7 @@ final readonly class PostPhase
 
         if ($chainJob instanceof CronJob) {
             $this->spawnCronChain($chainJob);
-            if (in_array($chainJob->phase, ['match', 'validate'], true)) {
+            if (in_array($chainJob->phase, RunPhase::OFFLINE, true)) {
 
                 return;
             }
@@ -50,7 +51,7 @@ final readonly class PostPhase
 
         try {
             $linked = $this->matcher->isbnMatch($shopName);
-            if (MatchingRepository::synthesisEnabled()) {
+            if (MatchService::synthesisEnabled()) {
                 // New ISBNs get a canonical right away instead of sitting in
                 // unmatched_has_isbn until somebody runs a manual match.
                 $synthesised = $this->matcher->synthesise();
@@ -108,7 +109,7 @@ final readonly class PostPhase
                 phase: $phase,
                 shop: $shop,
                 strategy: $job->launchStrategy(),
-                mode: $translated['mode'] ?? 'delta',
+                mode: $translated['mode'] ?? ScanMode::Delta,
                 cronJobId: $job->id,
                 role: 'cron-chain',
             );
@@ -121,7 +122,7 @@ final readonly class PostPhase
     private function spawnValidate(string $shopName): void
     {
         try {
-            $result = $this->launcher->spawn('validate', $shopName, role: self::SPAWN_CONTEXT);
+            $result = $this->launcher->spawn(RunPhase::Validate->value, $shopName, role: self::SPAWN_CONTEXT);
             printf("post-phase: spawned validate for %s log=%s\n", $shopName, $result['log']);
         } catch (Throwable $throwable) {
             fwrite(STDERR, "post-phase: validate spawn failed: {$throwable->getMessage()}\n");

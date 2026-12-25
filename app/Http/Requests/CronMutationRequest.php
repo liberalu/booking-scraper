@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\DTO\Request\CronMutationInput;
+use App\Runs\RunPhase;
 use Illuminate\Validation\Rule;
 
 final class CronMutationRequest extends ApiFormRequest
@@ -16,7 +17,7 @@ final class CronMutationRequest extends ApiFormRequest
     {
         return [
             'shop' => ['sometimes', 'nullable', 'string', 'max:100', 'exists:shops,name'],
-            'phase' => ['sometimes', 'nullable', 'string', Rule::in(['discover', 'scan'])],
+            'phase' => ['sometimes', 'nullable', 'string', Rule::in([RunPhase::Discover->value, RunPhase::Scan->value])],
             'cron_expression' => ['sometimes', 'nullable', 'string', 'max:100'],
             'chain_to_id' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:cron_jobs,id'],
             'clear_chain' => ['sometimes', 'boolean'],

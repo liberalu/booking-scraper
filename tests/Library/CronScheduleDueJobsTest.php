@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Library;
 
 use App\Models\CronJob;
+use App\Runs\ScanMode;
 use App\Support\CronSchedule;
 use App\Support\Database;
 use DateTimeImmutable;
@@ -48,7 +49,7 @@ final class CronScheduleDueJobsTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, array{unknown: list<string>, mode?: string}}>
+     * @return iterable<string, array{string, array{unknown: list<string>, mode?: ScanMode}}>
      */
     public static function arguments(): iterable
     {
@@ -57,19 +58,19 @@ final class CronScheduleDueJobsTest extends TestCase
         ]];
         yield 'full scan' => ['-a rescrape=true', [
             'unknown' => [],
-            'mode' => 'full',
+            'mode' => ScanMode::Full,
         ]];
         yield 'delta scan' => ['-a rescrape=false', [
             'unknown' => [],
-            'mode' => 'delta',
+            'mode' => ScanMode::Delta,
         ]];
         yield 'surrounding whitespace' => ["  -a  rescrape=true\n", [
             'unknown' => [],
-            'mode' => 'full',
+            'mode' => ScanMode::Full,
         ]];
         yield 'unknown after a known one' => ['-a rescrape=true -a max_urls=20', [
             'unknown' => ['max_urls=20'],
-            'mode' => 'full',
+            'mode' => ScanMode::Full,
         ]];
         yield 'several unknown' => ['-a max_urls=20 --verbose', [
             'unknown' => ['max_urls=20', '--verbose'],
@@ -77,7 +78,7 @@ final class CronScheduleDueJobsTest extends TestCase
     }
 
     /**
-     * @param array{unknown: list<string>, mode?: string} $expected
+     * @param array{unknown: list<string>, mode?: ScanMode} $expected
      */
     #[DataProvider('arguments')]
     public function testTranslatesTheStoredArguments(string $args, array $expected): void

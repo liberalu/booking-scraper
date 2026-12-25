@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Books\MatchMethod;
 use App\Books\MatchStatus;
 use App\Models\BookIsbn;
 use App\Models\ShopBook;
@@ -13,8 +14,6 @@ use Illuminate\Support\Facades\DB;
 
 final class ShopBookRepository
 {
-    private const string MATCH_METHOD_MANUAL = 'manual';
-
     public function findBySku(int $shopId, string $sku): ?ShopBook
     {
         return ShopBook::where('shop_id', $shopId)->where('sku', $sku)->first();
@@ -47,7 +46,7 @@ final class ShopBookRepository
         ShopBook::whereKey($shopBook->getKey())->update([
             'book_id' => $bookId,
             'match_status' => MatchStatus::Matched->value,
-            'match_method' => self::MATCH_METHOD_MANUAL,
+            'match_method' => MatchMethod::Manual->value,
         ]);
     }
 

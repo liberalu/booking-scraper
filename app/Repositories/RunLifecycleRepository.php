@@ -8,6 +8,7 @@ use App\Models\CronJob;
 use App\Models\ScrapeRun;
 use App\Repositories\Contracts\RunLifecycleRepositoryInterface;
 use App\Runs\RunEvent;
+use App\Runs\RunPhase;
 use App\Runs\RunStatus;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -86,7 +87,7 @@ final readonly class RunLifecycleRepository implements RunLifecycleRepositoryInt
     public function stampCronJob(int $shopId, string $phase, ?string $strategy): void
     {
         $query = CronJob::where('shop_id', $shopId)->where('phase', $phase);
-        if ($phase === 'discover') {
+        if ($phase === RunPhase::Discover->value) {
             // Scan rows carry 'delta' in this column as a label, not a strategy
             // (CronJob::launchStrategy); only discover rows are really keyed by it.
             $query->where('strategy', $strategy);

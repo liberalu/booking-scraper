@@ -10,7 +10,7 @@ final class DatabaseRepositoryFactory
 {
     public function matching(): MatchingRepository
     {
-        return new MatchingRepository(Database::manager());
+        return new MatchingRepository();
     }
 
     public function validation(): ValidationRepository

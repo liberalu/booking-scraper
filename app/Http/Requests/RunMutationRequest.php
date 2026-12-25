@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\DTO\Request\RunMutationInput;
+use App\Runs\RunPhase;
+use App\Runs\ScanMode;
 use App\Support\Config;
 use App\Support\CrawlerUrlPolicy;
 use Closure;
@@ -19,10 +21,10 @@ final class RunMutationRequest extends ApiFormRequest
     public function rules(): array
     {
         return [
-            'phase' => ['sometimes', 'nullable', 'string', Rule::in(['discover', 'scan', 'match', 'validate'])],
+            'phase' => ['sometimes', 'nullable', 'string', Rule::enum(RunPhase::class)],
             'shop' => ['sometimes', 'nullable', 'string', 'max:100', 'exists:shops,name'],
             'strategy' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'mode' => ['sometimes', 'nullable', 'string', Rule::in(['delta', 'full', 'sample'])],
+            'mode' => ['sometimes', 'nullable', 'string', Rule::enum(ScanMode::class)],
             'urls' => ['sometimes', 'nullable', 'string', 'max:1000000', $this->validUrls(...)],
             'cron_job_id' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:cron_jobs,id'],
             'error_reason' => ['sometimes', 'nullable', 'string', 'max:500'],
@@ -38,10 +40,10 @@ final class RunMutationRequest extends ApiFormRequest
         $this->validated();
 
         return new RunMutationInput(
-            phase: $this->filled('phase') ? $this->string('phase')->toString() : 'scan',
+            phase: $this->filled('phase') ? $this->string('phase')->toString() : RunPhase::Scan->value,
             shop: $this->string('shop')->toString(),
             strategy: $this->string('strategy')->toString(),
-            mode: $this->filled('mode') ? $this->string('mode')->toString() : 'delta',
+            mode: $this->enum('mode', ScanMode::class) ?? ScanMode::Delta,
             urls: $this->string('urls')->toString(),
             cronJobId: $this->filled('cron_job_id') ? $this->integer('cron_job_id') : null,
             errorReason: $this->string('error_reason')->toString(),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Discovery\DiscoveryStrategy;
 use App\DTO\ReadModel\Page;
 use App\DTO\ReadModel\RunItemCounts;
 use App\DTO\ReadModel\RunKpis;
@@ -26,7 +27,14 @@ final readonly class RunListReadRepository
         '7d' => 168,
         '30d' => 720,
     ];
-    private const array EXACT_PHASES = ['scan', 'match', 'validate', 'discover_sitemap', 'discover_categories', 'discover_full_crawl'];
+    private const array EXACT_PHASES = [
+        RunPhase::Scan->value,
+        RunPhase::Match->value,
+        RunPhase::Validate->value,
+        RunPhase::DISCOVER_PREFIX . DiscoveryStrategy::Sitemap->value,
+        RunPhase::DISCOVER_PREFIX . DiscoveryStrategy::Categories->value,
+        RunPhase::DISCOVER_PREFIX . DiscoveryStrategy::FullCrawl->value,
+    ];
 
     /**
      * @return Page<ScrapeRun>

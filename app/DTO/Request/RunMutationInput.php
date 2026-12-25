@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\DTO\Request;
 
+use App\Runs\ScanMode;
+
 final readonly class RunMutationInput
 {
     public function __construct(
         public string $phase,
         public string $shop,
         public string $strategy,
-        public string $mode,
+        public ScanMode $mode,
         public string $urls,
         public ?int $cronJobId,
         public string $errorReason,

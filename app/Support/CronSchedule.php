@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Models\CronJob;
+use App\Runs\ScanMode;
 use Cron\CronExpression;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -13,17 +14,17 @@ final class CronSchedule
 {
     private const array ARG_TRANSLATIONS = [
         'rescrape=true' => [
-            'mode' => 'full',
+            'mode' => ScanMode::Full,
         ],
         'rescrape=false' => [
-            'mode' => 'delta',
+            'mode' => ScanMode::Delta,
         ],
     ];
 
     /**
      * @param  iterable<CronJob>  $jobs
      * @param  array<int, int>  $firedAt
-     * @return list<array{job: CronJob, due: DateTimeImmutable, mode: string, unknownArgs: list<string>}>
+     * @return list<array{job: CronJob, due: DateTimeImmutable, mode: ScanMode, unknownArgs: list<string>}>
      */
     public static function due(
         iterable $jobs,
@@ -54,7 +55,7 @@ final class CronSchedule
             $out[] = [
                 'job' => $job,
                 'due' => $due,
-                'mode' => $translated['mode'] ?? 'delta',
+                'mode' => $translated['mode'] ?? ScanMode::Delta,
                 'unknownArgs' => $translated['unknown'],
             ];
         }
@@ -82,7 +83,7 @@ final class CronSchedule
     }
 
     /**
-     * @return array{unknown: list<string>, mode?: string}
+     * @return array{unknown: list<string>, mode?: ScanMode}
      */
     public static function translateArgs(string $args): array
     {

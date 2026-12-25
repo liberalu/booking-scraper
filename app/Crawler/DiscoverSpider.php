@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\Books\BookClassifier;
+use App\Discovery\DiscoveryStrategy;
 use App\Discovery\GraphQlUrls;
 use App\Discovery\IbibliotekaApiUrls;
 use App\Discovery\LupaSearchUrls;
@@ -54,13 +55,13 @@ final class DiscoverSpider extends BasicSpider
      */
     public function parse(Response $response): Generator
     {
-        yield from match ($this->contextString('strategy', 'sitemap')) {
-            'categories' => $this->parseCategories($response),
-            'graphql' => $this->parseGraphQl($response),
-            'lupasearch' => $this->parseLupaSearch($response),
-            'ibiblioteka_api' => $this->parseIbiblioteka($response),
-            'full_crawl' => $this->parseFullCrawl($response),
-            default => $this->parseSitemap($response),
+        yield from match ($this->strategy()) {
+            DiscoveryStrategy::Categories => $this->parseCategories($response),
+            DiscoveryStrategy::GraphQl => $this->parseGraphQl($response),
+            DiscoveryStrategy::LupaSearch => $this->parseLupaSearch($response),
+            DiscoveryStrategy::IbibliotekaApi => $this->parseIbiblioteka($response),
+            DiscoveryStrategy::FullCrawl => $this->parseFullCrawl($response),
+            DiscoveryStrategy::Sitemap => $this->parseSitemap($response),
         };
     }
 
@@ -375,7 +376,7 @@ final class DiscoverSpider extends BasicSpider
 
     protected function initialRequests(): array
     {
-        $strategy = $this->contextString('strategy', 'sitemap');
+        $strategy = $this->strategy();
 
         $seeds = $this->stringList($this->context['seed_urls'] ?? null);
         if ($seeds !== []) {
@@ -418,19 +419,24 @@ final class DiscoverSpider extends BasicSpider
         return $parser;
     }
 
-    private function seedRequest(string $strategy, string $url): Request
+    private function strategy(): DiscoveryStrategy
+    {
+        return DiscoveryStrategy::tryFrom($this->contextString('strategy', '')) ?? DiscoveryStrategy::Sitemap;
+    }
+
+    private function seedRequest(DiscoveryStrategy $strategy, string $url): Request
     {
         return match ($strategy) {
-            'categories' => new Request('GET', $url, $this->parseCategories(...), [
+            DiscoveryStrategy::Categories => new Request('GET', $url, $this->parseCategories(...), [
                 'page' => 1,
             ]),
-            'graphql' => new Request('GET', $url, $this->parseGraphQl(...), [
+            DiscoveryStrategy::GraphQl => new Request('GET', $url, $this->parseGraphQl(...), [
                 'page' => 1,
                 'headers' => [
                     'Accept' => 'application/json',
                 ],
             ]),
-            'lupasearch' => new Request(
+            DiscoveryStrategy::LupaSearch => new Request(
                 'POST',
                 $url,
                 $this->parseLupaSearch(...),
@@ -438,7 +444,7 @@ final class DiscoverSpider extends BasicSpider
                     'page' => 1,
                 ] + $this->guzzleOptions(LupaSearchUrls::postRequest($url)),
             ),
-            'ibiblioteka_api' => new Request(
+            DiscoveryStrategy::IbibliotekaApi => new Request(
                 'POST',
                 $url,
                 $this->parseIbiblioteka(...),
@@ -446,10 +452,10 @@ final class DiscoverSpider extends BasicSpider
                     'page' => 1,
                 ] + $this->guzzleOptions(IbibliotekaApiUrls::postRequest($url)),
             ),
-            'full_crawl' => new Request('GET', $url, $this->parseFullCrawl(...), [
+            DiscoveryStrategy::FullCrawl => new Request('GET', $url, $this->parseFullCrawl(...), [
                 'page' => 1,
             ]),
-            default => new Request('GET', $url, $this->parseSitemap(...), [
+            DiscoveryStrategy::Sitemap => new Request('GET', $url, $this->parseSitemap(...), [
                 'page' => 1,
             ]),
         };

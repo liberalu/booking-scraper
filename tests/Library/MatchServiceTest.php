@@ -7,21 +7,23 @@ namespace Tests\Library;
 use App\Models\Shop;
 use App\Models\ShopBook;
 use App\Repositories\MatchingRepository;
+use App\Services\MatchService;
 use App\Support\Database;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TestDatabase;
 
-final class MatchingRepositoryTest extends TestCase
+final class MatchServiceTest extends TestCase
 {
     private const string SHOP = 'matching-test';
 
-    private MatchingRepository $matching;
+    private MatchService $matching;
 
     protected function setUp(): void
     {
-        $this->matching = new MatchingRepository(Database::boot(TestDatabase::dsn())->getDatabaseManager());
+        Database::boot(TestDatabase::dsn());
+        $this->matching = new MatchService(new MatchingRepository());
         DB::beginTransaction();
     }
 
@@ -40,7 +42,7 @@ final class MatchingRepositoryTest extends TestCase
             'books_linked' => 1,
             'authors_linked' => 0,
             'books_synthesized' => 0,
-        ], $this->matching->run(self::SHOP, false));
+        ], $this->matching->run(self::SHOP, false)->toArray());
         self::assertSame($bookId, $known->refresh()->book_id);
         self::assertNull($unknown->refresh()->book_id);
     }
@@ -58,8 +60,8 @@ final class MatchingRepositoryTest extends TestCase
 
         $result = $this->matching->run(self::SHOP, true);
 
-        self::assertSame(3, $result['books_linked']);
-        self::assertGreaterThanOrEqual(2, $result['books_synthesized']);
+        self::assertSame(3, $result->booksLinked);
+        self::assertGreaterThanOrEqual(2, $result->booksSynthesized);
         self::assertEquals([
             'title' => 'Trylika skaitmenų',
             'data_source' => 'shop_inferred',
@@ -117,6 +119,25 @@ final class MatchingRepositoryTest extends TestCase
             'isbn' => $isbn,
             'isbn_type' => 'isbn13',
         ], $this->linkedCanonical($vaga));
+    }
+
+    public function testTheOldestListingWinsBetweenEquallyTrustedOnes(): void
+    {
+        $isbn = '9780804429573';
+        $first = $this->shopBook($isbn, [
+            'title' => 'Senesnis',
+        ]);
+        $this->shopBook($isbn, [
+            'title' => 'Naujesnis',
+            'url' => 'https://matching-test.test/kitas',
+        ]);
+        $first->update([
+            'price' => '5.00',
+        ]);
+
+        $this->matching->run(self::SHOP, true);
+
+        self::assertSame('Senesnis', $this->linkedCanonical($first)['title']);
     }
 
     /**

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Discovery\DiscoveryStrategy;
 use App\DTO\ReadModel\Page;
 use App\DTO\ReadModel\RunUrlItem;
 use App\DTO\Request\RunQueryInput;
 use App\Models\DiscoveredUrl;
 use App\Models\ScrapeRun;
 use App\Models\ScrapeUrlItem;
+use App\Runs\RunPhase;
 use App\Runs\UrlItemStatus;
 use App\Support\SortDirection;
 use Illuminate\Database\Query\Builder;
@@ -23,9 +25,9 @@ final class RunUrlReadRepository
         . " when '" . UrlItemStatus::Failed->value . "' then 2"
         . " when '" . UrlItemStatus::Done->value . "' then 3 else 4 end";
     private const array PHASE_TO_SOURCE = [
-        'discover_sitemap' => 'sitemap',
-        'discover_categories' => 'category',
-        'discover_full_crawl' => 'full_crawl',
+        RunPhase::DISCOVER_PREFIX . DiscoveryStrategy::Sitemap->value => 'sitemap',
+        RunPhase::DISCOVER_PREFIX . DiscoveryStrategy::Categories->value => 'category',
+        RunPhase::DISCOVER_PREFIX . DiscoveryStrategy::FullCrawl->value => 'full_crawl',
     ];
 
     /**

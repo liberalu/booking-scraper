@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Models\CronJob;
+use App\Runs\ScanMode;
 use App\Support\CronSchedule;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -119,7 +120,7 @@ final class CronScheduleTest extends TestCase
         $due = CronSchedule::due([$job], $this->at('2026-09-02 01:00:05'));
 
         self::assertCount(1, $due);
-        self::assertSame('full', $due[0]['mode']);
+        self::assertSame(ScanMode::Full, $due[0]['mode']);
         self::assertSame([], $due[0]['unknownArgs']);
     }
 
@@ -137,7 +138,7 @@ final class CronScheduleTest extends TestCase
 
         $due = CronSchedule::due([$job], $this->at('2026-08-26 03:00:05'));
 
-        self::assertSame('delta', $due[0]['mode']);
+        self::assertSame(ScanMode::Delta, $due[0]['mode']);
     }
 
     public function testAnUnrecognisedArgIsReportedRatherThanDropped(): void
@@ -147,7 +148,7 @@ final class CronScheduleTest extends TestCase
 
         $due = CronSchedule::due([$job], $this->at('2026-08-26 03:00:05'));
 
-        self::assertSame('full', $due[0]['mode']);
+        self::assertSame(ScanMode::Full, $due[0]['mode']);
         self::assertSame(['max_urls=20'], $due[0]['unknownArgs']);
     }
 

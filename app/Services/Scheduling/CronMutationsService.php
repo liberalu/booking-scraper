@@ -9,6 +9,7 @@ use App\Exceptions\ActionFailed;
 use App\Models\CronJob;
 use App\Models\Shop;
 use App\Repositories\CronJobRepository;
+use App\Runs\RunPhase;
 use App\Support\Config;
 use Cron\CronExpression;
 use RuntimeException;
@@ -205,7 +206,7 @@ final readonly class CronMutationsService
 
     private function validateStrategy(string $shop, string $phase, ?string $strategy): void
     {
-        if ($phase === 'scan') {
+        if ($phase === RunPhase::Scan->value) {
             if ($strategy !== null) {
                 throw ActionFailed::unprocessable([
                     'detail' => 'Scan schedules cannot have a strategy',

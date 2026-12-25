@@ -59,7 +59,7 @@ final class MatchBooks extends Command
         ));
 
         try {
-            $counters = $this->matching->run($shopName, $synthesis);
+            $result = $this->matching->run($shopName, $synthesis);
         } catch (Throwable $throwable) {
             $lifecycle?->fail($throwable);
             $this->error($throwable->getMessage());
@@ -67,22 +67,22 @@ final class MatchBooks extends Command
             return self::FAILURE;
         }
 
-        foreach ($counters as $key => $count) {
+        foreach ($result->toArray() as $key => $count) {
             $this->line(sprintf('  %-20s %6d', $key, $count));
         }
-        $this->runs->setItemsUpdated($runId, $counters['books_linked']);
+        $this->runs->setItemsUpdated($runId, $result->booksLinked);
         $lifecycle?->progress(
-            processed: $counters['books_linked'],
-            added: $counters['books_synthesized'],
-            updated: $counters['books_linked'],
+            processed: $result->booksLinked,
+            added: $result->booksSynthesized,
+            updated: $result->booksLinked,
             errors: 0,
         );
         $lifecycle?->finish(RunStatus::Completed->value);
         $this->info(sprintf(
             'done — %d linked, %d author link(s), %d synthesised',
-            $counters['books_linked'],
-            $counters['authors_linked'],
-            $counters['books_synthesized'],
+            $result->booksLinked,
+            $result->authorsLinked,
+            $result->booksSynthesized,
         ));
 
         return self::SUCCESS;

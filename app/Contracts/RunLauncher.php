@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Contracts;
 
 use App\Runs\RunLaunchRequest;
+use App\Runs\ScanMode;
 
 interface RunLauncher
 {
@@ -15,7 +16,7 @@ interface RunLauncher
         string $phase,
         string $shop,
         string $strategy = '',
-        string $mode = 'delta',
+        ScanMode $mode = ScanMode::Delta,
         string $urls = '',
         ?int $cronJobId = null,
         string $role = 'operator',

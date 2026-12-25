@@ -6,6 +6,7 @@ namespace Tests\Unit;
 
 use App\Runs\RunLaunchRequest;
 use App\Runs\RunPhase;
+use App\Runs\ScanMode;
 use App\Support\CrawlSpawner;
 use App\Support\Database;
 use InvalidArgumentException;
@@ -31,7 +32,7 @@ final class CrawlSpawnerTest extends TestCase
         ], $this->command(new RunLaunchRequest(
             phase: RunPhase::Scan,
             shop: 'vaga',
-            mode: 'full',
+            mode: ScanMode::Full,
             cronJobId: 17,
         )));
     }
@@ -96,7 +97,7 @@ final class CrawlSpawnerTest extends TestCase
         new RunLaunchRequest(
             RunPhase::Scan,
             'vaga',
-            mode: 'full',
+            mode: ScanMode::Full,
             urls: 'https://example.test/book',
         );
     }

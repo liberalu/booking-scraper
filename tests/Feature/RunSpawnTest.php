@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Contracts\RunLauncher;
 use App\Runs\RunLaunchRequest;
+use App\Runs\ScanMode;
 use ArrayObject;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -226,7 +227,7 @@ final class RunSpawnTest extends TestCase
                 string $phase,
                 string $shop,
                 string $strategy = '',
-                string $mode = 'delta',
+                ScanMode $mode = ScanMode::Delta,
                 string $urls = '',
                 ?int $cronJobId = null,
                 string $role = 'operator',

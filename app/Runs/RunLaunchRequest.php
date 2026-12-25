@@ -12,7 +12,7 @@ final readonly class RunLaunchRequest
         public RunPhase $phase,
         public string $shop,
         public string $strategy = '',
-        public string $mode = 'delta',
+        public ScanMode $mode = ScanMode::Delta,
         public string $urls = '',
         public ?int $cronJobId = null,
         public string $role = 'operator',
@@ -24,9 +24,6 @@ final readonly class RunLaunchRequest
     ) {
         if ($this->shop === '') {
             throw new InvalidArgumentException('A shop is required to launch a run');
-        }
-        if (!in_array($this->mode, ['delta', 'full', 'sample'], true)) {
-            throw new InvalidArgumentException("Unknown scan mode: {$this->mode}");
         }
         if ($this->adoptRunId !== null && $this->phase !== RunPhase::Scan) {
             throw new InvalidArgumentException('Only scan runs can adopt an existing queue');
@@ -43,7 +40,7 @@ final readonly class RunLaunchRequest
         if ($this->urlsFile !== null && $this->phase !== RunPhase::Scan) {
             throw new InvalidArgumentException('Only scan runs accept explicit URL files');
         }
-        if ($this->urls !== '' && $this->mode !== 'delta') {
+        if ($this->urls !== '' && $this->mode !== ScanMode::Delta) {
             throw new InvalidArgumentException('Explicit URLs cannot be combined with a scan mode');
         }
         if ($this->strategy !== '' && $this->phase !== RunPhase::Discover) {

@@ -6,6 +6,7 @@ namespace App\Repositories;
 
 use App\Discovery\UrlType;
 use App\Issues\LifecycleState;
+use App\Runs\ScanMode;
 use App\Runs\UrlItemStatus;
 use App\Support\UrlUtils;
 use Generator;
@@ -260,7 +261,7 @@ final class CrawlerQueueRepository
                     ->orWhereNull('last_checked_at');
             });
 
-        if ($mode === 'delta') {
+        if ($mode === ScanMode::Delta->value) {
             // Not-yet-products, plus a sweep of active books nobody has seen
             // for a fortnight: a product page that stopped persisting or
             // vanished would otherwise never be visited again until the

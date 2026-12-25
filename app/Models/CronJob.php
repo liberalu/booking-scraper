@@ -71,7 +71,7 @@ final class CronJob extends Model
             return RunPhase::Scan->value;
         }
         if ($this->phase === RunPhase::Discover->value && $this->strategy !== null && $this->strategy !== '') {
-            return "discover_{$this->strategy}";
+            return RunPhase::DISCOVER_PREFIX . $this->strategy;
         }
 
         return $this->phase;

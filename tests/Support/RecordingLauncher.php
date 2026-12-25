@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use App\Contracts\RunLauncher;
 use App\Runs\RunLaunchRequest;
+use App\Runs\ScanMode;
 use LogicException;
 
 final readonly class RecordingLauncher implements RunLauncher
@@ -19,7 +20,7 @@ final readonly class RecordingLauncher implements RunLauncher
         string $phase,
         string $shop,
         string $strategy = '',
-        string $mode = 'delta',
+        ScanMode $mode = ScanMode::Delta,
         string $urls = '',
         ?int $cronJobId = null,
         string $role = 'operator',

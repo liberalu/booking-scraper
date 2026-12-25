@@ -282,7 +282,7 @@ final class Watchdog
 
     private function spawnReplacement(int $attempt): void
     {
-        $request = $this->phase === 'scan'
+        $request = $this->phase === RunPhase::Scan->value
             ? new RunLaunchRequest(
                 phase: RunPhase::Scan,
                 shop: $this->shop,

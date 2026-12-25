@@ -6,7 +6,9 @@ namespace App\Support;
 
 use App\Models\ScrapeRun;
 use App\Models\ScrapeRunEvent;
+use App\Runs\RunPhase;
 use App\Runs\RunStatus;
+use App\Runs\ScanMode;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Date;
 
@@ -41,8 +43,8 @@ final class RunPresenter
         bool $rescrape = false,
     ): array {
         [$phaseType, $phaseMode] = self::parsePhase($run->phase);
-        if ($phaseType === 'scan' && $rescrape) {
-            $phaseMode = 'full';
+        if ($phaseType === RunPhase::Scan->value && $rescrape) {
+            $phaseMode = ScanMode::Full->value;
         }
 
         $added = $itemsAdded ?? $run->items_added;
@@ -87,14 +89,11 @@ final class RunPresenter
      */
     public static function parsePhase(string $phase): array
     {
-        if (str_starts_with($phase, 'discover_')) {
-            return ['discover', substr($phase, strlen('discover_'))];
-        }
-        if ($phase === 'match' || $phase === 'validate') {
-            return [$phase, ''];
-        }
+        [$type, $strategy] = RunPhase::split($phase);
 
-        return ['scan', 'delta'];
+        return $type === RunPhase::Discover->value || in_array($type, RunPhase::OFFLINE, true)
+            ? [$type, $strategy]
+            : [RunPhase::Scan->value, ScanMode::Delta->value];
     }
 
     public static function progress(ScrapeRun $run, ?int $terminalCount = null): int

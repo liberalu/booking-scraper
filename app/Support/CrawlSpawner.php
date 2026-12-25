@@ -7,6 +7,7 @@ namespace App\Support;
 use App\Contracts\RunLauncher;
 use App\Runs\RunLaunchRequest;
 use App\Runs\RunPhase;
+use App\Runs\ScanMode;
 use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
@@ -21,7 +22,7 @@ final class CrawlSpawner implements RunLauncher
         string $phase,
         string $shop,
         string $strategy = '',
-        string $mode = 'delta',
+        ScanMode $mode = ScanMode::Delta,
         string $urls = '',
         ?int $cronJobId = null,
         string $role = 'operator',
@@ -124,10 +125,10 @@ final class CrawlSpawner implements RunLauncher
                 $cmd[] = '--max-urls=0';
             } elseif ($request->urlsFile !== null) {
                 $cmd[] = "--urls-file={$request->urlsFile}";
-            } elseif ($request->mode === 'full') {
-                $cmd[] = '--mode=full';
+            } elseif ($request->mode === ScanMode::Full) {
+                $cmd[] = "--mode={$request->mode->value}";
                 $cmd[] = '--max-urls=0';
-            } elseif ($request->mode === 'sample') {
+            } elseif ($request->mode === ScanMode::Sample) {
                 $cmd[] = '--max-urls=10';
             } else {
                 $cmd[] = '--max-urls=0';
