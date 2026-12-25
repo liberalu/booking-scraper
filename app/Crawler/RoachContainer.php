@@ -44,7 +44,9 @@ final readonly class RoachContainer implements ContainerInterface
     private LeagueContainer $container;
     private SubSecondRequestScheduler $scheduler;
 
-    /** @param array<string, string> $almalitteraSignature */
+    /**
+     * @param array<string, string> $almalitteraSignature
+     */
     public function __construct(
         private float $requestDelaySeconds,
         private float $requestTimeout,

@@ -92,7 +92,7 @@ final readonly class SerialScanner
                 if ($this->shop === 'almalittera' && ($response['status'] === 429 || trim($response['body']) === 'local_rate_limited')) {
                     $this->markFetchFailed($url, 429);
 
-                    throw new RuntimeException("HTTP 429 from Alma littera; scan stopped with the remaining queue intact", 429);
+                    throw new RuntimeException('HTTP 429 from Alma littera; scan stopped with the remaining queue intact', 429);
                 }
 
                 if ($response['status'] !== 200) {

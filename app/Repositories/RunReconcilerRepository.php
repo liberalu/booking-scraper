@@ -7,8 +7,8 @@ namespace App\Repositories;
 use App\Runs\FailureReason;
 use App\Runs\RunStatus;
 use App\Runs\UrlItemStatus;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 final readonly class RunReconcilerRepository
 {

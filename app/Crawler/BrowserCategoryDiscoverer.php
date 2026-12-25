@@ -38,6 +38,7 @@ final readonly class BrowserCategoryDiscoverer
             (string) max(0, $this->config->maxRetries()),
         ], timeout: null);
         $process->start();
+
         $buffer = '';
         $errors = '';
         $products = [];
@@ -76,8 +77,8 @@ final readonly class BrowserCategoryDiscoverer
                         if (!is_string($url) || BookClassifier::rejectsListing($item)) {
                             continue;
                         }
-                        if (!isset($products[$url]) || self::hasAvailability($item) || !self::hasAvailability($products[$url])) {
-                            $products[$url] = $summaryOnly ? self::summarize($item) : $item;
+                        if (!isset($products[$url]) || $this->hasAvailability($item) || !$this->hasAvailability($products[$url])) {
+                            $products[$url] = $summaryOnly ? $this->summarize($item) : $item;
                         }
                     }
                     $pages++;
@@ -102,8 +103,8 @@ final readonly class BrowserCategoryDiscoverer
             if (!$complete && ($maxPages <= 0 || $pages !== $maxPages)) {
                 throw new RuntimeException('Browser stopped before finishing category discovery');
             }
-        } catch (Throwable $e) {
-            $failure = $e;
+        } catch (Throwable $throwable) {
+            $failure = $throwable;
         } finally {
             $process->stop();
         }
@@ -127,7 +128,7 @@ final readonly class BrowserCategoryDiscoverer
         printf(
             "browser categories: %s, %d pages, %d unique books, %d with price, availability %s\n",
             match (true) {
-                $failure !== null => 'incomplete',
+                $failure instanceof Throwable => 'incomplete',
                 $complete === true => 'complete',
                 default => 'page limit reached',
             },
@@ -137,7 +138,7 @@ final readonly class BrowserCategoryDiscoverer
             json_encode($states, JSON_THROW_ON_ERROR),
         );
         printf("browser categories coverage: %d categories, %d with price without registration\n", count($categoryPaths), $guestPrices);
-        if ($failure !== null) {
+        if ($failure instanceof Throwable) {
             throw $failure;
         }
 
@@ -148,7 +149,7 @@ final readonly class BrowserCategoryDiscoverer
      * @param ParsedItem $product
      * @return ParsedItem
      */
-    private static function summarize(array $product): array
+    private function summarize(array $product): array
     {
         $properties = $product['properties'] ?? null;
 
@@ -164,7 +165,7 @@ final readonly class BrowserCategoryDiscoverer
     /**
      * @param ParsedItem $product
      */
-    private static function hasAvailability(array $product): bool
+    private function hasAvailability(array $product): bool
     {
         $properties = $product['properties'] ?? null;
 
