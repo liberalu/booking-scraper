@@ -89,6 +89,7 @@ final class MatchingRepository
     public function listingsWithIsbn(string $isbn): array
     {
         return array_values(ShopBook::whereRaw("replace(replace(isbn, '-', ''), ' ', '') = ?", [$isbn])
+            ->with('shop')
             ->orderBy('id')
             ->get()
             ->all());
