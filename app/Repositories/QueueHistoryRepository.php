@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Runs\RunStatus;
 use DateTimeInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ final class QueueHistoryRepository
     {
         $ids = [];
         foreach (DB::table('scrape_runs')
-            ->whereIn('status', ['completed', 'failed'])
+            ->whereIn('status', RunStatus::FINISHED)
             ->whereRaw('coalesce(finished_at, started_at) < ?', [$before])
             ->whereExists(function (Builder $query): void {
                 $query->select(DB::raw(1))

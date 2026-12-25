@@ -106,7 +106,7 @@ final class BookConflictsTest extends TestCase
     public function testOnlyARealDisagreementIsAConflict(array $one, array $two, bool $conflict): void
     {
         $statistics = new BookStatisticsReadRepository();
-        $before = $statistics->stats()['conflicts'];
+        $before = $statistics->stats()->conflicts;
 
         $book = DB::table('books')->insertGetId([
             'title' => self::TITLE,
@@ -130,7 +130,7 @@ final class BookConflictsTest extends TestCase
 
         self::assertSame($conflict ? [$book] : [], $this->listed(true));
         self::assertSame($conflict ? [] : [$book], $this->listed(false));
-        self::assertSame($before + (int) $conflict, $statistics->stats()['conflicts']);
+        self::assertSame($before + (int) $conflict, $statistics->stats()->conflicts);
     }
 
     /**
@@ -152,7 +152,7 @@ final class BookConflictsTest extends TestCase
             format: null,
         ));
         foreach ($page->books as $book) {
-            self::assertSame($hasConflicts, $book['has_conflicts']);
+            self::assertSame($hasConflicts, $book->hasConflicts);
         }
 
         return array_column($page->books, 'id');

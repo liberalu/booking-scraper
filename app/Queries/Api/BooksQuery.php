@@ -4,29 +4,29 @@ declare(strict_types=1);
 
 namespace App\Queries\Api;
 
-use App\DTO\ReadModel\BookPage;
 use App\DTO\Request\BookQueryInput;
 use App\DTO\Response\DownloadResponse;
 use App\Models\Book;
-use App\Repositories\BookReadRepository;
+use App\Repositories\BookListReadRepository;
+use App\Repositories\BookStatisticsReadRepository;
+use App\Services\Books\BookDetailService;
 use RuntimeException;
 
-/**
- * @phpstan-import-type BookListRow from BookPage
- */
 final readonly class BooksQuery
 {
     public function __construct(
-        private BookReadRepository $books,
+        private BookListReadRepository $books,
+        private BookStatisticsReadRepository $statistics,
+        private BookDetailService $details,
     ) {
     }
 
     /**
-     * @return array{books: list<BookListRow>, total: int, page: int, per_page: int, pages: int}
+     * @return array<string, mixed>
      */
     public function index(BookQueryInput $input): array
     {
-        return $this->books->index($input);
+        return $this->books->index($input)->toArray();
     }
 
     /**
@@ -34,7 +34,7 @@ final readonly class BooksQuery
      */
     public function stats(): array
     {
-        return $this->books->stats();
+        return $this->statistics->stats()->toArray();
     }
 
     /**
@@ -42,7 +42,7 @@ final readonly class BooksQuery
      */
     public function years(): array
     {
-        return $this->books->years();
+        return $this->statistics->years();
     }
 
     /**
@@ -50,7 +50,7 @@ final readonly class BooksQuery
      */
     public function show(Book $book): array
     {
-        return $this->books->show($book);
+        return $this->details->show($book)->toArray();
     }
 
     /**
@@ -58,7 +58,7 @@ final readonly class BooksQuery
      */
     public function prices(Book $book): array
     {
-        return $this->books->prices($book);
+        return $this->details->prices($book)->toArray();
     }
 
     public function export(BookQueryInput $input): DownloadResponse
@@ -79,25 +79,25 @@ final readonly class BooksQuery
             do {
                 $result = $this->books->index($input->withPagination($page, 500));
 
-                foreach ($result['books'] as $book) {
+                foreach ($result->books as $book) {
                     fputcsv($handle, [
-                        $book['id'],
-                        $book['title'],
-                        $book['authors'][0] ?? '',
-                        $book['primary_isbn'] ?? '',
-                        $book['year'] ?? '',
-                        $book['publisher'] ?? '',
-                        $book['shop_count'],
-                        $this->csvNumber($book['price_min']),
-                        $this->csvNumber($book['price_max']),
-                        $book['data_source'],
-                        $book['has_conflicts'] ? 'yes' : 'no',
+                        $book->id,
+                        $book->title,
+                        $book->authors[0] ?? '',
+                        $book->primaryIsbn ?? '',
+                        $book->year ?? '',
+                        $book->publisher ?? '',
+                        $book->shopCount,
+                        $this->csvNumber($book->priceMin),
+                        $this->csvNumber($book->priceMax),
+                        $book->dataSource,
+                        $book->hasConflicts ? 'yes' : 'no',
                     ], ',', '"', '\\', "\r\n");
                 }
 
                 flush();
                 $page++;
-            } while ($page <= $result['pages']);
+            } while ($page <= $result->pages);
 
             fclose($handle);
         }, 'books.csv', [

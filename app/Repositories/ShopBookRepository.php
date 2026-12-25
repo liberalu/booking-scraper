@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Books\BookClassifier;
+use App\Books\MatchStatus;
 use App\Models\ShopBook;
 use App\Support\UrlUtils;
 use Illuminate\Support\Carbon;
@@ -54,7 +55,7 @@ final readonly class ShopBookRepository
     {
         ShopBook::whereKey($shopBook->getKey())->update([
             'book_id' => $bookId,
-            'match_status' => 'matched',
+            'match_status' => MatchStatus::Matched->value,
             'match_method' => 'manual',
         ]);
     }
@@ -359,11 +360,11 @@ final readonly class ShopBookRepository
         }
 
         $changes = [$this->change('book_id', (string) $shopBook->book_id, null)];
-        if ($shopBook->match_status !== 'unmatched') {
-            $changes[] = $this->change('match_status', $shopBook->match_status, 'unmatched');
+        if ($shopBook->match_status !== MatchStatus::Unmatched->value) {
+            $changes[] = $this->change('match_status', $shopBook->match_status, MatchStatus::Unmatched->value);
         }
         $shopBook->book_id = null;
-        $shopBook->match_status = 'unmatched';
+        $shopBook->match_status = MatchStatus::Unmatched->value;
 
         return $changes;
     }

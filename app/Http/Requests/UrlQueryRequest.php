@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Discovery\UrlType;
 use App\DTO\Request\UrlQueryInput;
 use Illuminate\Validation\Rule;
 
@@ -20,7 +21,7 @@ final class UrlQueryRequest extends ApiFormRequest
             'sort_by' => ['sometimes', 'nullable', 'string', Rule::in(['discovered', 'url', 'fails', 'book'])],
             'sort_order' => ['sometimes', 'nullable', 'string', Rule::in(['asc', 'desc'])],
             'shop' => ['sometimes', 'nullable', 'string', 'max:100', 'exists:shops,name'],
-            'url_type' => ['sometimes', 'nullable', 'string', Rule::in(['all', 'unknown', 'product', 'product_partial', 'non_product', 'unreachable'])],
+            'url_type' => ['sometimes', 'nullable', 'string', Rule::in(['all', ...UrlType::ALL])],
             'search' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'is_book' => ['sometimes', 'nullable', 'string', Rule::in(['all', 'book', 'not_book'])],
             'has_book' => ['sometimes', 'boolean'],

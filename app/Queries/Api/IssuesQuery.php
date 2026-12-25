@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Queries\Api;
 
+use App\DTO\ReadModel\IssueGroup;
 use App\DTO\Request\IssueQueryInput;
 use App\Models\ValidationIssue;
-use App\Repositories\IssueReadRepository;
+use App\Services\Issues\IssueReadService;
 use stdClass;
 
 final readonly class IssuesQuery
 {
     public function __construct(
-        private IssueReadRepository $issues,
+        private IssueReadService $issues,
     ) {
     }
 
@@ -21,7 +22,7 @@ final readonly class IssuesQuery
      */
     public function index(IssueQueryInput $input): array
     {
-        return $this->issues->index($input);
+        return $this->issues->index($input)->toArray();
     }
 
     /**
@@ -29,7 +30,10 @@ final readonly class IssuesQuery
      */
     public function groups(IssueQueryInput $input): array
     {
-        return $this->issues->groups($input);
+        return [
+            'groups' => array_map(static fn (IssueGroup $group): array => $group->toArray(), $this->issues->groups($input)),
+            'group_by' => $input->groupBy ?? IssueReadService::GROUP_BY_TYPE,
+        ];
     }
 
     /**
@@ -37,7 +41,9 @@ final readonly class IssuesQuery
      */
     public function trend(IssueQueryInput $input): array|stdClass
     {
-        return $this->issues->trend($input);
+        $trend = $this->issues->trend($input);
+
+        return $trend === [] ? new stdClass() : $trend;
     }
 
     /**
@@ -45,6 +51,6 @@ final readonly class IssuesQuery
      */
     public function show(ValidationIssue $issue): array
     {
-        return $this->issues->show($issue);
+        return $this->issues->show($issue)->toArray();
     }
 }

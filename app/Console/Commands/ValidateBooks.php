@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Crawler\RunLifecycle;
 use App\Repositories\ShopRepository;
+use App\Runs\RunStatus;
 use App\Services\MatchService;
 use App\Services\ValidateService;
 use App\Support\Database;
@@ -71,7 +72,7 @@ final class ValidateBooks extends Command
         }
         $this->info(sprintf('total %d issue(s)', $total));
         $lifecycle?->progress(processed: $total, added: 0, updated: 0, errors: 0);
-        $lifecycle?->finish('completed');
+        $lifecycle?->finish(RunStatus::Completed->value);
 
         return self::SUCCESS;
     }

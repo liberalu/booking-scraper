@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Discovery\UrlType;
+use App\Issues\LifecycleState;
 use App\Models\ValidationIssue;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -21,14 +23,14 @@ final readonly class IssueRepository
     {
         $this->connection()->table('validation_issues')->where('id', $issue->getKey())->update([
             'lifecycle_state' => $state,
-            'acknowledged_at' => $state === 'acknowledged' ? Date::now('UTC') : null,
+            'acknowledged_at' => $state === LifecycleState::Acknowledged->value ? Date::now('UTC') : null,
         ]);
     }
 
     public function snooze(ValidationIssue $issue, Carbon $until): void
     {
         $this->connection()->table('validation_issues')->where('id', $issue->getKey())->update([
-            'lifecycle_state' => 'snoozed',
+            'lifecycle_state' => LifecycleState::Snoozed->value,
             'snoozed_until' => $until,
         ]);
     }
@@ -58,7 +60,7 @@ final readonly class IssueRepository
 
         return $query->update([
             'lifecycle_state' => $to,
-            'acknowledged_at' => $to === 'acknowledged' ? Date::now('UTC') : null,
+            'acknowledged_at' => $to === LifecycleState::Acknowledged->value ? Date::now('UTC') : null,
         ]);
     }
 
@@ -70,10 +72,10 @@ final readonly class IssueRepository
         $values = $this->connection()->table('discovered_urls as du')
             ->join('shop_books as sb', 'sb.id', '=', 'du.shop_book_id')
             ->join('validation_issues as vi', 'vi.shop_book_id', '=', 'sb.id')
-            ->where('du.url_type', 'product')
+            ->where('du.url_type', UrlType::Product->value)
             ->where('vi.shop_id', $shopId)
             ->where('vi.issue', $issueType)
-            ->whereIn('vi.lifecycle_state', ['new', 'acknowledged'])
+            ->whereIn('vi.lifecycle_state', [LifecycleState::New->value, LifecycleState::Acknowledged->value])
             ->distinct()
             ->orderBy('du.url')
             ->pluck('du.url')

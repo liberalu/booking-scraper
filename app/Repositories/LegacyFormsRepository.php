@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Discovery\UrlType;
 use App\DTO\ReadModel\ShopUrlBatch;
 use App\DTO\Request\LegacyFormInput;
 use App\Models\DiscoveredUrl;
@@ -46,7 +47,7 @@ final readonly class LegacyFormsRepository
     {
         $query = $this->connection()->table('discovered_urls as du')
             ->join('shops as s', 's.id', '=', 'du.shop_id')
-            ->where('du.url_type', 'unknown');
+            ->where('du.url_type', UrlType::Unknown->value);
 
         if ($shopName !== '') {
             $query->where('s.name', $shopName);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Books\ShopBookType;
 use App\DTO\Request\ShopBookQueryInput;
 use Illuminate\Validation\Rule;
 
@@ -20,7 +21,7 @@ final class ShopBookQueryRequest extends ApiFormRequest
             'shop' => ['sometimes', 'nullable', 'string', 'max:100', 'exists:shops,name'],
             'search' => ['sometimes', 'nullable', 'string', 'max:500'],
             'category' => ['sometimes', 'nullable', 'string', 'max:500'],
-            'type_filter' => ['sometimes', 'nullable', 'string', Rule::in(['all', 'book', 'audio', 'ebook', 'non_book'])],
+            'type_filter' => ['sometimes', 'nullable', 'string', Rule::in(['all', ...ShopBookType::ALL])],
             'format_filter' => ['sometimes', 'nullable', 'string', 'max:100'],
             'missing_field' => ['sometimes', 'nullable', 'string', Rule::in(['any', 'title', 'author', 'isbn', 'publisher', 'year', 'price', 'format', 'image_url'])],
             'active' => ['sometimes', 'nullable', 'string', Rule::in(['true', 'false', 'all'])],

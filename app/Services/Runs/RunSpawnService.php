@@ -13,13 +13,20 @@ use App\Models\Shop;
 use App\Repositories\RunSpawnRepository;
 use App\Runs\RunLaunchRequest;
 use App\Runs\RunPhase;
+use App\Runs\RunStatus;
 use App\Support\Config;
 use Throwable;
 
 final readonly class RunSpawnService
 {
+    /**
+     * A discover run's phase is this and its strategy.
+     */
+    private const string DISCOVER_PREFIX = 'discover_';
+
     public function __construct(
         private RunSpawnRepository $runs,
+        private RunReservationService $reservations,
         private RunLauncher $launcher,
     ) {
     }
@@ -52,7 +59,7 @@ final readonly class RunSpawnService
         }
 
         $runPhase = $phase === RunPhase::Discover && $input->strategy !== ''
-            ? "discover_{$input->strategy}"
+            ? self::DISCOVER_PREFIX . $input->strategy
             : $input->phase;
         $this->preflight($input->shop, $runPhase);
         $this->spawnRequest(new RunLaunchRequest(
@@ -76,16 +83,9 @@ final readonly class RunSpawnService
     /**
      * @return array{status: string, rerun_of: int, shop: string}
      */
-    public function rerun(ScrapeRun $boundRun): array
+    public function rerun(ScrapeRun $run): array
     {
-        $runId = $boundRun->id;
-        $run = $this->runs->findWithShop($runId);
-        if (!$run instanceof ScrapeRun) {
-            throw ActionFailed::notFound([
-                'detail' => 'Run not found',
-            ]);
-        }
-        if (!in_array($run->status, ['failed', 'completed'], true)) {
+        if (!in_array($run->status, RunStatus::FINISHED, true)) {
             throw ActionFailed::badRequest([
                 'detail' => "Only terminal runs can be re-run; status='{$run->status}'",
             ]);
@@ -93,13 +93,13 @@ final readonly class RunSpawnService
 
         $shop = $run->shop->name;
         $this->preflight($shop, $run->phase);
-        $adoptRunId = $this->runs->reserveRerun($run);
+        $adoptRunId = $this->reservations->reserveRerun($run);
         [$phase, $strategy] = $this->splitPhase($run->phase);
         $this->spawn($phase, $shop, $strategy, adoptRunId: $adoptRunId);
 
         return [
             'status' => 'started',
-            'rerun_of' => $runId,
+            'rerun_of' => $run->id,
             'shop' => $shop,
         ];
     }
@@ -107,118 +107,57 @@ final readonly class RunSpawnService
     /**
      * @return array{status: string, run_id: int, shop: string}
      */
-    public function continueRun(ScrapeRun $boundRun): array
+    public function continueRun(ScrapeRun $run): array
     {
-        $runId = $boundRun->id;
-        $run = $this->runs->find($runId);
-        if (!$run instanceof ScrapeRun) {
-            throw ActionFailed::notFound([
-                'detail' => 'Run not found',
-            ]);
-        }
-        if ($run->status !== 'failed') {
-            throw ActionFailed::badRequest([
-                'detail' => "Only failed runs can be continued; status='{$run->status}'",
-            ]);
-        }
-        if ($this->runs->pendingCount($runId) === 0) {
-            throw ActionFailed::badRequest([
-                'detail' => 'Nothing left to continue: no pending URLs on this run.',
-            ]);
-        }
-
-        $shop = $this->runs->shopName($run->shop_id);
-        if ($shop === null) {
-            throw ActionFailed::notFound([
-                'detail' => 'Shop not found',
-            ]);
-        }
-        $this->preflight($shop, $run->phase);
-        $reservation = $this->runs->reserveContinue($runId);
-        [$phase, $strategy] = $this->splitPhase($reservation->phase);
-
-        try {
-            $this->spawn($phase, $shop, $strategy, adoptRunId: $runId);
-        } catch (ActionFailed $actionFailed) {
-            $this->runs->restore($runId, $reservation->previous);
-
-            throw $actionFailed;
-        }
+        $this->reservations->checkContinuable($run);
+        $this->preflight($run->shop->name, $run->phase);
+        $this->relaunch($run, $this->reservations->reserveContinue($run));
 
         return [
             'status' => 'continued',
-            'run_id' => $runId,
-            'shop' => $shop,
+            'run_id' => $run->id,
+            'shop' => $run->shop->name,
         ];
     }
 
     /**
      * @return array{retried: int, run_id: int, run_status: string, spawned: bool}
      */
-    public function retry(RunMutationInput $input, ScrapeRun $boundRun): array
+    public function retry(RunMutationInput $input, ScrapeRun $run): array
     {
-        $runId = $boundRun->id;
-        $run = $this->runs->find($runId);
-        if (!$run instanceof ScrapeRun) {
-            throw ActionFailed::notFound([
-                'detail' => 'Run not found',
-            ]);
-        }
-        if ($run->phase !== 'scan') {
-            throw ActionFailed::badRequest([
-                'detail' => "Retry is only supported for scan runs; phase='{$run->phase}'",
-            ]);
-        }
-        if (!$this->runs->hasRetryCandidates($input, $runId)) {
-            throw ActionFailed::badRequest([
-                'detail' => 'No matching failed URLs to retry.',
-            ]);
+        $this->reservations->checkRetryable($input, $run);
+        if (in_array($run->status, RunStatus::FINISHED, true)) {
+            $this->preflight($run->shop->name, $run->phase);
         }
 
-        $terminal = in_array($run->status, ['failed', 'completed'], true);
-        $shop = null;
-        if ($terminal) {
-            $shop = $this->runs->shopName($run->shop_id);
-            if ($shop === null) {
-                throw ActionFailed::notFound([
-                    'detail' => 'Shop not found',
-                ]);
-            }
-            $this->preflight($shop, $run->phase);
-        }
-
-        $reservation = $this->runs->reserveRetry($input, $runId);
-        if (!$reservation->terminal) {
-            return [
-                'retried' => $reservation->matches,
-                'run_id' => $runId,
-                'run_status' => $reservation->status,
-                'spawned' => false,
-            ];
-        }
-
-        if ($shop === null) {
-            throw ActionFailed::notFound([
-                'detail' => 'Shop not found',
-            ]);
-        }
-
-        try {
-            $this->spawn('scan', $shop, adoptRunId: $runId);
-        } catch (ActionFailed $actionFailed) {
-            if ($reservation->previous instanceof RunStateSnapshot) {
-                $this->runs->restore($runId, $reservation->previous);
-            }
-
-            throw $actionFailed;
+        $reservation = $this->reservations->reserveRetry($input, $run);
+        $isReopened = $reservation->previous instanceof RunStateSnapshot;
+        if ($isReopened) {
+            $this->relaunch($run, $reservation->previous);
         }
 
         return [
             'retried' => $reservation->matches,
-            'run_id' => $runId,
-            'run_status' => 'running',
-            'spawned' => true,
+            'run_id' => $run->id,
+            'run_status' => $isReopened ? RunStatus::Running->value : $reservation->status,
+            'spawned' => $isReopened,
         ];
+    }
+
+    /**
+     * Launches a crawl that adopts the reopened run, or puts the run back if none can start.
+     */
+    private function relaunch(ScrapeRun $run, RunStateSnapshot $previous): void
+    {
+        [$phase, $strategy] = $this->splitPhase($run->phase);
+
+        try {
+            $this->spawn($phase, $run->shop->name, $strategy, adoptRunId: $run->id);
+        } catch (ActionFailed $actionFailed) {
+            $this->runs->restore($run, $previous);
+
+            throw $actionFailed;
+        }
     }
 
     private function preflight(string $shopName, string $phase): void
@@ -239,7 +178,7 @@ final readonly class RunSpawnService
         }
 
         [$basePhase, $strategy] = $this->splitPhase($phase);
-        if ($basePhase === 'discover' && ($strategy === '' || !$config->hasStrategy($strategy))) {
+        if ($basePhase === RunPhase::Discover->value && ($strategy === '' || !$config->hasStrategy($strategy))) {
             throw ActionFailed::badRequest([
                 'detail' => "Unknown discover strategy: {$strategy}",
             ]);
@@ -285,8 +224,8 @@ final readonly class RunSpawnService
      */
     private function splitPhase(string $phase): array
     {
-        if (str_starts_with($phase, 'discover_')) {
-            return ['discover', substr($phase, strlen('discover_'))];
+        if (str_starts_with($phase, self::DISCOVER_PREFIX)) {
+            return [RunPhase::Discover->value, substr($phase, strlen(self::DISCOVER_PREFIX))];
         }
 
         return [$phase, ''];

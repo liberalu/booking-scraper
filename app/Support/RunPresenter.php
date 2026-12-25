@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Models\ScrapeRun;
+use App\Models\ScrapeRunEvent;
+use App\Runs\RunStatus;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Date;
 
 final class RunPresenter
 {
+    public const string NOTHING = '—';
+
     /**
      * Close reasons of a run someone stopped. The same list is STOP_REASONS in hf-ui.jsx.
      */
@@ -20,7 +24,7 @@ final class RunPresenter
      */
     public static function outcome(string $status, ?string $closeReason): string
     {
-        return $status === 'failed' && in_array($closeReason, self::STOP_REASONS, true)
+        return $status === RunStatus::Failed->value && in_array($closeReason, self::STOP_REASONS, true)
             ? 'stopped'
             : $status;
     }
@@ -72,7 +76,7 @@ final class RunPresenter
             'urls_total' => $run->urls_total,
             'urls_processed' => $run->urls_processed,
             'type' => 'full',
-            'by' => '—',
+            'by' => self::NOTHING,
             'startedH' => round($startedH, 2),
             'close_reason' => $run->close_reason,
         ];
@@ -95,7 +99,7 @@ final class RunPresenter
 
     public static function progress(ScrapeRun $run, ?int $terminalCount = null): int
     {
-        if ($run->status === 'completed') {
+        if ($run->status === RunStatus::Completed->value) {
             return 100;
         }
         if ($run->urls_total === null || $run->urls_total <= 0) {
@@ -110,11 +114,19 @@ final class RunPresenter
     {
         $start = $run->started_at;
         if ($start === null) {
-            return '—';
+            return self::NOTHING;
         }
         $end = $run->finished_at ?? Date::now('UTC');
 
-        $secs = max(0, (int) $start->diffInSeconds($end, true));
+        return self::duration($start->diffInSeconds($end, true));
+    }
+
+    public static function duration(?float $seconds): string
+    {
+        if ($seconds === null) {
+            return self::NOTHING;
+        }
+        $secs = (int) $seconds;
         $s = $secs % 60;
         $m = intdiv($secs, 60) % 60;
         $h = intdiv($secs, 3600);
@@ -129,10 +141,32 @@ final class RunPresenter
         return "{$s}s";
     }
 
+    /**
+     * How the shop's latest run ended.
+     */
+    public static function lastStatus(?ScrapeRun $run): string
+    {
+        return $run instanceof ScrapeRun ? self::outcome($run->status, $run->close_reason) : self::NOTHING;
+    }
+
+    /**
+     * @return array{id: int, event_type: string, created_at: string|null, actor: string|null, payload: array<mixed>|null}
+     */
+    public static function event(ScrapeRunEvent $event): array
+    {
+        return [
+            'id' => $event->id,
+            'event_type' => $event->event_type,
+            'created_at' => self::iso($event->created_at),
+            'actor' => $event->actor,
+            'payload' => $event->payload,
+        ];
+    }
+
     public static function relative(?CarbonInterface $dt): string
     {
         if (!$dt instanceof CarbonInterface) {
-            return '—';
+            return self::NOTHING;
         }
 
         $s = max(0, (int) Date::now('UTC')->diffInSeconds($dt, true));

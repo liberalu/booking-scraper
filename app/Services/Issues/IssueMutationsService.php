@@ -6,6 +6,7 @@ namespace App\Services\Issues;
 
 use App\DTO\Request\IssueMutationInput;
 use App\Exceptions\ActionFailed;
+use App\Issues\LifecycleState;
 use App\Models\ValidationIssue;
 use App\Repositories\IssueRepository;
 use Illuminate\Support\Carbon;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Date;
 
 final readonly class IssueMutationsService
 {
-    private const array LIFECYCLE_STATES = ['new', 'acknowledged', 'snoozed', 'resolved'];
+    private const array LIFECYCLE_STATES = LifecycleState::ALL;
     private const array SNOOZE_DAYS = [7, 30, 90];
 
     public function __construct(
@@ -80,8 +81,8 @@ final readonly class IssueMutationsService
         return [
             'acknowledged' => $this->issues->bulkSetLifecycle(
                 $issueType,
-                'new',
-                'acknowledged',
+                LifecycleState::New->value,
+                LifecycleState::Acknowledged->value,
                 $shopId,
             ),
         ];
@@ -104,8 +105,8 @@ final readonly class IssueMutationsService
         return [
             'unacknowledged' => $this->issues->bulkSetLifecycle(
                 $issueType,
-                'acknowledged',
-                'new',
+                LifecycleState::Acknowledged->value,
+                LifecycleState::New->value,
                 $shopId,
             ),
         ];

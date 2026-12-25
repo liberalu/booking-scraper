@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Runs\RunEvent;
+use App\Runs\RunStatus;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -14,8 +15,6 @@ use Throwable;
 
 final class RunFailsafeRepository
 {
-    private const array TERMINAL = ['completed', 'failed'];
-
     public function finalize(
         int $runId,
         string $status,
@@ -32,7 +31,7 @@ final class RunFailsafeRepository
             $statement->execute([$runId]);
             $current = $statement->fetchColumn();
 
-            if ($current === false || in_array((string) $current, self::TERMINAL, true)) {
+            if ($current === false || in_array((string) $current, RunStatus::FINISHED, true)) {
                 return false;
             }
 
@@ -51,7 +50,7 @@ final class RunFailsafeRepository
             );
             $event->execute([
                 $runId,
-                $status === 'failed' ? RunEvent::FAILED : RunEvent::COMPLETED,
+                $status === RunStatus::Failed->value ? RunEvent::FAILED : RunEvent::COMPLETED,
                 RunEvent::ACTOR_SYSTEM,
                 json_encode([
                     'reason' => $reason,

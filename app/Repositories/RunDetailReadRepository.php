@@ -4,166 +4,85 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\DTO\Request\RunQueryInput;
-use App\Exceptions\ActionFailed;
+use App\DTO\ReadModel\RunBookPage;
+use App\DTO\ReadModel\RunIssueCount;
+use App\DTO\ReadModel\RunItemCounts;
 use App\Models\ScrapeRun;
+use App\Models\ScrapeRunEvent;
 use App\Models\ShopBook;
-use App\Support\BookPresenter;
-use App\Support\Queries;
-use App\Support\RunPresenter;
-use Illuminate\Support\Facades\Date;
-use Illuminate\Support\Facades\DB;
+use App\Models\ValidationIssue;
+use App\Runs\RunBookChange;
+use App\Runs\UrlItemStatus;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 final readonly class RunDetailReadRepository
 {
-    public function __construct(
-        private DashboardStatisticsRepository $statistics = new DashboardStatisticsRepository(),
-    ) {
+    public function itemCounts(ScrapeRun $run): RunItemCounts
+    {
+        return new RunItemCounts(
+            added: $run->createdBooks()->count(),
+            updated: $run->bookChanges()->distinct()->count('shop_book_id'),
+        );
     }
 
     /**
-     * @return array<string, mixed>
+     * @return list<RunIssueCount>
      */
-    public function show(ScrapeRun $run): array
+    public function issueCounts(ScrapeRun $run): array
     {
-        $run->load('shop');
-        $runId = $run->id;
-        $terminal = DatabaseRow::from([
-            'value' => $this->statistics->runTerminalCounts([$runId])[$runId] ?? null,
-        ])->nullableInt('value');
-        $rescrape = $this->boolean($this->statistics->rescrapeFlags([$runId])[$runId] ?? false);
-        $counts = $this->itemCounts($runId);
-        $base = RunPresenter::toArray($run, terminalCount: $terminal, rescrape: $rescrape);
-        $base['items_added'] = $counts['items_added'];
-        $base['items_updated'] = $counts['items_updated'];
-        $base['items'] = $counts['items_added'] + $counts['items_updated'];
-
-        $issues = [];
-        foreach (DB::table('validation_issues')->select('field', 'issue')->selectRaw('count(id) as count')
-            ->where('last_seen_run_id', $runId)->groupBy('field', 'issue')->orderByDesc(DB::raw('count(id)'))->get() as $raw) {
+        $counts = [];
+        foreach ($run->issues()->toBase()->select('field', 'issue')->selectRaw('count(id) as count')
+            ->groupBy('field', 'issue')->orderByDesc('count')->get() as $raw) {
             $row = DatabaseRow::from($raw);
-            $issues[] = [
-                'field' => $row->string('field'),
-                'issue' => $row->string('issue'),
-                'count' => $row->int('count'),
-            ];
-        }
-        $events = [];
-        foreach (DB::table('scrape_run_events')->where('run_id', $runId)->oldest()->orderBy('id')->get() as $raw) {
-            $row = DatabaseRow::from($raw);
-            $createdAt = $row->nullableString('created_at');
-            $payload = $row->nullableString('payload');
-            $events[] = [
-                'id' => $row->int('id'),
-                'event_type' => $row->string('event_type'),
-                'created_at' => RunPresenter::iso($createdAt === null ? null : Date::parse($createdAt)),
-                'actor' => $row->nullableString('actor'),
-                'payload' => $payload === null ? null : json_decode($payload, true),
-            ];
+            $counts[] = new RunIssueCount($row->string('field'), $row->string('issue'), $row->int('count'));
         }
 
-        return [
-            ...$base,
-            'issues' => $issues,
-            'close_reason' => $this->closeReason($run),
-            'pending_count' => DB::table('scrape_url_items')->where('run_id', $runId)->where('status', 'pending')->count(),
-            'events' => $events,
-        ];
+        return $counts;
     }
 
     /**
-     * @return array<string, mixed>
+     * @return list<ScrapeRunEvent>
      */
-    public function books(RunQueryInput $input, ScrapeRun $run): array
+    public function events(ScrapeRun $run): array
     {
-        $runId = $run->id;
-        $type = $input->type ?? 'added';
-        if (!in_array($type, ['added', 'updated'], true)) {
-            throw ActionFailed::badRequest([
-                'detail' => "type must be 'added' or 'updated'",
-            ]);
-        }
-        $page = max(1, $input->page ?? 1);
-        $perPage = max(1, min($input->perPage ?? 50, 100));
-        $changedFields = [];
-        if ($type === 'added') {
-            $query = DB::table('shop_books')->where('created_run_id', $runId);
-            $total = (clone $query)->count();
-            $rows = $query->orderBy('title')->orderBy('id')->offset(($page - 1) * $perPage)->limit($perPage)->get(['id']);
-        } else {
-            $changed = DB::table('shop_book_changes')->select('shop_book_id')
-                ->selectRaw("string_agg(distinct field, ', ') as changed_fields")
-                ->where('scrape_run_id', $runId)->groupBy('shop_book_id');
-            $query = DB::table('shop_books')->joinSub($changed, 'c', 'c.shop_book_id', '=', 'shop_books.id')
-                ->orderBy('shop_books.title')->orderBy('shop_books.id');
-            $total = DB::query()->fromSub($changed, 'c')->count();
-            $rows = $query->offset(($page - 1) * $perPage)->limit($perPage)->get(['shop_books.id', 'c.changed_fields']);
-        }
-        $ids = [];
-        foreach ($rows as $raw) {
-            $row = DatabaseRow::from($raw);
-            $id = $row->int('id');
-            $ids[] = $id;
-            if ($type === 'updated') {
-                $changedFields[$id] = $row->nullableString('changed_fields');
-            }
-        }
-        $models = ShopBook::whereIn('id', $ids)->with('shop')->get()->keyBy('id');
-        $books = [];
-        foreach ($ids as $id) {
-            $book = $models->get($id);
-            if (!$book instanceof ShopBook) {
-                continue;
-            }
-            $presented = BookPresenter::toArray($book);
-            if ($type === 'updated') {
-                $presented['changed_fields'] = $changedFields[$id] ?? null;
-            }
-            $books[] = $presented;
-        }
-
-        return [
-            'books' => $books,
-            'total' => $total,
-            'page' => $page,
-            'pages' => Queries::pageCount($total, $perPage),
-        ];
+        return array_values($run->events()->oldest()->orderBy('id')->get()->all());
     }
 
-    private function closeReason(ScrapeRun $run): ?string
+    public function pendingCount(ScrapeRun $run): int
     {
-        if ($run->status === 'completed') {
-            return $run->error_count > 0 ? 'completed_with_errors' : 'completed_ok';
-        }
-        if ($run->status !== 'failed') {
-            return null;
-        }
-        if ($run->close_reason !== null && $run->close_reason !== '') {
-            return $run->close_reason;
-        }
-        $reason = DB::table('validation_issues')->where('last_seen_run_id', $run->id)
-            ->where('issue', 'scrape_run_failed')->orderByDesc('id')->value('raw_value');
-        $value = DatabaseRow::from([
-            'reason' => $reason,
-        ])->nullableString('reason');
-
-        return $value === null || $value === '' ? 'failed' : $value;
+        return $run->urlItems()->where('status', UrlItemStatus::Pending->value)->count();
     }
 
     /**
-     * @return array{items_added: int, items_updated: int}
+     * The reason kept with the run's scrape_run_failed issue.
      */
-    private function itemCounts(int $runId): array
+    public function failureReason(ScrapeRun $run): ?string
     {
-        return [
-            'items_added' => DB::table('shop_books')->where('created_run_id', $runId)->count(),
-            'items_updated' => DB::table('shop_book_changes')->where('scrape_run_id', $runId)
-                ->distinct('shop_book_id')->count('shop_book_id'),
-        ];
+        return $run->issues()->where('issue', ValidationIssue::ISSUE_SCRAPE_RUN_FAILED)
+            ->latest('id')->first()?->raw_value;
     }
 
-    private function boolean(mixed $value): bool
+    public function books(ScrapeRun $run, RunBookChange $change, int $page, int $perPage): RunBookPage
     {
-        return in_array($value, [true, 1, '1', 't', 'true'], true);
+        $query = match ($change) {
+            RunBookChange::Added => ShopBook::query()->where('created_run_id', $run->id),
+            RunBookChange::Updated => ShopBook::query()
+                ->whereHas('fieldChanges', static fn (Builder $changes): Builder => $changes->where('scrape_run_id', $run->id))
+                ->with([
+                    'fieldChanges' => static fn (HasMany $changes): HasMany => $changes
+                        ->where('scrape_run_id', $run->id)->orderBy('field'),
+                ]),
+        };
+        $total = $query->count();
+        $books = $query->with('shop')->orderBy('title')->orderBy('id')->forPage($page, $perPage)->get();
+
+        return new RunBookPage(
+            change: $change,
+            books: array_values($books->all()),
+            total: $total,
+            page: $page,
+            perPage: $perPage,
+        );
     }
 }

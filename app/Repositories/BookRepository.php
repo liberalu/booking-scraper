@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Books\DataSource;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\Date;
@@ -34,7 +35,7 @@ final readonly class BookRepository
         return $this->connection()->transaction(function () use ($title, $isbn, $author, $publisher, $year): int {
             $publisherId = $this->publisherId($publisher);
             $bookId = $this->connection()->table('books')->insertGetId([
-                'data_source' => 'manual',
+                'data_source' => DataSource::Manual->value,
                 'title' => $title,
                 'year' => $year,
                 'publisher_id' => $publisherId,

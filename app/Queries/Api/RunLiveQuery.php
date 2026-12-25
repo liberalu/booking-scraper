@@ -6,12 +6,12 @@ namespace App\Queries\Api;
 
 use App\DTO\Request\RunQueryInput;
 use App\Models\ScrapeRun;
-use App\Repositories\RunLiveReadRepository;
+use App\Services\Runs\RunLiveService;
 
 final readonly class RunLiveQuery
 {
     public function __construct(
-        private RunLiveReadRepository $runs,
+        private RunLiveService $runs,
     ) {
     }
 
@@ -20,6 +20,6 @@ final readonly class RunLiveQuery
      */
     public function __invoke(RunQueryInput $input, ScrapeRun $run): array
     {
-        return ($this->runs)($input, $run);
+        return $this->runs->show($input, $run)->toArray();
     }
 }

@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Issues\LifecycleState;
+use App\Models\ValidationIssue;
 use App\Runs\FailureReason;
 use App\Runs\RunEvent;
+use App\Runs\RunStatus;
+use App\Runs\UrlItemStatus;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
 final readonly class RunFinisherRepository
 {
-    private const array NON_TERMINAL = ['running', 'stopping', 'paused'];
-
     public function __construct(
         private RunFailsafeRepository $failsafe = new RunFailsafeRepository(),
     ) {
@@ -36,7 +38,7 @@ final readonly class RunFinisherRepository
             }
 
             $row = DatabaseRow::from($run);
-            $wasNonTerminal = in_array($row->string('status'), self::NON_TERMINAL, true);
+            $wasNonTerminal = in_array($row->string('status'), RunStatus::ACTIVE, true);
 
             $fields = [
                 'status' => $status,
@@ -56,17 +58,17 @@ final readonly class RunFinisherRepository
             }
 
             $this->abortProcessingItems($runId);
-            if ($status === 'completed') {
+            if ($status === RunStatus::Completed->value) {
                 $this->resolveMechanicsFailures($runId);
             }
-            if ($status === 'failed') {
+            if ($status === RunStatus::Failed->value) {
                 $this->recordFailureIssue($runId, $row->int('shop_id'), $reason ?? 'finished_failed');
             }
-            if (in_array($status, ['completed', 'failed'], true)) {
+            if (in_array($status, RunStatus::FINISHED, true)) {
                 $fresh = DatabaseRow::from(DB::table('scrape_runs')->where('id', $runId)->first());
                 $this->failsafe->recordEvent(
                     $runId,
-                    $status === 'completed' ? RunEvent::COMPLETED : RunEvent::FAILED,
+                    $status === RunStatus::Completed->value ? RunEvent::COMPLETED : RunEvent::FAILED,
                     [
                         'close_reason' => $fresh->nullableString('close_reason'),
                         'urls_processed' => $fresh->int('urls_processed'),
@@ -83,14 +85,14 @@ final readonly class RunFinisherRepository
     {
         $items = DB::table('scrape_url_items')
             ->where('run_id', $runId)
-            ->where('status', 'processing')
+            ->where('status', UrlItemStatus::Processing->value)
             ->whereNull('done_at')
             ->get(['id', 'run_id', 'shop_id', 'url', 'discovered_url_id']);
         $now = Date::now('UTC');
         DB::table('scrape_url_items')
             ->whereIn('id', $items->pluck('id')->all())
             ->update([
-                'status' => 'failed',
+                'status' => UrlItemStatus::Failed->value,
                 'done_at' => $now,
             ]);
 
@@ -105,7 +107,7 @@ final readonly class RunFinisherRepository
                 'error_reason' => FailureReason::RUN_ABORTED,
                 'http_status' => null,
                 'error_detail' => FailureReason::RUN_ABORTED,
-                'lifecycle_state' => 'new',
+                'lifecycle_state' => LifecycleState::New->value,
             ],
         )->all());
 
@@ -122,9 +124,9 @@ final readonly class RunFinisherRepository
         DB::table('scrape_failures')
             ->where('run_id', $runId)
             ->whereIn('error_reason', [FailureReason::RUN_ABORTED, FailureReason::STUCK_IN_PROCESSING])
-            ->where('lifecycle_state', 'new')
+            ->where('lifecycle_state', LifecycleState::New->value)
             ->update([
-                'lifecycle_state' => 'resolved',
+                'lifecycle_state' => LifecycleState::Resolved->value,
             ]);
     }
 
@@ -132,7 +134,7 @@ final readonly class RunFinisherRepository
     {
         $existing = DB::table('validation_issues')
             ->where('last_seen_run_id', $runId)
-            ->where('issue', 'scrape_run_failed')
+            ->where('issue', ValidationIssue::ISSUE_SCRAPE_RUN_FAILED)
             ->exists();
         if ($existing) {
             return;
@@ -142,9 +144,9 @@ final readonly class RunFinisherRepository
             'shop_id' => $shopId,
             'url' => "run:{$runId}",
             'field' => 'run',
-            'issue' => 'scrape_run_failed',
+            'issue' => ValidationIssue::ISSUE_SCRAPE_RUN_FAILED,
             'raw_value' => $reason,
-            'lifecycle_state' => 'new',
+            'lifecycle_state' => LifecycleState::New->value,
             'run_count' => 1,
         ]);
     }

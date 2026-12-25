@@ -19,6 +19,6 @@ final readonly class UrlDetailQuery
      */
     public function __invoke(DiscoveredUrl $url): array
     {
-        return ($this->urls)($url);
+        return $this->urls->show($url)->toArray();
     }
 }

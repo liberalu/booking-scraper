@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Repositories\OverviewReadRepository;
-use App\Repositories\ShopReadRepository;
+use App\Queries\Api\OverviewQuery;
+use App\Queries\Api\ShopsQuery;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\FixtureDatabase;
@@ -45,8 +45,8 @@ final class ShopListShapeTest extends TestCase
                 'base_url' => 'https://aaa.example',
             ]);
 
-            self::assertTrue(array_is_list(Typed::array((new ShopReadRepository())->index()['shops'])), '/api/shops shops must serialise as a JSON array');
-            self::assertTrue(array_is_list(Typed::array((new OverviewReadRepository())()['shops'])), '/api/overview shops must serialise as a JSON array');
+            self::assertTrue(array_is_list(Typed::array(resolve(ShopsQuery::class)->index()['shops'])), '/api/shops shops must serialise as a JSON array');
+            self::assertTrue(array_is_list(Typed::array(resolve(OverviewQuery::class)()['shops'])), '/api/overview shops must serialise as a JSON array');
         } finally {
             DB::rollBack();
         }

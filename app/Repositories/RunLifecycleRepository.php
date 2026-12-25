@@ -8,6 +8,7 @@ use App\Models\CronJob;
 use App\Models\ScrapeRun;
 use App\Repositories\Contracts\RunLifecycleRepositoryInterface;
 use App\Runs\RunEvent;
+use App\Runs\RunStatus;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
@@ -27,7 +28,7 @@ final readonly class RunLifecycleRepository implements RunLifecycleRepositoryInt
             $run = ScrapeRun::create([
                 'shop_id' => $shopId,
                 'phase' => $phase,
-                'status' => 'running',
+                'status' => RunStatus::Running->value,
                 'started_at' => Date::now('UTC'),
                 'last_heartbeat' => Date::now('UTC'),
                 'pid' => $pid === false ? null : $pid,
@@ -52,7 +53,7 @@ final readonly class RunLifecycleRepository implements RunLifecycleRepositoryInt
         $pid = getmypid();
 
         ScrapeRun::whereKey($runId)->update([
-            'status' => 'running',
+            'status' => RunStatus::Running->value,
             'finished_at' => null,
             'close_reason' => null,
             'resumable_after_failure' => false,

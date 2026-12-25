@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Queries\Api;
 
-use App\Repositories\ScheduleReadRepository;
+use App\DTO\ReadModel\ScheduledJob;
+use App\Services\Scheduling\CronReadService;
 
 final readonly class ScheduleQuery
 {
     public function __construct(
-        private ScheduleReadRepository $schedule,
+        private CronReadService $jobs,
     ) {
     }
 
@@ -18,6 +19,8 @@ final readonly class ScheduleQuery
      */
     public function __invoke(): array
     {
-        return ($this->schedule)();
+        return [
+            'items' => array_map(static fn (ScheduledJob $job): array => $job->toArray(), $this->jobs->schedule()),
+        ];
     }
 }

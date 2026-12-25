@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Issues\LifecycleState;
 use App\Models\ScrapeRun;
 use App\Runs\RunEvent;
+use App\Runs\RunStatus;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Query\Builder;
@@ -21,13 +23,13 @@ final readonly class ScrapeRunRepository
 
     public function requestStop(ScrapeRun $run): void
     {
-        $this->transition($run, 'stopping', RunEvent::STOP_REQUESTED, null);
+        $this->transition($run, RunStatus::Stopping->value, RunEvent::STOP_REQUESTED, null);
     }
 
     public function pause(ScrapeRun $run): void
     {
-        $this->transition($run, 'paused', RunEvent::PAUSED, [
-            'previous_status' => 'running',
+        $this->transition($run, RunStatus::Paused->value, RunEvent::PAUSED, [
+            'previous_status' => RunStatus::Running->value,
         ]);
     }
 
@@ -35,14 +37,14 @@ final readonly class ScrapeRunRepository
     {
         $this->connection()->transaction(function () use ($run): void {
             ScrapeRun::whereKey($run->getKey())->update([
-                'status' => 'running',
+                'status' => RunStatus::Running->value,
                 'last_heartbeat' => Date::now('UTC'),
             ]);
             $this->failsafe->recordEvent(
                 $run->id,
                 RunEvent::RESUMED,
                 [
-                    'previous_status' => 'paused',
+                    'previous_status' => RunStatus::Paused->value,
                 ],
                 RunEvent::ACTOR_OPERATOR,
             );
@@ -70,7 +72,7 @@ final readonly class ScrapeRunRepository
         }
 
         $values = [
-            'lifecycle_state' => 'acknowledged',
+            'lifecycle_state' => LifecycleState::Acknowledged->value,
             'acknowledged_at' => Date::now('UTC'),
         ];
         if ($note !== '') {

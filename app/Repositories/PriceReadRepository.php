@@ -4,33 +4,26 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\DTO\ReadModel\Page;
+use App\DTO\ReadModel\PriceChange;
 use App\DTO\Request\PriceQueryInput;
-use App\Models\Shop;
-use App\Support\Queries;
-use App\Support\RunPresenter;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
-final class PriceReadRepository
+final readonly class PriceReadRepository
 {
+    public function __construct(
+        private ShopRepository $shops,
+    ) {
+    }
+
     /**
-     * @return array<string, mixed>
+     * @return Page<PriceChange> the largest changes first
      */
-    public function __invoke(PriceQueryInput $input): array
+    public function changes(PriceQueryInput $input): Page
     {
-        $days = $input->days;
-        $page = $input->page;
-        $perPage = $input->perPage;
-
-        $shop = $input->shop;
-        $shopId = null;
-        if ($shop !== '' && $shop !== 'all') {
-            $shopId = DatabaseRow::from([
-                'id' => Shop::where('name', $shop)->value('id'),
-            ])->nullableInt('id') ?? -1;
-        }
-
-        $cutoff = Date::now('UTC')->subDays($days);
+        $shopId = $this->shops->filterId($input->shop);
+        $cutoff = Date::now('UTC')->subDays($input->days);
         $bindings = [
             'cutoff' => $cutoff,
         ];
@@ -81,35 +74,25 @@ final class PriceReadRepository
             offset :offset limit :limit',
             [
                 ...$bindings,
-                'offset' => ($page - 1) * $perPage,
-                'limit' => $perPage,
+                'offset' => ($input->page - 1) * $input->perPage,
+                'limit' => $input->perPage,
             ],
         );
 
         $changes = [];
         foreach ($rows as $raw) {
             $row = DatabaseRow::from($raw);
-            $scrapedAt = $row->nullableString('scraped_at');
-            $timestamp = $scrapedAt === null ? null : Date::parse($scrapedAt);
-            $changes[] = [
-                'shop_book_id' => $row->int('shop_book_id'),
-                'title' => $row->string('title'),
-                'shop' => $row->string('shop'),
-                'prev_price' => $row->nullableFloat('prev_price'),
-                'new_price' => $row->nullableFloat('new_price'),
-                'change' => $row->nullableFloat('change'),
-                'scraped_at' => RunPresenter::iso($timestamp),
-                'scraped_ago' => RunPresenter::relative($timestamp),
-            ];
+            $changes[] = new PriceChange(
+                shopBookId: $row->int('shop_book_id'),
+                title: $row->string('title'),
+                shop: $row->string('shop'),
+                previousPrice: $row->float('prev_price'),
+                newPrice: $row->float('new_price'),
+                change: $row->float('change'),
+                scrapedAt: $row->dateTime('scraped_at'),
+            );
         }
 
-        return [
-            'changes' => $changes,
-            'total' => $total,
-            'page' => $page,
-            'per_page' => $perPage,
-            'pages' => Queries::pageCount($total, $perPage),
-            'days' => $days,
-        ];
+        return new Page($changes, $total, $input->page, $input->perPage);
     }
 }

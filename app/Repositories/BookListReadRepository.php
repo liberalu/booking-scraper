@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\DTO\ReadModel\BookListItem;
 use App\DTO\ReadModel\BookPage;
 use App\DTO\Request\BookQueryInput;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
-/**
- * @phpstan-import-type BookListRow from BookPage
- */
 final class BookListReadRepository
 {
     public function index(BookQueryInput $input): BookPage
@@ -108,7 +106,7 @@ final class BookListReadRepository
 
     /**
      * @param  list<DatabaseRow>  $books
-     * @return list<BookListRow>
+     * @return list<BookListItem>
      */
     private function decorate(array $books): array
     {
@@ -176,27 +174,27 @@ final class BookListReadRepository
                 $shopStats,
                 $conflicting,
                 $publishers,
-            ): array {
+            ): BookListItem {
                 $id = $book->int('id');
                 $stats = $shopStats[$id] ?? null;
                 $publisherId = $book->nullableInt('publisher_id');
 
-                return [
-                    'id' => $id,
-                    'title' => $book->string('title'),
-                    'year' => $book->nullableInt('year'),
-                    'data_source' => $book->string('data_source'),
-                    'libis_code' => $book->nullableString('libis_code'),
-                    'publisher' => $publisherId !== null
+                return new BookListItem(
+                    id: $id,
+                    title: $book->string('title'),
+                    year: $book->nullableInt('year'),
+                    dataSource: $book->string('data_source'),
+                    libisCode: $book->nullableString('libis_code'),
+                    publisher: $publisherId !== null
                         ? ($publishers[$publisherId] ?? null)
                         : null,
-                    'primary_isbn' => $isbns[$id][0] ?? null,
-                    'authors' => $authors[$id] ?? [],
-                    'shop_count' => $stats?->nullableInt('shop_count') ?? 0,
-                    'price_min' => $stats?->nullableFloat('price_min'),
-                    'price_max' => $stats?->nullableFloat('price_max'),
-                    'has_conflicts' => isset($conflicting[$id]),
-                ];
+                    primaryIsbn: $isbns[$id][0] ?? null,
+                    authors: $authors[$id] ?? [],
+                    shopCount: $stats?->nullableInt('shop_count') ?? 0,
+                    priceMin: $stats?->nullableFloat('price_min'),
+                    priceMax: $stats?->nullableFloat('price_max'),
+                    hasConflicts: isset($conflicting[$id]),
+                );
             },
             $books,
         );

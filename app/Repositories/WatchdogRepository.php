@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Runs\RunEvent;
+use App\Runs\RunStatus;
 use PDO;
 use RuntimeException;
 
@@ -28,10 +29,10 @@ final class WatchdogRepository
         $connection->exec("set statement_timeout = '2s'");
 
         $update = $connection->prepare(
-            "update scrape_runs set last_heartbeat = now()
-              where id = ? and status in ('running', 'paused')",
+            'update scrape_runs set last_heartbeat = now()
+              where id = ? and status in (?, ?)',
         );
-        $update->execute([$runId]);
+        $update->execute([$runId, RunStatus::Running->value, RunStatus::Paused->value]);
 
         $select = $connection->prepare('select status from scrape_runs where id = ?');
         $select->execute([$runId]);

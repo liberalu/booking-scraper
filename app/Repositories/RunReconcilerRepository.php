@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Runs\FailureReason;
+use App\Runs\RunStatus;
+use App\Runs\UrlItemStatus;
 use Illuminate\Support\Facades\DB;
 
 final readonly class RunReconcilerRepository
@@ -28,7 +30,7 @@ final readonly class RunReconcilerRepository
     {
         $orphans = DB::table('scrape_runs')
             ->join('shops', 'shops.id', '=', 'scrape_runs.shop_id')
-            ->where('scrape_runs.status', 'running')
+            ->where('scrape_runs.status', RunStatus::Running->value)
             ->select('scrape_runs.id', 'shops.name as shop', 'scrape_runs.phase')
             ->get();
 
@@ -41,7 +43,7 @@ final readonly class RunReconcilerRepository
             $row = DatabaseRow::from($orphan);
             $this->finisher->finish(
                 $row->int('id'),
-                'failed',
+                RunStatus::Failed->value,
                 'orphan_on_boot',
                 resumableAfterFailure: true,
             );
@@ -65,7 +67,7 @@ final readonly class RunReconcilerRepository
                 'scrape_url_items.id',
             )
             ->where('scrape_url_items.run_id', $runId)
-            ->where('scrape_url_items.status', 'failed')
+            ->where('scrape_url_items.status', UrlItemStatus::Failed->value)
             ->where('scrape_url_items.attempts', '<', $cap)
             ->where('scrape_failures.run_id', $runId)
             ->whereIn('scrape_failures.error_reason', self::RETRYABLE_REASONS)
@@ -80,7 +82,7 @@ final readonly class RunReconcilerRepository
         return DB::table('scrape_url_items')
             ->whereIn('id', $ids)
             ->update([
-                'status' => 'pending',
+                'status' => UrlItemStatus::Pending->value,
                 'done_at' => null,
             ]);
     }
@@ -89,9 +91,9 @@ final readonly class RunReconcilerRepository
     {
         return DB::table('scrape_url_items')
             ->where('run_id', $runId)
-            ->where('status', 'processing')
+            ->where('status', UrlItemStatus::Processing->value)
             ->update([
-                'status' => 'pending',
+                'status' => UrlItemStatus::Pending->value,
                 'claimed_at' => null,
             ]);
     }

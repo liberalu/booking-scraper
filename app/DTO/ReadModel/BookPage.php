@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace App\DTO\ReadModel;
 
-/**
- * @phpstan-type BookListRow array{id: int, title: string, year: int|null, data_source: string, libis_code: string|null, publisher: string|null, primary_isbn: string|null, authors: list<string>, shop_count: int, price_min: float|null, price_max: float|null, has_conflicts: bool}
- */
 final readonly class BookPage
 {
     public int $pages;
 
     /**
-     * @param list<BookListRow> $books
+     * @param list<BookListItem> $books
      */
     public function __construct(
         public array $books,
@@ -24,12 +21,12 @@ final readonly class BookPage
     }
 
     /**
-     * @return array{books: list<BookListRow>, total: int, page: int, per_page: int, pages: int}
+     * @return array<string, mixed>
      */
     public function toArray(): array
     {
         return [
-            'books' => $this->books,
+            'books' => array_map(static fn (BookListItem $book): array => $book->toArray(), $this->books),
             'total' => $this->total,
             'page' => $this->page,
             'per_page' => $this->perPage,

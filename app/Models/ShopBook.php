@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Books\MatchStatus;
 use App\Casts\PostgresTextArray;
 use App\Models\Concerns\HasSqlAlchemyDefaults;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -42,10 +44,13 @@ use Illuminate\Support\Carbon;
  * @property int|null $created_run_id
  * @property string|null $last_run_action
  * @property string $match_status
+ * @property string|null $match_method
  * @property Carbon $first_seen_at
  * @property Carbon $last_seen_at
  * @property Carbon|null $inactive_since
  * @property Shop $shop
+ * @property-read Book|null $book
+ * @property Collection<int, ShopBookChange> $fieldChanges
  */
 #[Fillable([
     'shop_id', 'url', 'title', 'author', 'sku', 'isbn', 'publisher',
@@ -66,7 +71,7 @@ final class ShopBook extends Model
     protected $attributes = [
         'in_stock' => true,
         'is_active' => true,
-        'match_status' => 'unmatched',
+        'match_status' => MatchStatus::Unmatched->value,
         'type' => 'book',
     ];
 
@@ -79,11 +84,27 @@ final class ShopBook extends Model
     }
 
     /**
+     * @return BelongsTo<Book, $this>
+     */
+    public function book(): BelongsTo
+    {
+        return $this->belongsTo(Book::class, 'book_id');
+    }
+
+    /**
      * @return HasMany<Price, $this>
      */
     public function prices(): HasMany
     {
         return $this->hasMany(Price::class, 'shop_book_id');
+    }
+
+    /**
+     * @return HasMany<ShopBookChange, $this>
+     */
+    public function fieldChanges(): HasMany
+    {
+        return $this->hasMany(ShopBookChange::class, 'shop_book_id');
     }
 
     protected function casts(): array

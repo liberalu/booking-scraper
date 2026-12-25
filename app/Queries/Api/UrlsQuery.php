@@ -19,6 +19,6 @@ final readonly class UrlsQuery
      */
     public function index(UrlQueryInput $input): array
     {
-        return $this->urls->index($input);
+        return $this->urls->index($input)->toArray();
     }
 }

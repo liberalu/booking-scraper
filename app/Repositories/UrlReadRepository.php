@@ -4,172 +4,101 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\DTO\ReadModel\Page;
+use App\DTO\ReadModel\UrlList;
+use App\DTO\ReadModel\UrlStats;
 use App\DTO\Request\UrlQueryInput;
 use App\Models\DiscoveredUrl;
-use App\Support\Queries;
-use App\Support\RunPresenter;
-use Illuminate\Database\Query\Builder;
+use App\Support\SortDirection;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
-final class UrlReadRepository
+final readonly class UrlReadRepository
 {
-    private const int FAILING_THRESHOLD = 3;
+    private const string ALL_TYPES = 'all';
+    private const string IS_BOOK = 'book';
+    private const string IS_NOT_BOOK = 'not_book';
+
+    public function __construct(
+        private ShopRepository $shops,
+    ) {
+    }
+
+    public function index(UrlQueryInput $input): UrlList
+    {
+        $shopId = $this->shops->filterId($input->shop);
+        $query = DiscoveredUrl::query()
+            ->select('discovered_urls.*')
+            ->leftJoin('url_classifications', 'url_classifications.discovered_url_id', '=', 'discovered_urls.id')
+            ->leftJoin('shop_books', 'shop_books.id', '=', 'discovered_urls.shop_book_id');
+        $this->applyFilters($query, $input, $shopId);
+        $total = $query->count();
+        $direction = SortDirection::fromInput($input->sortOrder);
+        $urls = $query
+            ->with(['shop', 'shopBook', 'classification'])
+            ->orderByRaw($this->orderExpression($input->sortBy, $direction))
+            ->orderBy('discovered_urls.id', $direction->value)
+            ->forPage($input->page, $input->perPage)
+            ->get();
+
+        return new UrlList(
+            new Page(array_values($urls->all()), $total, $input->page, $input->perPage),
+            $this->stats($shopId),
+        );
+    }
 
     /**
-     * @return array<string, mixed>
+     * @param Builder<DiscoveredUrl> $query
      */
-    public function index(UrlQueryInput $input): array
+    private function applyFilters(Builder $query, UrlQueryInput $input, ?int $shopId): void
     {
-        $page = $input->page;
-        $perPage = $input->perPage;
-        $sortBy = $input->sortBy;
-        $hasBook = $input->hasBook;
-
-        $query = DB::table('discovered_urls')
-            ->select('discovered_urls.id')
-            ->leftJoin(
-                'url_classifications',
-                'url_classifications.discovered_url_id',
-                '=',
-                'discovered_urls.id',
-            );
-
-        if ($sortBy === 'book' || $hasBook) {
-            $query->leftJoin('shop_books', 'shop_books.id', '=', 'discovered_urls.shop_book_id');
-        }
-
-        $shop = $input->shop;
-        $shopId = null;
-        if ($shop !== '' && $shop !== 'all') {
-            $shopId = DatabaseRow::nullable(
-                DB::table('shops')->select('id')->where('name', $shop)->first(),
-            )?->int('id') ?? -1;
+        if ($shopId !== null) {
             $query->where('discovered_urls.shop_id', $shopId);
         }
-
-        $urlType = $input->urlType;
-        if ($urlType !== '' && $urlType !== 'all') {
-            $query->where('discovered_urls.url_type', $urlType);
+        if ($input->urlType !== '' && $input->urlType !== self::ALL_TYPES) {
+            $query->where('discovered_urls.url_type', $input->urlType);
         }
-
-        $search = $input->search;
-        if ($search !== '') {
-            $query->where('discovered_urls.url', 'ilike', "%{$search}%");
+        if ($input->search !== '') {
+            $query->where('discovered_urls.url', 'ilike', "%{$input->search}%");
         }
-
-        $isBook = $input->isBook;
-        if ($isBook === 'book') {
-
-            $query->where(fn (Builder $nested): Builder => $nested
+        if ($input->isBook === self::IS_BOOK) {
+            $query->where(static fn (Builder $nested): Builder => $nested
                 ->where('url_classifications.is_book_product', true)
                 ->orWhereNotNull('discovered_urls.shop_book_id'));
-        } elseif ($isBook === 'not_book') {
+        } elseif ($input->isBook === self::IS_NOT_BOOK) {
             $query->where('url_classifications.is_book_product', false);
         }
-
         if ($input->failing) {
-            $query->where('discovered_urls.fail_count', '>=', self::FAILING_THRESHOLD);
+            $query->where('discovered_urls.fail_count', '>=', DiscoveredUrl::FAILING_THRESHOLD);
         }
-        if ($hasBook) {
+        if ($input->hasBook) {
             $query->whereNotNull('discovered_urls.shop_book_id');
         }
-
-        $total = (clone $query)->count();
-
-        $direction = $input->sortOrder === 'asc' ? 'asc' : 'desc';
-        $query->orderByRaw($this->orderExpression($sortBy, $direction));
-        $query->orderBy('discovered_urls.id', $direction);
-
-        $urlIds = array_values($query
-            ->offset(($page - 1) * $perPage)
-            ->limit($perPage)
-            ->pluck('discovered_urls.id')
-            ->map(static fn (mixed $id): int => DatabaseRow::from([
-                'id' => $id,
-            ])->int('id'))
-            ->all());
-        $urlsById = DiscoveredUrl::whereIn('id', $urlIds)
-            ->with(['shop', 'shopBook', 'classification'])
-            ->get()
-            ->keyBy('id');
-        $urls = Collection::make($urlIds)
-            ->map(static fn (int $id): ?DiscoveredUrl => $urlsById->get($id))
-            ->filter(static fn (?DiscoveredUrl $url): bool => $url instanceof DiscoveredUrl)
-            ->values();
-
-        return [
-            'urls' => array_values($urls->map(fn (DiscoveredUrl $u): array => $this->present($u))->all()),
-            'total' => $total,
-            'page' => $page,
-            'per_page' => $perPage,
-            'pages' => Queries::pageCount($total, $perPage),
-            'stats' => $this->stats($shopId),
-        ];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function present(DiscoveredUrl $u): array
+    private function stats(?int $shopId): UrlStats
     {
-        $classification = $u->classification;
-        $book = $u->shopBook;
+        $urls = static fn (): Builder => DiscoveredUrl::query()->when(
+            $shopId !== null,
+            static fn (Builder $query): Builder => $query->where('discovered_urls.shop_id', $shopId),
+        );
 
-        return [
-            'id' => $u->id,
-            'url' => $u->url,
-            'shop' => $u->shop->name ?? '—',
-            'url_type' => $u->url_type !== '' ? $u->url_type : 'unknown',
-            'source' => $u->source !== null && $u->source !== '' ? $u->source : '—',
-            'fail_count' => $u->fail_count,
-            'status' => $u->fail_count >= self::FAILING_THRESHOLD ? 'error' : 'ok',
-            'first_seen_at' => RunPresenter::iso($u->first_seen_at),
-            'last_seen_ago' => RunPresenter::relative($u->last_seen_at),
-            'last_scraped_ago' => RunPresenter::relative($u->last_seen_at),
-            'discovered_ago' => RunPresenter::relative($u->first_seen_at),
-            'book_title' => $book->title ?? '—',
-            'book_id' => $book->id ?? null,
-            'book_score' => $classification->book_score ?? null,
-            'is_book' => $classification->is_book_product ?? null,
-        ];
-    }
-
-    /**
-     * @return array{total: int, in_shop_books: int, not_in_shop_books: int, failed: int}
-     */
-    private function stats(?int $shopId): array
-    {
-        $base = static fn (): Builder => DB::table('discovered_urls')
-            ->when(
-                $shopId !== null,
-                static fn (Builder $query): Builder => $query->where('discovered_urls.shop_id', $shopId),
-            );
-
-        $total = $base()->count();
-
-        $inShopBooks = $base()
-            ->join('shop_books', function (JoinClause $join): void {
+        return new UrlStats(
+            total: $urls()->count(),
+            inShopBooks: $urls()->join('shop_books', static function (JoinClause $join): void {
                 $join->on('shop_books.shop_id', '=', 'discovered_urls.shop_id')
                     ->on('shop_books.url', '=', 'discovered_urls.url');
-            })
-            ->count();
-
-        return [
-            'total' => $total,
-            'in_shop_books' => $inShopBooks,
-            'not_in_shop_books' => $total - $inShopBooks,
-            'failed' => $base()->where('fail_count', '>=', self::FAILING_THRESHOLD)->count(),
-        ];
+            })->count(),
+            failing: $urls()->where('fail_count', '>=', DiscoveredUrl::FAILING_THRESHOLD)->count(),
+        );
     }
 
     /**
      * @return literal-string
      */
-    private function orderExpression(string $sortBy, string $direction): string
+    private function orderExpression(string $sortBy, SortDirection $direction): string
     {
-        if ($direction === 'asc') {
+        if ($direction === SortDirection::Asc) {
             return match ($sortBy) {
                 'url' => 'discovered_urls.url asc nulls last',
                 'fails' => 'discovered_urls.fail_count asc nulls last',

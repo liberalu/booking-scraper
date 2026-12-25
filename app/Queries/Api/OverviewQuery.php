@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Queries\Api;
 
-use App\Repositories\OverviewReadRepository;
+use App\Services\OverviewService;
 
 final readonly class OverviewQuery
 {
     public function __construct(
-        private OverviewReadRepository $overview,
+        private OverviewService $overview,
     ) {
     }
 
@@ -18,6 +18,6 @@ final readonly class OverviewQuery
      */
     public function __invoke(): array
     {
-        return ($this->overview)();
+        return $this->overview->show()->toArray();
     }
 }

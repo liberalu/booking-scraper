@@ -4,70 +4,51 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Books\DataSource;
+use App\DTO\ReadModel\BookStatistics;
+use App\Models\Book;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class BookStatisticsReadRepository
 {
-    /**
-     * @return array<string, int|float>
-     */
-    public function stats(): array
+    public function stats(): BookStatistics
     {
-        $total = DB::table('books')->count();
-        $enriched = DB::table('books')->where('data_source', '!=', 'shop_inferred')->count();
-        $counts = DB::table('shop_books')
-            ->select('book_id')
-            ->selectRaw('count(id) as n')
-            ->whereNotNull('book_id')
-            ->groupBy('book_id')
-            ->pluck('n')
-            ->all();
-        $countValues = [];
-        foreach ($counts as $count) {
-            $countValues[] = DatabaseRow::from([
-                'count' => $count,
-            ])->int('count');
-        }
-        $multiShop = count(array_filter($countValues, static fn (int $count): bool => $count >= 2));
-        $singleShop = count(array_filter($countValues, static fn (int $count): bool => $count === 1));
-        $listings = array_sum($countValues);
-        $conflictQuery = DB::table('shop_books')
-            ->select('book_id')
-            ->whereNotNull('book_id')
-            ->groupBy('book_id')
-            ->havingRaw(ShopConflicts::HAVING);
-        $conflicts = DB::query()->fromSub($conflictQuery, 'c')->count();
+        $listings = DatabaseRow::from(DB::query()
+            ->fromSub($this->listedBooks()->selectRaw('count(id) as listings'), 'listed')
+            ->selectRaw('count(*) filter (where listings > 1) as multi_shop')
+            ->selectRaw('count(*) filter (where listings = 1) as single_shop')
+            ->selectRaw('coalesce(sum(listings), 0) as listings')
+            ->first());
 
-        return [
-            'total' => $total,
-            'enriched' => $enriched,
-            'enriched_pct' => $total > 0 ? round($enriched / $total * 100, 1) : 0,
-            'multi_shop' => $multiShop,
-            'single_shop' => $singleShop,
-            'avg_shops' => $countValues !== [] ? round($listings / count($countValues), 1) : 0,
-            'conflicts' => $conflicts,
-        ];
+        return new BookStatistics(
+            total: Book::query()->count(),
+            enriched: Book::where('data_source', '!=', DataSource::ShopInferred->value)->count(),
+            multiShop: $listings->int('multi_shop'),
+            singleShop: $listings->int('single_shop'),
+            listings: $listings->int('listings'),
+            conflicts: DB::query()->fromSub($this->listedBooks()->havingRaw(ShopConflicts::HAVING), 'conflicting')->count(),
+        );
     }
 
     /**
-     * @return list<int>
+     * @return list<int> newest first
      */
     public function years(): array
     {
-        $values = DB::table('books')
-            ->whereNotNull('year')
-            ->distinct()
-            ->orderByDesc('year')
-            ->pluck('year')
-            ->all();
-
         $years = [];
-        foreach ($values as $year) {
-            $years[] = DatabaseRow::from([
-                'year' => $year,
-            ])->int('year');
+        foreach (Book::query()->select('year')->whereNotNull('year')->distinct()->orderByDesc('year')->get() as $book) {
+            $years[] = (int) $book->year;
         }
 
         return $years;
+    }
+
+    /**
+     * One row per book that a shop sells.
+     */
+    private function listedBooks(): Builder
+    {
+        return DB::table('shop_books')->select('book_id')->whereNotNull('book_id')->groupBy('book_id');
     }
 }

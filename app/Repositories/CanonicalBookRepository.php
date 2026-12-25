@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Books\DataSource;
 use App\Support\Isbn;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -63,7 +64,7 @@ final class CanonicalBookRepository
 
             if ($bookId === null) {
                 $bookId = DB::table('books')->insertGetId($fields + [
-                    'data_source' => $item['data_source'] ?? 'ibiblioteka',
+                    'data_source' => $item['data_source'] ?? DataSource::Ibiblioteka->value,
                     'libis_code' => $libisCode,
                     'publisher_id' => $publisherId,
                     'upcoming_release' => false,
@@ -72,9 +73,9 @@ final class CanonicalBookRepository
                 ], 'id');
             } else {
                 $currentRow = DatabaseRow::from(DB::table('books')->where('id', $bookId)->first() ?? []);
-                if ($currentRow->nullableString('data_source') === 'shop_inferred'
-                    && ($item['data_source'] ?? null) === 'ibiblioteka') {
-                    $fields['data_source'] = 'ibiblioteka';
+                if ($currentRow->nullableString('data_source') === DataSource::ShopInferred->value
+                    && ($item['data_source'] ?? null) === DataSource::Ibiblioteka->value) {
+                    $fields['data_source'] = DataSource::Ibiblioteka->value;
                     $fields['libis_code'] = $libisCode;
                 }
                 if ($currentRow->nullableInt('publisher_id') === null && $publisherId !== null) {
@@ -117,7 +118,7 @@ final class CanonicalBookRepository
                 'book_id' => $libraryId,
             ]);
         }
-        DB::table('books')->where('id', $ownerId)->where('data_source', 'shop_inferred')->delete();
+        DB::table('books')->where('id', $ownerId)->where('data_source', DataSource::ShopInferred->value)->delete();
 
         return $libraryId;
     }

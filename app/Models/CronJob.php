@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\HasSqlAlchemyDefaults;
+use App\Runs\RunPhase;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Model;
@@ -49,19 +50,27 @@ final class CronJob extends Model
     }
 
     /**
+     * The shop must be loaded.
+     */
+    public function label(): string
+    {
+        return sprintf('%s.%s.%s', $this->shop->name, $this->phase, $this->strategy ?? 'default');
+    }
+
+    /**
      * What to pass as --strategy: scan rows carry 'delta' as a label, not a strategy.
      */
     public function launchStrategy(): string
     {
-        return $this->phase === 'discover' ? ($this->strategy ?? '') : '';
+        return $this->phase === RunPhase::Discover->value ? ($this->strategy ?? '') : '';
     }
 
     public function runPhase(): string
     {
-        if ($this->phase === 'scan') {
-            return 'scan';
+        if ($this->phase === RunPhase::Scan->value) {
+            return RunPhase::Scan->value;
         }
-        if ($this->phase === 'discover' && $this->strategy !== null && $this->strategy !== '') {
+        if ($this->phase === RunPhase::Discover->value && $this->strategy !== null && $this->strategy !== '') {
             return "discover_{$this->strategy}";
         }
 

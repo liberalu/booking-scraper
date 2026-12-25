@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Crawler\RunLifecycle;
 use App\Repositories\CliRunRepository;
 use App\Repositories\ShopRepository;
+use App\Runs\RunStatus;
 use App\Services\MatchService;
 use App\Support\Database;
 use Illuminate\Console\Attributes\Description;
@@ -76,7 +77,7 @@ final class MatchBooks extends Command
             updated: $counters['books_linked'],
             errors: 0,
         );
-        $lifecycle?->finish('completed');
+        $lifecycle?->finish(RunStatus::Completed->value);
         $this->info(sprintf(
             'done — %d linked, %d author link(s), %d synthesised',
             $counters['books_linked'],

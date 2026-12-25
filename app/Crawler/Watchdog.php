@@ -9,13 +9,13 @@ use App\Repositories\WatchdogRepository;
 use App\Runs\RunFailsafe;
 use App\Runs\RunLaunchRequest;
 use App\Runs\RunPhase;
+use App\Runs\RunStatus;
 use App\Support\CrawlSpawner;
 use Illuminate\Support\Sleep;
 use Throwable;
 
 final class Watchdog
 {
-    private const array TICKING_STATUSES = ['running', 'paused'];
     private const string RESTART_ROLE = 'stall-resume';
     private const float READINESS_TIMEOUT_S = 15.0;
 
@@ -170,7 +170,7 @@ final class Watchdog
 
             $status = $this->tick();
 
-            if ($status === 'stopping') {
+            if ($status === RunStatus::Stopping->value) {
                 fwrite(STDERR, "  watchdog: operator stop requested — signalling parent\n");
                 $this->continueParent($parentPid);
                 posix_kill($parentPid, SIGTERM);
@@ -178,7 +178,7 @@ final class Watchdog
                 return;
             }
 
-            if ($status === 'paused') {
+            if ($status === RunStatus::Paused->value) {
                 if (!$this->parentSuspended) {
                     fwrite(STDERR, "  watchdog: operator pause requested — suspending parent\n");
                     posix_kill($parentPid, SIGSTOP);
@@ -190,7 +190,7 @@ final class Watchdog
 
             $this->continueParent($parentPid);
 
-            if ($status !== null && !in_array($status, self::TICKING_STATUSES, true)) {
+            if ($status !== null && !in_array($status, RunStatus::WORKING, true)) {
                 return;
             }
 
@@ -223,7 +223,7 @@ final class Watchdog
 
             fwrite(STDERR, "  watchdog: heartbeat failed ({$throwable->getMessage()})\n");
 
-            return 'running';
+            return RunStatus::Running->value;
         }
     }
 
@@ -247,7 +247,7 @@ final class Watchdog
             $this->runId,
         ));
 
-        $this->failsafe->finalize($this->runId, 'failed', 'stall_timeout', true, $this->dsn);
+        $this->failsafe->finalize($this->runId, RunStatus::Failed->value, 'stall_timeout', true, $this->dsn);
 
         posix_kill($parentPid, SIGTERM);
 

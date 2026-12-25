@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\HasSqlAlchemyDefaults;
+use App\Runs\RunStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -56,12 +58,64 @@ final class ScrapeRun extends Model
         'resumable_after_failure' => false,
     ];
 
+    public function isCompleted(): bool
+    {
+        return $this->status === RunStatus::Completed->value;
+    }
+
+    public function durationSeconds(): ?float
+    {
+        return $this->started_at !== null && $this->finished_at !== null
+            ? $this->started_at->diffInSeconds($this->finished_at, true)
+            : null;
+    }
+
     /**
      * @return BelongsTo<Shop, $this>
      */
     public function shop(): BelongsTo
     {
         return $this->belongsTo(Shop::class, 'shop_id');
+    }
+
+    /**
+     * @return HasMany<ScrapeRunEvent, $this>
+     */
+    public function events(): HasMany
+    {
+        return $this->hasMany(ScrapeRunEvent::class, 'run_id');
+    }
+
+    /**
+     * @return HasMany<ScrapeUrlItem, $this>
+     */
+    public function urlItems(): HasMany
+    {
+        return $this->hasMany(ScrapeUrlItem::class, 'run_id');
+    }
+
+    /**
+     * @return HasMany<ValidationIssue, $this>
+     */
+    public function issues(): HasMany
+    {
+        return $this->hasMany(ValidationIssue::class, 'last_seen_run_id');
+    }
+
+    /**
+     * @return HasMany<ShopBook, $this>
+     */
+    public function createdBooks(): HasMany
+    {
+        return $this->hasMany(ShopBook::class, 'created_run_id');
+    }
+
+    /**
+     * @return HasMany<ShopBookChange, $this>
+     */
+    public function bookChanges(): HasMany
+    {
+        return $this->hasMany(ShopBookChange::class, 'scrape_run_id');
     }
 
     protected function casts(): array

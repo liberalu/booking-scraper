@@ -7,8 +7,8 @@ namespace Tests\Repositories;
 use App\DTO\Request\IssueQueryInput;
 use App\DTO\Request\RunQueryInput;
 use App\Models\ScrapeRun;
-use App\Repositories\IssueReadRepository;
-use App\Repositories\RunReadRepository;
+use App\Queries\Api\IssuesQuery;
+use App\Queries\Api\RunsQuery;
 use App\Repositories\StructuralValidationRepository;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +34,7 @@ final class ReadRepositoryIntegrationTest extends TestCase
     #[Group('db')]
     public function testReadRepositoriesPreserveTheirDatabaseContracts(): void
     {
-        $runs = new RunReadRepository();
+        $runs = resolve(RunsQuery::class);
         $runList = $runs->index($this->runInput());
         self::assertArrayHasKey('runs', $runList);
         self::assertArrayHasKey('kpis', $runList);
@@ -48,7 +48,7 @@ final class ReadRepositoryIntegrationTest extends TestCase
         self::assertArrayHasKey('events', $runDetail);
         self::assertArrayHasKey('issues', $runDetail);
 
-        $issues = (new IssueReadRepository())->index($this->issueInput());
+        $issues = resolve(IssuesQuery::class)->index($this->issueInput());
         self::assertArrayHasKey('issues', $issues);
         self::assertArrayHasKey('counts', $issues);
         self::assertSame('all', $issues['kind']);

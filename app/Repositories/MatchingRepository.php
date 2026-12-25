@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Books\DataSource;
 use App\Support\Config;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -137,7 +138,7 @@ final class MatchingRepository
         $publisherId = $this->stickyPublisherId($candidates);
 
         $bookId = $this->connection()->table('books')->insertGetId([
-            'data_source' => 'shop_inferred',
+            'data_source' => DataSource::ShopInferred->value,
             'libis_code' => null,
             'title' => $winner->nullableString('title') ?? '(untitled)',
             'year' => $winner->nullableInt('year'),

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Discovery\UrlType;
+use App\Issues\LifecycleState;
 use App\Models\DiscoveredUrl;
 use App\Models\ShopBook;
 use App\Support\UrlUtils;
@@ -26,7 +28,7 @@ final class DiscoveredUrlRepository
     ): DiscoveredUrl {
         $normalized = UrlUtils::normalize($url);
         $now = Date::now('UTC');
-        $initialType = $shopBookId !== null ? 'product' : 'unknown';
+        $initialType = $shopBookId !== null ? UrlType::Product->value : UrlType::Unknown->value;
 
         $sets = ['last_seen_at = ?'];
         $bindings = [$now];
@@ -71,7 +73,7 @@ final class DiscoveredUrlRepository
         bool $isPartial = false,
         bool $isConfirmedBook = false,
     ): DiscoveredUrl {
-        $targetType = $isPartial ? 'product_partial' : 'product';
+        $targetType = $isPartial ? UrlType::ProductPartial->value : UrlType::Product->value;
         $normalized = UrlUtils::normalize($url);
         $now = Date::now('UTC');
 
@@ -85,11 +87,11 @@ final class DiscoveredUrlRepository
             }
             // A listing alone does not undo the page's own "not a product" verdict:
             // toys share the book categories and would be revived on every discover.
-            $isOverruled = $existing->url_type === 'non_product' && ($isConfirmedBook || !$isPartial);
-            if ($isOverruled || in_array($existing->url_type, ['unknown', 'unreachable'], true)) {
+            $isOverruled = $existing->url_type === UrlType::NonProduct->value && ($isConfirmedBook || !$isPartial);
+            if ($isOverruled || in_array($existing->url_type, [UrlType::Unknown->value, UrlType::Unreachable->value], true)) {
                 $existing->url_type = $targetType;
-            } elseif ($existing->url_type === 'product_partial' && !$isPartial) {
-                $existing->url_type = 'product';
+            } elseif ($existing->url_type === UrlType::ProductPartial->value && !$isPartial) {
+                $existing->url_type = UrlType::Product->value;
             }
             $existing->fail_count = 0;
             $existing->last_seen_at = $now;
@@ -135,7 +137,7 @@ final class DiscoveredUrlRepository
         DiscoveredUrl::where('shop_id', $shopId)
             ->where('normalized_url', UrlUtils::normalize($url))
             ->update([
-                'url_type' => 'product',
+                'url_type' => UrlType::Product->value,
                 'fail_count' => 0,
                 'last_http_status' => 200,
                 'last_checked_at' => $now,
@@ -157,9 +159,9 @@ final class DiscoveredUrlRepository
         return DB::table('scrape_failures')
             ->where('shop_id', $shopId)
             ->whereIn('url', [$url, UrlUtils::normalize($url)])
-            ->where('lifecycle_state', 'new')
+            ->where('lifecycle_state', LifecycleState::New->value)
             ->update([
-                'lifecycle_state' => 'resolved',
+                'lifecycle_state' => LifecycleState::Resolved->value,
             ]);
     }
 
@@ -196,13 +198,13 @@ final class DiscoveredUrlRepository
             return null;
         }
 
-        if ($row->url_type === 'product') {
+        if ($row->url_type === UrlType::Product->value) {
             // A page that used to be a product and now is not: the shop replaced
             // or removed it (WooCommerce and Cloudflare both answer 200 with a
             // "nothing here" page). Count it like a 404 rather than flip the type.
             $this->recordMiss($row, 200, $runId);
         } else {
-            $row->url_type = 'non_product';
+            $row->url_type = UrlType::NonProduct->value;
             $row->fail_count = 0;
             $row->last_checked_at = $now;
             $row->last_seen_at = $now;
@@ -253,7 +255,7 @@ final class DiscoveredUrlRepository
         }
 
         if ($row->fail_count >= self::UNREACHABLE_AFTER
-            && !in_array($row->url_type, ['non_product', 'unreachable'], true)) {
+            && !in_array($row->url_type, [UrlType::NonProduct->value, UrlType::Unreachable->value], true)) {
             $this->retire($row);
         }
         $row->save();
@@ -307,7 +309,7 @@ final class DiscoveredUrlRepository
 
     private function retire(DiscoveredUrl $row): void
     {
-        $row->url_type = 'unreachable';
+        $row->url_type = UrlType::Unreachable->value;
         if ($row->shop_book_id !== null) {
             ShopBook::whereKey($row->shop_book_id)
                 ->where('is_active', true)

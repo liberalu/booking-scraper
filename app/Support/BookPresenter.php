@@ -17,7 +17,7 @@ final class BookPresenter
             'id' => $sb->id,
             'title' => $sb->title,
             'author' => $sb->author !== null && $sb->author !== '' ? $sb->author : '—',
-            'shop' => $sb->shop->name ?? '—',
+            'shop' => $sb->shop->name,
             'isbn' => $sb->isbn,
             'sku' => $sb->sku,
             'price' => $sb->price !== null ? '€' . number_format((float) $sb->price, 2, '.', '') : '—',

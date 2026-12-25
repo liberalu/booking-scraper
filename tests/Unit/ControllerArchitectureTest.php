@@ -65,7 +65,7 @@ final class ControllerArchitectureTest extends TestCase
             $source = (string) file_get_contents($file);
             $name = basename($file);
 
-            self::assertStringContainsString('App\\Repositories\\', $source, $name);
+            self::assertMatchesRegularExpression('/^use App\\\\(?:Repositories|Services)\\\\/m', $source, $name);
             self::assertStringNotContainsString('Illuminate\\Database', $source, $name);
             self::assertStringNotContainsString('Facades\\DB', $source, $name);
             self::assertStringNotContainsString('DB::', $source, $name);
@@ -126,7 +126,7 @@ final class ControllerArchitectureTest extends TestCase
             self::assertStringNotContainsString('use PDO;', $source, $name);
             self::assertStringNotContainsString('->prepare(', $source, $name);
             self::assertDoesNotMatchRegularExpression(
-                '/\\b(?:Book|BookIsbn|CronJob|DiscoveredUrl|Price|ScrapeRun|ScrapeUrlItem|Shop|ShopAuthor|ShopBook|ShopBookAttribute|UrlClassification|ValidationIssue)::(?:query|where|whereKey|whereIn|find|findOrFail|with|create|count)\\b/',
+                '/\\b(?:Book|BookIsbn|CronJob|DiscoveredUrl|Price|ScrapeRun|ScrapeRunEvent|ScrapeUrlItem|Shop|ShopAuthor|ShopBook|ShopBookAttribute|ShopBookChange|UrlClassification|ValidationIssue)::(?:query|where|whereKey|whereIn|find|findOrFail|with|create|count)\\b/',
                 $source,
                 $name,
             );

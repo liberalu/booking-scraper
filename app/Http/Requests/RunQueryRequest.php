@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\DTO\Request\RunQueryInput;
+use App\Runs\RunStatus;
+use App\Runs\UrlItemStatus;
 use Illuminate\Validation\Rule;
 
 final class RunQueryRequest extends ApiFormRequest
 {
-    private const array RUN_STATUSES = ['all', 'running', 'paused', 'stopping', 'completed', 'failed'];
-    private const array URL_ITEM_STATUSES = ['all', 'pending', 'processing', 'done', 'failed'];
+    private const string ALL_STATUSES = 'all';
 
     /**
      * @return array<string, list<mixed>>
@@ -18,13 +19,13 @@ final class RunQueryRequest extends ApiFormRequest
     public function rules(): array
     {
         $statuses = $this->route()?->hasParameter('run') === true
-            ? self::URL_ITEM_STATUSES
-            : self::RUN_STATUSES;
+            ? UrlItemStatus::ALL
+            : RunStatus::ALL;
 
         return [
             'shop' => ['sometimes', 'nullable', 'string', 'max:100', 'exists:shops,name'],
             'phase' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'status' => ['sometimes', 'nullable', 'string', Rule::in($statuses)],
+            'status' => ['sometimes', 'nullable', 'string', Rule::in([self::ALL_STATUSES, ...$statuses])],
             'when' => ['sometimes', 'nullable', 'string', Rule::in(['any', 'today', '24h', '7d', '30d'])],
             'q' => ['sometimes', 'nullable', 'string', 'max:500'],
             'page' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100000'],

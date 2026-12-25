@@ -6,6 +6,7 @@ namespace App\Repositories;
 
 use App\Models\CronJob;
 use App\Repositories\Contracts\SchedulerRepositoryInterface;
+use App\Runs\RunStatus;
 use Illuminate\Support\Facades\DB;
 
 final class SchedulerRepository implements SchedulerRepositoryInterface
@@ -25,7 +26,7 @@ final class SchedulerRepository implements SchedulerRepositoryInterface
     {
         $run = DB::table('scrape_runs')
             ->where('shop_id', $job->shop_id)
-            ->whereIn('status', ['running', 'stopping', 'paused'])
+            ->whereIn('status', RunStatus::ACTIVE)
             ->whereNotIn('phase', self::POST_PHASES)
             ->orderBy('id')
             ->first();

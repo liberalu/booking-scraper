@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Queries\Api;
 
-use App\Repositories\RepeatedFailureReadRepository;
+use App\DTO\ReadModel\RepeatedFailure;
+use App\Services\Runs\RepeatedFailureService;
 
 final readonly class RepeatedFailuresQuery
 {
     public function __construct(
-        private RepeatedFailureReadRepository $failures,
+        private RepeatedFailureService $failures,
     ) {
     }
 
@@ -18,6 +19,11 @@ final readonly class RepeatedFailuresQuery
      */
     public function __invoke(): array
     {
-        return ($this->failures)();
+        return [
+            'items' => array_map(
+                static fn (RepeatedFailure $failure): array => $failure->toArray(),
+                $this->failures->index(),
+            ),
+        ];
     }
 }

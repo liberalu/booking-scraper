@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Discovery\UrlType;
+use App\Issues\LifecycleState;
+use App\Runs\UrlItemStatus;
 use App\Support\UrlUtils;
 use Generator;
 use Illuminate\Database\Query\Builder;
@@ -32,7 +35,7 @@ final class CrawlerQueueRepository
     {
         return $this->strings(DB::table('discovered_urls')
             ->where('shop_id', $shopId)
-            ->whereIn('url_type', ['product', 'non_product', 'unreachable'])
+            ->whereIn('url_type', [UrlType::Product->value, UrlType::NonProduct->value, UrlType::Unreachable->value])
             ->where('last_checked_at', '>=', Date::now('UTC')->subDays(7))
             ->pluck('normalized_url')
             ->all());
@@ -55,7 +58,7 @@ final class CrawlerQueueRepository
                 $row = DatabaseRow::from($raw);
                 $known[$row->string('normalized_url')] = [
                     'id' => $row->int('id'),
-                    'url_type' => $row->nullableString('url_type') ?? 'product',
+                    'url_type' => $row->nullableString('url_type') ?? UrlType::Product->value,
                 ];
             }
 
@@ -68,8 +71,8 @@ final class CrawlerQueueRepository
                     'shop_id' => $shopId,
                     'discovered_url_id' => $discovered['id'] ?? null,
                     'url' => $url,
-                    'url_type' => $discovered['url_type'] ?? 'product',
-                    'status' => 'pending',
+                    'url_type' => $discovered['url_type'] ?? UrlType::Product->value,
+                    'status' => UrlItemStatus::Pending->value,
                     'created_at' => $now,
                 ];
             }
@@ -89,9 +92,9 @@ final class CrawlerQueueRepository
             $claimed += DB::table('scrape_url_items')
                 ->where('run_id', $runId)
                 ->whereIn('url', $chunk)
-                ->where('status', 'pending')
+                ->where('status', UrlItemStatus::Pending->value)
                 ->update([
-                    'status' => 'processing',
+                    'status' => UrlItemStatus::Processing->value,
                     'claimed_at' => Date::now('UTC'),
                     'attempts' => DB::raw('attempts + 1'),
                 ]);
@@ -103,7 +106,7 @@ final class CrawlerQueueRepository
     public function markDone(int $runId, string $url, ?int $httpStatus = null, ?int $responseBytes = null): bool
     {
         $fields = [
-            'status' => 'done',
+            'status' => UrlItemStatus::Done->value,
             'done_at' => Date::now('UTC'),
         ];
         if ($httpStatus !== null) {
@@ -116,7 +119,7 @@ final class CrawlerQueueRepository
         return DB::table('scrape_url_items')
             ->where('run_id', $runId)
             ->where('url', $url)
-            ->whereIn('status', ['pending', 'processing'])
+            ->whereIn('status', [UrlItemStatus::Pending->value, UrlItemStatus::Processing->value])
             ->update($fields) > 0;
     }
 
@@ -131,7 +134,7 @@ final class CrawlerQueueRepository
             $item = DB::table('scrape_url_items')
                 ->where('run_id', $runId)
                 ->where('url', $url)
-                ->whereIn('status', ['pending', 'processing', 'done'])
+                ->whereIn('status', [UrlItemStatus::Pending->value, UrlItemStatus::Processing->value, UrlItemStatus::Done->value])
                 ->lockForUpdate()
                 ->first(['id', 'shop_id', 'discovered_url_id']);
             if ($item === null) {
@@ -141,7 +144,7 @@ final class CrawlerQueueRepository
             $row = DatabaseRow::from($item);
             $now = Date::now('UTC');
             $fields = [
-                'status' => 'failed',
+                'status' => UrlItemStatus::Failed->value,
                 'done_at' => $now,
             ];
             if ($httpStatus !== null) {
@@ -159,7 +162,7 @@ final class CrawlerQueueRepository
                 'error_reason' => $reason,
                 'http_status' => $httpStatus,
                 'error_detail' => $detail === null ? null : mb_substr($detail, 0, self::MAX_ERROR_DETAIL_LENGTH),
-                'lifecycle_state' => 'new',
+                'lifecycle_state' => LifecycleState::New->value,
             ]);
 
             return true;
@@ -170,7 +173,7 @@ final class CrawlerQueueRepository
     {
         return DB::table('scrape_url_items')
             ->where('run_id', $runId)
-            ->where('status', 'done')
+            ->where('status', UrlItemStatus::Done->value)
             ->count();
     }
 
@@ -181,7 +184,7 @@ final class CrawlerQueueRepository
     {
         return $this->strings(DB::table('scrape_url_items')
             ->where('run_id', $runId)
-            ->where('status', 'pending')
+            ->where('status', UrlItemStatus::Pending->value)
             ->orderBy('id')
             ->pluck('url')
             ->all());
@@ -193,7 +196,7 @@ final class CrawlerQueueRepository
             $limit,
             DB::table('scrape_url_items')
                 ->where('run_id', $runId)
-                ->where('status', 'pending')
+                ->where('status', UrlItemStatus::Pending->value)
                 ->count(),
         );
     }
@@ -205,7 +208,7 @@ final class CrawlerQueueRepository
     {
         $query = DB::table('scrape_url_items')
             ->where('run_id', $runId)
-            ->where('status', 'pending')
+            ->where('status', UrlItemStatus::Pending->value)
             ->orderBy('id')
             ->limit($limit);
 
@@ -250,7 +253,7 @@ final class CrawlerQueueRepository
     {
         $query = DB::table('discovered_urls')
             ->where('shop_id', $shopId)
-            ->where('url_type', '!=', 'non_product')
+            ->where('url_type', '!=', UrlType::NonProduct->value)
             ->where(static function (Builder $query): void {
                 $query->where('fail_count', '<', 3)
                     ->orWhere('last_checked_at', '<', Date::now('UTC')->subDays(7))
@@ -263,7 +266,7 @@ final class CrawlerQueueRepository
             // vanished would otherwise never be visited again until the
             // twice-monthly full rescan — which pegasas does not even have.
             $query->where(static function (Builder $query): void {
-                $query->where('url_type', '!=', 'product')
+                $query->where('url_type', '!=', UrlType::Product->value)
                     ->orWhereExists(static function (Builder $sub): void {
                         $sub->selectRaw('1')
                             ->from('shop_books')

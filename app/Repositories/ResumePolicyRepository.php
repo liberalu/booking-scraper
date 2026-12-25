@@ -6,6 +6,8 @@ namespace App\Repositories;
 
 use App\DTO\ReadModel\ResumableRun;
 use App\Runs\RunEvent;
+use App\Runs\RunStatus;
+use App\Runs\UrlItemStatus;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -79,9 +81,9 @@ final class ResumePolicyRepository
             ->where('shop_id', $shopId)
             ->where('phase', $phase)
             ->where(function (Builder $query): void {
-                $query->whereIn('status', ['running', 'paused'])
+                $query->whereIn('status', RunStatus::WORKING)
                     ->orWhere(function (Builder $inner): void {
-                        $inner->where('status', 'failed')
+                        $inner->where('status', RunStatus::Failed->value)
                             ->where('resumable_after_failure', true)
                             ->where(function (Builder $reason): void {
                                 $reason->whereNull('close_reason')
@@ -92,7 +94,7 @@ final class ResumePolicyRepository
             ->whereExists(function (Builder $query): void {
                 $query->from('scrape_url_items')
                     ->whereColumn('scrape_url_items.run_id', 'scrape_runs.id')
-                    ->where('scrape_url_items.status', 'pending');
+                    ->where('scrape_url_items.status', UrlItemStatus::Pending->value);
             });
     }
 

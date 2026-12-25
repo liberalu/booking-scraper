@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Issues\LifecycleState;
 use App\Support\ValidationRules;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -81,7 +82,7 @@ final readonly class StructuralValidationRepository
             $slug = ValidationRules::slugFromUrl($row->string('url'));
             if (ValidationRules::looksDiacriticLossy($slug, $row->nullableString('title'))) {
                 $issue = $this->issue($runId, $row->string('url'), 'slug', 'slug_diacritic_loss', $slug, $row->int('id'));
-                $issue['initial_state'] = 'acknowledged';
+                $issue['initial_state'] = LifecycleState::Acknowledged->value;
                 $results[] = $issue;
             }
         }

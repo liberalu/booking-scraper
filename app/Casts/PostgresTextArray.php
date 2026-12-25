@@ -9,15 +9,28 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 /**
- * @implements CastsAttributes<list<string>, list<string>|string>
+ * @implements CastsAttributes<list<string>|null, list<string>|string>
  */
-final class PostgresTextArray implements CastsAttributes
+final readonly class PostgresTextArray implements CastsAttributes
 {
     /**
-     * @return list<string>
+     * Cast argument that keeps a null column null; without it null reads as an empty list.
      */
-    public function get(Model $model, string $key, mixed $value, array $attributes): array
+    public const string NULLABLE = self::class . ':nullable';
+
+    public function __construct(
+        private ?string $mode = null,
+    ) {
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    public function get(Model $model, string $key, mixed $value, array $attributes): ?array
     {
+        if ($value === null && $this->mode !== null) {
+            return null;
+        }
         if ($value === null || $value === '') {
             return [];
         }

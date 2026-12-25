@@ -4,55 +4,57 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Issues\IssueSeverity;
+
 final class IssueMetadata
 {
     public const array SEVERITY = [
-        'active_no_price' => 'critical',
-        'attribute_invalid_value' => 'warning',
-        'attribute_unknown_key' => 'warning',
-        'book_no_metadata' => 'warning',
-        'book_no_signals' => 'info',
-        'discover_backend_5xx' => 'warning',
-        'discover_empty_first_page' => 'critical',
-        'discover_fetch_failed' => 'warning',
-        'discover_zero_yield' => 'critical',
-        'duplicate_sitemap_url' => 'info',
-        'empty_response' => 'warning',
-        'field_cleared' => 'critical',
-        'format_is_dimensions' => 'info',
-        'format_mismatch' => 'warning',
-        'html_in_text' => 'warning',
-        'in_stock_no_price' => 'critical',
-        'invalid_isbn' => 'warning',
-        'invalid_price' => 'critical',
-        'invalid_price_original' => 'critical',
-        'invalid_url' => 'warning',
-        'invalid_year' => 'warning',
-        'isbn_duplicate' => 'warning',
-        'match_isbn_drift' => 'warning',
-        'missing_price' => 'critical',
-        'missing_title' => 'critical',
-        'no_price_history' => 'warning',
-        'non_book_has_isbn' => 'warning',
-        'non_product_active' => 'info',
-        'orphan_no_url' => 'info',
-        'price_higher_than_original' => 'critical',
-        'price_zero' => 'critical',
-        'product_url_non_book' => 'info',
-        'redirect_to_homepage' => 'warning',
-        'scrape_run_failed' => 'critical',
-        'slug_diacritic_loss' => 'info',
-        'slug_title_mismatch' => 'info',
-        'stale_active' => 'warning',
-        'suspicious_title' => 'warning',
-        'title_author_duplicate' => 'warning',
-        'unmatched_has_isbn' => 'info',
-        'unreachable_active' => 'warning',
-        'url_aliases' => 'info',
-        'url_pattern_filtered' => 'info',
-        'year_out_of_range' => 'warning',
-        'year_pages_swap' => 'warning',
-        'zero_price' => 'critical',
+        'active_no_price' => IssueSeverity::Critical->value,
+        'attribute_invalid_value' => IssueSeverity::Warning->value,
+        'attribute_unknown_key' => IssueSeverity::Warning->value,
+        'book_no_metadata' => IssueSeverity::Warning->value,
+        'book_no_signals' => IssueSeverity::Info->value,
+        'discover_backend_5xx' => IssueSeverity::Warning->value,
+        'discover_empty_first_page' => IssueSeverity::Critical->value,
+        'discover_fetch_failed' => IssueSeverity::Warning->value,
+        'discover_zero_yield' => IssueSeverity::Critical->value,
+        'duplicate_sitemap_url' => IssueSeverity::Info->value,
+        'empty_response' => IssueSeverity::Warning->value,
+        'field_cleared' => IssueSeverity::Critical->value,
+        'format_is_dimensions' => IssueSeverity::Info->value,
+        'format_mismatch' => IssueSeverity::Warning->value,
+        'html_in_text' => IssueSeverity::Warning->value,
+        'in_stock_no_price' => IssueSeverity::Critical->value,
+        'invalid_isbn' => IssueSeverity::Warning->value,
+        'invalid_price' => IssueSeverity::Critical->value,
+        'invalid_price_original' => IssueSeverity::Critical->value,
+        'invalid_url' => IssueSeverity::Warning->value,
+        'invalid_year' => IssueSeverity::Warning->value,
+        'isbn_duplicate' => IssueSeverity::Warning->value,
+        'match_isbn_drift' => IssueSeverity::Warning->value,
+        'missing_price' => IssueSeverity::Critical->value,
+        'missing_title' => IssueSeverity::Critical->value,
+        'no_price_history' => IssueSeverity::Warning->value,
+        'non_book_has_isbn' => IssueSeverity::Warning->value,
+        'non_product_active' => IssueSeverity::Info->value,
+        'orphan_no_url' => IssueSeverity::Info->value,
+        'price_higher_than_original' => IssueSeverity::Critical->value,
+        'price_zero' => IssueSeverity::Critical->value,
+        'product_url_non_book' => IssueSeverity::Info->value,
+        'redirect_to_homepage' => IssueSeverity::Warning->value,
+        'scrape_run_failed' => IssueSeverity::Critical->value,
+        'slug_diacritic_loss' => IssueSeverity::Info->value,
+        'slug_title_mismatch' => IssueSeverity::Info->value,
+        'stale_active' => IssueSeverity::Warning->value,
+        'suspicious_title' => IssueSeverity::Warning->value,
+        'title_author_duplicate' => IssueSeverity::Warning->value,
+        'unmatched_has_isbn' => IssueSeverity::Info->value,
+        'unreachable_active' => IssueSeverity::Warning->value,
+        'url_aliases' => IssueSeverity::Info->value,
+        'url_pattern_filtered' => IssueSeverity::Info->value,
+        'year_out_of_range' => IssueSeverity::Warning->value,
+        'year_pages_swap' => IssueSeverity::Warning->value,
+        'zero_price' => IssueSeverity::Critical->value,
     ];
     public const array DESCRIPTIONS = [
         'active_no_price' => 'Book is marked active but has no price on record. The pricing element may have moved or the product was unpublished from the shop.',
@@ -105,7 +107,7 @@ final class IssueMetadata
 
     public static function severity(string $issue): string
     {
-        return self::SEVERITY[$issue] ?? 'warning';
+        return self::SEVERITY[$issue] ?? IssueSeverity::Warning->value;
     }
 
     public static function description(string $issue): string
@@ -116,11 +118,11 @@ final class IssueMetadata
     /**
      * @return list<string>
      */
-    public static function typesWithSeverity(string $severity): array
+    public static function typesWithSeverity(IssueSeverity $severity): array
     {
         return array_keys(array_filter(
             self::SEVERITY,
-            static fn (string $value): bool => $value === $severity,
+            static fn (string $value): bool => $value === $severity->value,
         ));
     }
 }

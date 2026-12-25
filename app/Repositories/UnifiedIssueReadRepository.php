@@ -5,214 +5,168 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Casts\PostgresTextArray;
+use App\DTO\IssueFilter;
+use App\DTO\ReadModel\IssueStateCounts;
+use App\DTO\ReadModel\ListedIssue;
+use App\DTO\ReadModel\Page;
+use App\Issues\IssueKind;
+use App\Issues\IssueSeverity;
+use App\Issues\LifecycleState;
 use App\Support\IssueMetadata;
+use App\Support\SortDirection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
- * @phpstan-type UnifiedIssue array{
- *     id: int, kind: string, url: string, field: string, issue: string,
- *     raw_value: string|null, error_reason: string|null, http_status: int|null,
- *     scrape_run_id: int, shop_book_id: int|null, shop_book_title: string|null,
- *     shop_id: int|null, shop_name: string|null, url_type: string|null,
- *     book_type: string|null, lifecycle_state: string, severity: string,
- *     added_at: string|null
- * }
+ * Validation issues and scrape failures as one list.
  */
 final class UnifiedIssueReadRepository
 {
-    private const array LIFECYCLE_STATES = ['new', 'acknowledged', 'snoozed', 'resolved'];
+    private const array SORT_COLUMNS = [
+        'id' => 'id',
+        'type' => 'issue',
+        'shop' => 'shop_name',
+        'book' => 'shop_book_title',
+        'sev' => 'severity_rank',
+    ];
+    private const string DEFAULT_SORT_COLUMN = 'added_at';
+    private const int CRITICAL_RANK = 1;
 
     /**
-     * @param  'asc'|'desc'  $order
-     * @return array{rows: list<UnifiedIssue>, total: int, counts: array{new: int, acknowledged: int, snoozed: int, resolved: int, total: int}}
+     * Prefixes of the error reasons that mean the crawler, not one page, is broken.
      */
-    public function fetch(
-        string $kind,
-        string $state,
-        ?int $shopId,
-        string $issueType,
-        ?int $runId,
-        string $search,
-        string $severity,
-        ?string $urlType,
-        ?string $bookType,
-        string $sortBy,
-        string $order,
-        int $page,
-        int $perPage,
-    ): array {
-        $union = $this->union(
-            $kind,
-            $state,
-            $shopId,
-            $issueType,
-            $runId,
-            $search,
-            $severity,
-            $urlType,
-            $bookType,
-        );
-        $query = DB::query()->fromSub($union, 'issues');
-        $total = (clone $query)->count();
-        $column = match ($sortBy) {
-            'id' => 'id',
-            'type' => 'issue',
-            'shop' => 'shop_name',
-            'book' => 'shop_book_title',
-            'sev' => 'severity_rank',
-            default => 'added_at',
-        };
-        $rows = $query->orderBy($column, $order)
-            ->orderBy('id', $order)
-            ->orderByRaw("case when kind = 'validation' then 0 else 1 end")
-            ->offset(($page - 1) * $perPage)
-            ->limit($perPage)
-            ->get();
+    private const array CRITICAL_REASONS = ['request_error', 'anti_bot_detected', 'schema_drift'];
 
+    /**
+     * @return Page<ListedIssue>
+     */
+    public function page(IssueFilter $filter, string $sortBy, SortDirection $order, int $page, int $perPage): Page
+    {
+        $query = DB::query()->fromSub($this->issues($filter, $filter->state), 'issues');
+        $total = $query->count();
+        $rows = $query
+            ->orderBy(self::SORT_COLUMNS[$sortBy] ?? self::DEFAULT_SORT_COLUMN, $order->value)
+            ->orderBy('id', $order->value)
+            ->orderByRaw('case when kind = ? then 0 else 1 end', [IssueKind::Validation->value])
+            ->forPage($page, $perPage)
+            ->get();
         $issues = [];
         foreach ($rows as $raw) {
+            $issues[] = $this->issue(DatabaseRow::from($raw));
+        }
+
+        return new Page($issues, $total, $page, $perPage);
+    }
+
+    /**
+     * Counts what the filter matches in every state, ignoring the state it asks for.
+     */
+    public function countByState(IssueFilter $filter): IssueStateCounts
+    {
+        $counts = [];
+        foreach (DB::query()->fromSub($this->issues($filter, ''), 'issues')->select('lifecycle_state')
+            ->selectRaw('count(*) as count')->groupBy('lifecycle_state')->get() as $raw) {
             $row = DatabaseRow::from($raw);
-            $issues[] = [
-                'id' => $row->int('id'),
-                'kind' => $row->string('kind'),
-                'url' => $row->string('url'),
-                'field' => $row->string('field'),
-                'issue' => $row->string('issue'),
-                'raw_value' => $row->nullableString('raw_value'),
-                'error_reason' => $row->nullableString('error_reason'),
-                'http_status' => $row->nullableInt('http_status'),
-                'scrape_run_id' => $row->int('scrape_run_id'),
-                'shop_book_id' => $row->nullableInt('shop_book_id'),
-                'shop_book_title' => $row->nullableString('shop_book_title'),
-                'shop_id' => $row->nullableInt('shop_id'),
-                'shop_name' => $row->nullableString('shop_name'),
-                'url_type' => $row->nullableString('url_type'),
-                'book_type' => $row->nullableString('book_type'),
-                'lifecycle_state' => $row->string('lifecycle_state'),
-                'severity' => $row->string('kind') === 'validation'
-                    ? IssueMetadata::severity($row->string('issue'))
-                    : ($row->int('severity_rank') === 1 ? 'critical' : 'warning'),
-                'added_at' => $row->nullableString('added_at'),
-            ];
+            $counts[$row->string('lifecycle_state')] = $row->int('count');
         }
 
-        $countsUnion = $this->union(
-            $kind,
-            '',
-            $shopId,
-            $issueType,
-            $runId,
-            $search,
-            $severity,
-            $urlType,
-            $bookType,
+        return new IssueStateCounts(
+            new: $counts[LifecycleState::New->value] ?? 0,
+            acknowledged: $counts[LifecycleState::Acknowledged->value] ?? 0,
+            snoozed: $counts[LifecycleState::Snoozed->value] ?? 0,
+            resolved: $counts[LifecycleState::Resolved->value] ?? 0,
         );
-
-        return [
-            'rows' => $issues,
-            'total' => $total,
-            'counts' => $this->counts($countsUnion),
-        ];
     }
 
-    private function union(
-        string $kind,
-        string $state,
-        ?int $shopId,
-        string $issueType,
-        ?int $runId,
-        string $search,
-        string $severity,
-        ?string $urlType,
-        ?string $bookType,
-    ): Builder {
-        $queries = [];
-        if ($kind !== 'scrape_failure') {
-            $queries[] = $this->validationQuery(
-                $state,
-                $shopId,
-                $issueType,
-                $runId,
-                $search,
-                $severity,
-                $urlType,
-                $bookType,
-            );
-        }
-        if ($kind !== 'validation') {
-            $queries[] = $this->failureQuery($state, $shopId, $issueType, $runId, $search, $severity);
-        }
+    private function issue(DatabaseRow $row): ListedIssue
+    {
+        $kind = IssueKind::from($row->string('kind'));
+        $failureSeverity = $row->int('severity_rank') === self::CRITICAL_RANK ? IssueSeverity::Critical : IssueSeverity::Warning;
 
-        $union = array_shift($queries) ?? throw new LogicException('At least one issue source is required');
-        foreach ($queries as $query) {
-            $union->unionAll($query);
-        }
-
-        return $union;
+        return new ListedIssue(
+            id: $row->int('id'),
+            kind: $kind,
+            url: $row->string('url'),
+            field: $row->string('field'),
+            issue: $row->string('issue'),
+            rawValue: $row->nullableString('raw_value'),
+            errorReason: $row->nullableString('error_reason'),
+            httpStatus: $row->nullableInt('http_status'),
+            runId: $row->int('scrape_run_id'),
+            shopBookId: $row->nullableInt('shop_book_id'),
+            shopBookTitle: $row->nullableString('shop_book_title'),
+            shopId: $row->nullableInt('shop_id'),
+            shopName: $row->nullableString('shop_name'),
+            urlType: $row->nullableString('url_type'),
+            bookType: $row->nullableString('book_type'),
+            lifecycleState: $row->string('lifecycle_state'),
+            severity: $kind === IssueKind::Validation
+                ? IssueMetadata::severity($row->string('issue'))
+                : $failureSeverity->value,
+            addedAt: $row->value('added_at') === null ? null : $row->dateTime('added_at'),
+        );
     }
 
-    private function validationQuery(
-        string $state,
-        ?int $shopId,
-        string $issueType,
-        ?int $runId,
-        string $search,
-        string $severity,
-        ?string $urlType,
-        ?string $bookType,
-    ): Builder {
-        $critical = IssueMetadata::typesWithSeverity('critical');
+    private function issues(IssueFilter $filter, string $state): Builder
+    {
+        return match ($filter->kind) {
+            IssueKind::Validation => $this->validationIssues($filter, $state),
+            IssueKind::ScrapeFailure => $this->scrapeFailures($filter, $state),
+            null => $this->validationIssues($filter, $state)->unionAll($this->scrapeFailures($filter, $state)),
+        };
+    }
+
+    private function validationIssues(IssueFilter $filter, string $state): Builder
+    {
         $query = DB::table('validation_issues as vi')
             ->join('scrape_runs as sr', 'sr.id', '=', 'vi.last_seen_run_id')
             ->leftJoin('shop_books as sb', 'sb.id', '=', 'vi.shop_book_id')
-            ->leftJoin('discovered_urls as du', function (JoinClause $join): void {
+            ->leftJoin('discovered_urls as du', static function (JoinClause $join): void {
                 $join->on('du.url', '=', 'vi.url')->on('du.shop_id', '=', 'sr.shop_id');
             })
             ->leftJoin('shops as s', 's.id', '=', 'sr.shop_id')
             ->selectRaw(
-                "vi.id, 'validation'::text as kind, vi.url, vi.field, vi.issue,
+                'vi.id, ?::text as kind, vi.url, vi.field, vi.issue,
                 vi.raw_value::text as raw_value, null::text as error_reason, null::int as http_status,
                 vi.last_seen_run_id as scrape_run_id, vi.shop_book_id, sb.title as shop_book_title,
                 sr.shop_id, s.name as shop_name, du.url_type::text as url_type,
                 sb.type::text as book_type, vi.lifecycle_state::text as lifecycle_state,
                 sr.started_at as added_at,
-                case when vi.issue = any(?::text[]) then 1 else 2 end as severity_rank",
-                [PostgresTextArray::encode($critical)],
+                case when vi.issue = any(?::text[]) then 1 else 2 end as severity_rank',
+                [
+                    IssueKind::Validation->value,
+                    PostgresTextArray::encode(IssueMetadata::typesWithSeverity(IssueSeverity::Critical)),
+                ],
             );
-        $this->applyState($query, 'vi.lifecycle_state', $state, false);
-        $this->commonFilters($query, 'sr.shop_id', 'vi.last_seen_run_id', 'vi.issue', $shopId, $runId, $issueType);
-        if ($severity !== '') {
-            $query->whereIn('vi.issue', IssueMetadata::typesWithSeverity($severity));
+
+        if ($state === LifecycleState::FILTER_OPEN) {
+            $query->where('vi.lifecycle_state', LifecycleState::New->value);
+        } elseif (in_array($state, LifecycleState::ALL, true)) {
+            $query->where('vi.lifecycle_state', $state);
         }
-        if ($urlType !== null) {
-            $query->where('du.url_type', $urlType);
+        if ($filter->severity instanceof IssueSeverity) {
+            $query->whereIn('vi.issue', IssueMetadata::typesWithSeverity($filter->severity));
         }
-        if ($bookType !== null) {
-            $query->where('sb.type', $bookType);
+        if ($filter->urlType !== null) {
+            $query->where('du.url_type', $filter->urlType);
         }
-        $this->applySearch($query, 'vi.url', $search);
+        if ($filter->bookType !== null) {
+            $query->where('sb.type', $filter->bookType);
+        }
+        $this->applyCommonFilters($query, $filter, 'sr.shop_id', 'vi.last_seen_run_id', 'vi.issue', 'vi.url');
 
         return $query;
     }
 
-    private function failureQuery(
-        string $state,
-        ?int $shopId,
-        string $issueType,
-        ?int $runId,
-        string $search,
-        string $severity,
-    ): Builder {
-        $critical = ['request_error', 'anti_bot_detected', 'schema_drift'];
+    private function scrapeFailures(IssueFilter $filter, string $state): Builder
+    {
         $query = DB::table('scrape_failures as sf')
-            ->leftJoin('shop_books as sb', function (JoinClause $join): void {
+            ->leftJoin('shop_books as sb', static function (JoinClause $join): void {
                 $join->on('sb.shop_id', '=', 'sf.shop_id')->on('sb.url', '=', 'sf.url');
             })
             ->leftJoin('shops as s', 's.id', '=', 'sf.shop_id')
-            ->selectRaw("sf.id, 'scrape_failure'::text as kind, sf.url, 'response'::text as field,
+            ->selectRaw("sf.id, ?::text as kind, sf.url, 'response'::text as field,
                 coalesce(sf.error_reason, 'unknown') as issue, sf.http_status::text as raw_value,
                 sf.error_reason, sf.http_status, sf.run_id as scrape_run_id,
                 sb.id as shop_book_id, sb.title as shop_book_title, sf.shop_id, s.name as shop_name,
@@ -221,86 +175,55 @@ final class UnifiedIssueReadRepository
                 sf.occurred_at as added_at,
                 case when (sf.http_status is null or sf.http_status < 400 or sf.http_status >= 600)
                     and (sf.error_reason like 'request_error%' or sf.error_reason like 'anti_bot_detected%'
-                        or sf.error_reason like 'schema_drift%') then 1 else 2 end as severity_rank");
-        $this->applyState($query, 'sf.lifecycle_state', $state, true);
-        $this->commonFilters($query, 'sf.shop_id', 'sf.run_id', 'sf.error_reason', $shopId, $runId, $issueType);
-        $this->applySearch($query, 'sf.url', $search);
-        if ($severity === 'critical') {
-            $query->where(function (Builder $outer) use ($critical): void {
-                $outer->where(function (Builder $reasons) use ($critical): void {
-                    foreach ($critical as $prefix) {
-                        $reasons->orWhere('sf.error_reason', 'like', "{$prefix}%");
-                    }
-                })->where(fn (Builder $status): Builder => $status->whereNull('sf.http_status')
-                    ->orWhere('sf.http_status', '<', 400)->orWhere('sf.http_status', '>=', 600));
-            });
-        } elseif ($severity === 'warning') {
-            $query->whereNot(function (Builder $outer) use ($critical): void {
-                $outer->where(function (Builder $reasons) use ($critical): void {
-                    foreach ($critical as $prefix) {
-                        $reasons->orWhere('sf.error_reason', 'like', "{$prefix}%");
-                    }
-                })->where(fn (Builder $status): Builder => $status->whereNull('sf.http_status')
-                    ->orWhere('sf.http_status', '<', 400)->orWhere('sf.http_status', '>=', 600));
-            });
-        } elseif ($severity === 'info') {
-            $query->whereRaw('false');
+                        or sf.error_reason like 'schema_drift%') then 1 else 2 end as severity_rank", [IssueKind::ScrapeFailure->value]);
+
+        if ($state === LifecycleState::FILTER_OPEN) {
+            $query->where('sf.lifecycle_state', '!=', LifecycleState::Acknowledged->value);
+        } elseif (in_array($state, LifecycleState::ALL, true)) {
+            $query->where('sf.lifecycle_state', $state);
         }
+        match ($filter->severity) {
+            IssueSeverity::Critical => $query->where($this->whereCriticalFailure(...)),
+            IssueSeverity::Warning => $query->whereNot($this->whereCriticalFailure(...)),
+            IssueSeverity::Info => $query->whereRaw('false'),
+            null => $query,
+        };
+        $this->applyCommonFilters($query, $filter, 'sf.shop_id', 'sf.run_id', 'sf.error_reason', 'sf.url');
 
         return $query;
     }
 
-    private function applyState(Builder $query, string $column, string $state, bool $failure): void
+    private function whereCriticalFailure(Builder $query): void
     {
-        if (in_array($state, self::LIFECYCLE_STATES, true)) {
-            $query->where($column, $state);
-        } elseif ($state === 'open') {
-            $failure ? $query->where($column, '!=', 'acknowledged') : $query->where($column, 'new');
-        }
+        $query->where(static function (Builder $reasons): void {
+            foreach (self::CRITICAL_REASONS as $prefix) {
+                $reasons->orWhere('sf.error_reason', 'like', "{$prefix}%");
+            }
+        })->where(static fn (Builder $status): Builder => $status->whereNull('sf.http_status')
+            ->orWhere('sf.http_status', '<', 400)->orWhere('sf.http_status', '>=', 600));
     }
 
-    private function commonFilters(
+    private function applyCommonFilters(
         Builder $query,
+        IssueFilter $filter,
         string $shopColumn,
         string $runColumn,
         string $issueColumn,
-        ?int $shopId,
-        ?int $runId,
-        string $issueType,
+        string $urlColumn,
     ): void {
-        $query->when($shopId !== null, fn (Builder $builder): Builder => $builder->where($shopColumn, $shopId))
-            ->when($runId !== null, fn (Builder $builder): Builder => $builder->where($runColumn, $runId))
-            ->when($issueType !== '', fn (Builder $builder): Builder => $builder->where($issueColumn, $issueType));
-    }
-
-    private function applySearch(Builder $query, string $urlColumn, string $search): void
-    {
-        if ($search === '') {
-            return;
+        if ($filter->shopId !== null) {
+            $query->where($shopColumn, $filter->shopId);
         }
-        $like = "%{$search}%";
-        $query->where(fn (Builder $nested): Builder => $nested->where($urlColumn, 'ilike', $like)
-            ->orWhere('sb.title', 'ilike', $like));
-    }
-
-    /**
-     * @return array{new: int, acknowledged: int, snoozed: int, resolved: int, total: int}
-     */
-    private function counts(Builder $union): array
-    {
-        $counts = [];
-        foreach (DB::query()->fromSub($union, 'issues')->select('lifecycle_state')
-            ->selectRaw('count(*) as count')->groupBy('lifecycle_state')->get() as $raw) {
-            $row = DatabaseRow::from($raw);
-            $counts[$row->string('lifecycle_state')] = $row->int('count');
+        if ($filter->runId !== null) {
+            $query->where($runColumn, $filter->runId);
         }
-
-        return [
-            'new' => $counts['new'] ?? 0,
-            'acknowledged' => $counts['acknowledged'] ?? 0,
-            'snoozed' => $counts['snoozed'] ?? 0,
-            'resolved' => $counts['resolved'] ?? 0,
-            'total' => array_sum($counts),
-        ];
+        if ($filter->issueType !== '') {
+            $query->where($issueColumn, $filter->issueType);
+        }
+        if ($filter->search !== '') {
+            $like = "%{$filter->search}%";
+            $query->where(static fn (Builder $nested): Builder => $nested->where($urlColumn, 'ilike', $like)
+                ->orWhere('sb.title', 'ilike', $like));
+        }
     }
 }

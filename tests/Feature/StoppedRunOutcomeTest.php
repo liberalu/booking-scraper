@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\ScrapeRun;
-use App\Repositories\OverviewReadRepository;
-use App\Repositories\RunDetailReadRepository;
-use App\Repositories\ShopReadRepository;
+use App\Queries\Api\OverviewQuery;
+use App\Queries\Api\ShopsQuery;
+use App\Services\Runs\RunDetailService;
 use App\Support\RunPresenter;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -73,11 +73,11 @@ final class StoppedRunOutcomeTest extends TestCase
                 'finished_at' => Date::now('UTC'),
             ], 'id');
 
-            foreach ([(new ShopReadRepository())->index()['shops'], (new OverviewReadRepository())()['shops']] as $shops) {
+            foreach ([resolve(ShopsQuery::class)->index()['shops'], resolve(OverviewQuery::class)()['shops']] as $shops) {
                 self::assertSame('stopped', array_column(Typed::array($shops), 'last_run_status', 'name')['stopped-test']);
             }
-            $detail = resolve(RunDetailReadRepository::class)->show(ScrapeRun::findOrFail($runId));
-            self::assertSame('stopped', $detail['close_reason']);
+            $detail = resolve(RunDetailService::class)->show(ScrapeRun::findOrFail($runId));
+            self::assertSame('stopped', $detail->closeReason);
         } finally {
             DB::rollBack();
         }

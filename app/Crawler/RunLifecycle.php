@@ -9,6 +9,7 @@ use App\Repositories\Contracts\RunLifecycleRepositoryInterface;
 use App\Repositories\CrawlerQueueRepository;
 use App\Repositories\RunLifecycleRepository;
 use App\Runs\RunReconciler;
+use App\Runs\RunStatus;
 use App\Runs\ScanLock;
 use Illuminate\Support\Sleep;
 use RuntimeException;
@@ -136,7 +137,7 @@ final class RunLifecycle
         );
     }
 
-    public function finish(string $status = 'completed', ?string $closeReason = null): void
+    public function finish(string $status = RunStatus::Completed->value, ?string $closeReason = null): void
     {
         if ($this->run instanceof ScrapeRun) {
             $this->runs->finish($this->run->id, $status, $closeReason);
@@ -146,7 +147,7 @@ final class RunLifecycle
 
     public function fail(Throwable $e): void
     {
-        $this->finish('failed', substr($e->getMessage(), 0, 500));
+        $this->finish(RunStatus::Failed->value, substr($e->getMessage(), 0, 500));
     }
 
     private function isPostPhase(): bool

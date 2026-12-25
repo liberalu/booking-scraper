@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Casts\PostgresTextArray;
+use App\Discovery\UrlType;
+use App\Models\ValidationIssue;
 use App\Support\ValidationRules;
 use DateTimeImmutable;
 use Illuminate\Database\ConnectionInterface;
@@ -195,7 +197,7 @@ final readonly class ValidationRepository
                )",
             [$shopId],
         ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'url_type', 'non_product_active', 'non_product', $row->int('id'));
+            $results[] = $this->issue($runId, $row->string('url'), 'url_type', 'non_product_active', UrlType::NonProduct->value, $row->int('id'));
         }
 
         return $results;
@@ -227,7 +229,7 @@ final readonly class ValidationRepository
                )",
             [$shopId],
         ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'url_type', 'unreachable_active', 'unreachable', $row->int('id'));
+            $results[] = $this->issue($runId, $row->string('url'), 'url_type', 'unreachable_active', UrlType::Unreachable->value, $row->int('id'));
         }
 
         foreach ($this->rows(
@@ -279,7 +281,7 @@ final readonly class ValidationRepository
                )",
             [$shopId],
         ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'isbn', 'match_isbn_drift', $row->string('sb_isbn') . ' vs ' . $row->nullableString('book_isbn'), $row->int('id'));
+            $results[] = $this->issue($runId, $row->string('url'), 'isbn', ValidationIssue::ISSUE_ISBN_DRIFT, $row->string('sb_isbn') . ValidationIssue::ISBN_DRIFT_SEPARATOR . $row->nullableString('book_isbn'), $row->int('id'));
         }
 
         return $results;

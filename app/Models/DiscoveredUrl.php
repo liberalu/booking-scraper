@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Discovery\UrlType;
 use App\Models\Concerns\HasSqlAlchemyDefaults;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -42,12 +43,22 @@ final class DiscoveredUrl extends Model
 {
     use HasSqlAlchemyDefaults;
 
+    /**
+     * Failures in a row after which the dashboard shows the URL as failing.
+     */
+    public const int FAILING_THRESHOLD = 3;
+
     public const array TIMESTAMP_DEFAULTS = ['first_seen_at', 'last_seen_at'];
 
     protected $attributes = [
         'fail_count' => 0,
-        'url_type' => 'unknown',
+        'url_type' => UrlType::Unknown->value,
     ];
+
+    public function isFailing(): bool
+    {
+        return $this->fail_count >= self::FAILING_THRESHOLD;
+    }
 
     /**
      * @return BelongsTo<Shop, $this>

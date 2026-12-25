@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\DTO\Request\IssueQueryInput;
+use App\Issues\IssueKind;
+use App\Issues\IssueSeverity;
+use App\Issues\LifecycleState;
 use Illuminate\Validation\Rule;
 
 final class IssueQueryRequest extends ApiFormRequest
@@ -15,11 +18,11 @@ final class IssueQueryRequest extends ApiFormRequest
     public function rules(): array
     {
         return [
-            'state' => ['sometimes', 'nullable', 'string', Rule::in(['all', 'open', 'new', 'acknowledged', 'snoozed', 'resolved'])],
+            'state' => ['sometimes', 'nullable', 'string', Rule::in(['all', LifecycleState::FILTER_OPEN, ...LifecycleState::ALL])],
             'shop' => ['sometimes', 'nullable', 'string', 'max:100', 'exists:shops,name'],
             'issue_type' => ['sometimes', 'nullable', 'string', 'max:200'],
             'run_id' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:scrape_runs,id'],
-            'severity' => ['sometimes', 'nullable', 'string', Rule::in(['critical', 'warning', 'info'])],
+            'severity' => ['sometimes', 'nullable', 'string', Rule::enum(IssueSeverity::class)],
             'url_type' => ['sometimes', 'nullable', 'string', 'max:100'],
             'book_type' => ['sometimes', 'nullable', 'string', 'max:100'],
             'q' => ['sometimes', 'nullable', 'string', 'max:500'],
@@ -27,7 +30,7 @@ final class IssueQueryRequest extends ApiFormRequest
             'order' => ['sometimes', 'nullable', 'string', Rule::in(['asc', 'desc'])],
             'page' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100000'],
             'per_page' => ['sometimes', 'nullable', 'integer', 'between:1,200'],
-            'kind' => ['sometimes', 'nullable', 'string', Rule::in(['all', 'validation', 'scrape_failure'])],
+            'kind' => ['sometimes', 'nullable', 'string', Rule::in(['all', IssueKind::Validation->value, IssueKind::ScrapeFailure->value])],
             'group_by' => ['sometimes', 'nullable', 'string', Rule::in(['type', 'type_shop'])],
             'days' => ['sometimes', 'nullable', 'integer', 'between:1,3650'],
         ];

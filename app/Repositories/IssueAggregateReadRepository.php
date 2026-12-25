@@ -4,136 +4,84 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\DTO\Request\IssueQueryInput;
-use App\Models\Shop;
-use App\Support\IssueMetadata;
-use Illuminate\Support\Facades\Date;
+use App\DTO\ReadModel\IssueGroup;
+use App\DTO\ReadModel\IssueStateCounts;
+use App\Issues\LifecycleState;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
-use stdClass;
 
 final class IssueAggregateReadRepository
 {
-    private const array LIFECYCLE_STATES = ['new', 'acknowledged', 'snoozed', 'resolved'];
-
     /**
-     * @return array<string, mixed>
+     * @return list<IssueGroup> the largest first
      */
-    public function groups(IssueQueryInput $input): array
+    public function groups(bool $isByShop, ?LifecycleState $state, ?int $shopId, ?int $runId): array
     {
-        $groupBy = $input->groupBy ?? 'type';
-        $isTypeShop = $groupBy === 'type_shop';
-        $state = $input->state ?? '';
-        $runId = $input->runId;
-
-        $shopName = $input->shop;
-        $shopId = null;
-        if ($shopName !== '') {
-
-            $shopId = DatabaseRow::from([
-                'id' => Shop::where('name', $shopName)->value('id'),
-            ])->nullableInt('id');
-        }
-
         $query = DB::table('validation_issues as vi')
             ->select('vi.issue as issue_type')
-            ->selectRaw('count(*) as total')
-            ->selectRaw("count(*) filter (where vi.lifecycle_state = 'new') as cnt_new")
-            ->selectRaw("count(*) filter (where vi.lifecycle_state = 'acknowledged') as cnt_acknowledged")
-            ->selectRaw("count(*) filter (where vi.lifecycle_state = 'snoozed') as cnt_snoozed")
-            ->selectRaw("count(*) filter (where vi.lifecycle_state = 'resolved') as cnt_resolved");
-
-        if ($isTypeShop) {
-            $query->addSelect(['s.name as shop_name', 's.id as shop_id_val'])
-                ->leftJoin('shops as s', 's.id', '=', 'vi.shop_id');
+            ->groupBy('vi.issue')
+            ->orderByRaw('count(*) desc');
+        foreach (LifecycleState::cases() as $counted) {
+            $query->selectRaw("count(*) filter (where vi.lifecycle_state = ?) as {$counted->value}_count", [$counted->value]);
         }
-
+        if ($isByShop) {
+            $query->addSelect(['s.name as shop_name', 's.id as shop_id'])
+                ->leftJoin('shops as s', 's.id', '=', 'vi.shop_id')
+                ->groupBy('s.name', 's.id')
+                ->orderBy('vi.issue');
+        }
         if ($shopId !== null) {
             $query->where('vi.shop_id', $shopId);
         }
-        if (in_array($state, self::LIFECYCLE_STATES, true)) {
-            $query->where('vi.lifecycle_state', $state);
+        if ($state instanceof LifecycleState) {
+            $query->where('vi.lifecycle_state', $state->value);
         }
         if ($runId !== null) {
             $query->where('vi.last_seen_run_id', $runId);
         }
 
-        if ($isTypeShop) {
-            $query->groupBy('vi.issue', 's.name', 's.id')
-                ->orderByRaw('count(*) desc')
-                ->orderBy('vi.issue');
-        } else {
-            $query->groupBy('vi.issue')->orderByRaw('count(*) desc');
-        }
-
         $groups = [];
         foreach ($query->get() as $raw) {
-            $r = DatabaseRow::from($raw);
-            $issueType = $r->string('issue_type');
-            $groups[] = [
-                'issue_type' => $issueType,
-                'shop_name' => $isTypeShop ? $r->nullableString('shop_name') : null,
-                'shop_id' => $isTypeShop ? $r->nullableInt('shop_id_val') : null,
-                'severity' => IssueMetadata::severity($issueType),
-                'total' => $r->int('total'),
-                'by_state' => [
-                    'new' => $r->int('cnt_new'),
-                    'acknowledged' => $r->int('cnt_acknowledged'),
-                    'snoozed' => $r->int('cnt_snoozed'),
-                    'resolved' => $r->int('cnt_resolved'),
-                ],
-            ];
+            $row = DatabaseRow::from($raw);
+            $groups[] = new IssueGroup(
+                issueType: $row->string('issue_type'),
+                shopName: $row->nullableString('shop_name'),
+                shopId: $row->nullableInt('shop_id'),
+                counts: new IssueStateCounts(
+                    new: $row->int('new_count'),
+                    acknowledged: $row->int('acknowledged_count'),
+                    snoozed: $row->int('snoozed_count'),
+                    resolved: $row->int('resolved_count'),
+                ),
+            );
         }
 
-        return [
-            'groups' => $groups,
-            'group_by' => $groupBy,
-        ];
+        return $groups;
     }
 
     /**
-     * @return array<string, list<int>>|stdClass
+     * How many issues of each type were last seen by the runs of each day.
+     *
+     * @return array<string, array<string, int>> by issue type, then by date
      */
-    public function trend(IssueQueryInput $input): array|stdClass
+    public function countsByDay(CarbonInterface $since, ?LifecycleState $state): array
     {
-        $days = max(1, $input->days ?? 14);
-        $state = $input->state ?? 'new';
-
-        $end = Date::now('UTC')->startOfDay();
-        $start = $end->copy()->subDays($days - 1);
-
         $query = DB::table('validation_issues as vi')
             ->join('scrape_runs as sr', 'sr.id', '=', 'vi.last_seen_run_id')
             ->select('vi.issue as issue_type')
             ->selectRaw('cast(sr.started_at as date) as day')
             ->selectRaw('count(*) as cnt')
-            ->where('sr.started_at', '>=', $start)
+            ->where('sr.started_at', '>=', $since)
             ->groupBy('vi.issue', DB::raw('cast(sr.started_at as date)'));
-
-        if (in_array($state, ['new', 'acknowledged', 'snoozed', 'resolved'], true)) {
-            $query->where('vi.lifecycle_state', $state);
-        } elseif ($state === 'open') {
-            $query->where('vi.lifecycle_state', 'new');
+        if ($state instanceof LifecycleState) {
+            $query->where('vi.lifecycle_state', $state->value);
         }
-
-        $byKey = [];
-        $types = [];
+        $counts = [];
         foreach ($query->get() as $raw) {
             $row = DatabaseRow::from($raw);
-            $type = $row->string('issue_type');
-            $byKey[$type . '|' . $row->string('day')] = $row->int('cnt');
-            $types[$type] = true;
+            $counts[$row->string('issue_type')][$row->string('day')] = $row->int('cnt');
         }
 
-        $result = [];
-        foreach (array_keys($types) as $type) {
-            $series = [];
-            for ($i = 0; $i < $days; $i++) {
-                $day = $start->copy()->addDays($i)->toDateString();
-                $series[] = $byKey[$type . '|' . $day] ?? 0;
-            }
-            $result[$type] = $series;
-        }
-
-        return $result === [] ? new stdClass() : $result;
+        return $counts;
     }
 }

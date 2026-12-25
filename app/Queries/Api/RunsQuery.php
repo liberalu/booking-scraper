@@ -6,12 +6,14 @@ namespace App\Queries\Api;
 
 use App\DTO\Request\RunQueryInput;
 use App\Models\ScrapeRun;
-use App\Repositories\RunReadRepository;
+use App\Services\Runs\RunDetailService;
+use App\Services\Runs\RunListService;
 
 final readonly class RunsQuery
 {
     public function __construct(
-        private RunReadRepository $runs,
+        private RunListService $list,
+        private RunDetailService $details,
     ) {
     }
 
@@ -20,7 +22,7 @@ final readonly class RunsQuery
      */
     public function index(RunQueryInput $input): array
     {
-        return $this->runs->index($input);
+        return $this->list->index($input)->toArray();
     }
 
     /**
@@ -28,7 +30,7 @@ final readonly class RunsQuery
      */
     public function show(ScrapeRun $run): array
     {
-        return $this->runs->show($run);
+        return $this->details->show($run)->toArray();
     }
 
     /**
@@ -36,6 +38,6 @@ final readonly class RunsQuery
      */
     public function books(RunQueryInput $input, ScrapeRun $run): array
     {
-        return $this->runs->books($input, $run);
+        return $this->details->books($input, $run)->toArray();
     }
 }

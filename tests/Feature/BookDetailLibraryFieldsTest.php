@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\Book;
-use App\Repositories\BookDetailReadRepository;
 use App\Repositories\CanonicalBookRepository;
+use App\Services\Books\BookDetailService;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\FixtureDatabase;
@@ -41,7 +41,7 @@ final class BookDetailLibraryFieldsTest extends TestCase
                 'work_title' => 'Eragon (Eragonas)',
             ]);
 
-            $detail = (new BookDetailReadRepository())->show(Book::query()->findOrFail($id));
+            $detail = resolve(BookDetailService::class)->show(Book::query()->findOrFail($id))->toArray();
 
             self::assertSame(['prancūzų', 'anglų'], $detail['languages']);
             self::assertSame('8-asis leid.', $detail['edition']);

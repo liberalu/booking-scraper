@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Issues\LifecycleState;
 use App\Support\UrlUtils;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Date;
 
 final readonly class ValidationIssueRepository
 {
-    private const array OPEN_STATES = ['new', 'acknowledged', 'snoozed'];
+    private const array OPEN_STATES = [LifecycleState::New->value, LifecycleState::Acknowledged->value, LifecycleState::Snoozed->value];
 
     public function __construct(
         private DatabaseManager $database,
@@ -55,7 +56,7 @@ final readonly class ValidationIssueRepository
             ->where('last_seen_run_id', '!=', $runId)
             ->whereIn('lifecycle_state', self::OPEN_STATES)
             ->update([
-                'lifecycle_state' => 'resolved',
+                'lifecycle_state' => LifecycleState::Resolved->value,
                 'resolved_at' => Date::now('UTC'),
             ]);
     }
@@ -118,7 +119,7 @@ final readonly class ValidationIssueRepository
             $bindings = [];
             foreach ($chunk as $issue) {
                 $issueRow = DatabaseRow::from($issue);
-                $state = $issueRow->nullableString('initial_state') ?? 'new';
+                $state = $issueRow->nullableString('initial_state') ?? LifecycleState::New->value;
                 $rows[] = '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)';
                 $bindings[] = $shopId;
                 $bindings[] = $runId;
@@ -130,7 +131,7 @@ final readonly class ValidationIssueRepository
                 $bindings[] = $issueRow->nullableInt('shop_book_id');
                 $bindings[] = $issueRow->nullableInt('discovered_url_id');
                 $bindings[] = $state;
-                $bindings[] = $state === 'acknowledged' ? $now : null;
+                $bindings[] = $state === LifecycleState::Acknowledged->value ? $now : null;
             }
 
             $this->connection()->statement(

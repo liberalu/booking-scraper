@@ -8,6 +8,7 @@ use App\DTO\Request\RunMutationInput;
 use App\Exceptions\ActionFailed;
 use App\Models\ScrapeRun;
 use App\Repositories\ScrapeRunRepository;
+use App\Runs\RunStatus;
 
 final readonly class RunMutationsService
 {
@@ -23,12 +24,12 @@ final readonly class RunMutationsService
     {
         $runId = $run->id;
 
-        if (in_array($run->status, ['running', 'paused'], true)) {
+        if (in_array($run->status, RunStatus::WORKING, true)) {
             $this->runs->requestStop($run);
 
             return [
                 'run_id' => $runId,
-                'status' => 'stopping',
+                'status' => RunStatus::Stopping->value,
             ];
         }
 
@@ -44,12 +45,12 @@ final readonly class RunMutationsService
     public function pause(ScrapeRun $run): array
     {
         $runId = $run->id;
-        if ($run->status === 'running') {
+        if ($run->status === RunStatus::Running->value) {
             $this->runs->pause($run);
 
             return [
                 'run_id' => $runId,
-                'status' => 'paused',
+                'status' => RunStatus::Paused->value,
             ];
         }
 
@@ -65,12 +66,12 @@ final readonly class RunMutationsService
     public function resume(ScrapeRun $run): array
     {
         $runId = $run->id;
-        if ($run->status === 'paused') {
+        if ($run->status === RunStatus::Paused->value) {
             $this->runs->resume($run);
 
             return [
                 'run_id' => $runId,
-                'status' => 'running',
+                'status' => RunStatus::Running->value,
             ];
         }
 

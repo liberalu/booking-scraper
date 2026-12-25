@@ -42,6 +42,14 @@ final readonly class DatabaseRow
         return $row === null ? null : self::from($row);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return $this->values;
+    }
+
     public function value(string $column): mixed
     {
         return $this->values[$column] ?? null;
