@@ -50,6 +50,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $inactive_since
  * @property Shop $shop
  * @property-read Book|null $book
+ * @property-read Collection<int, DiscoveredUrl> $discoveredUrls
  * @property Collection<int, ShopBookChange> $fieldChanges
  */
 #[Fillable([
@@ -89,6 +90,14 @@ final class ShopBook extends Model
     public function book(): BelongsTo
     {
         return $this->belongsTo(Book::class, 'book_id');
+    }
+
+    /**
+     * @return HasMany<DiscoveredUrl, $this>
+     */
+    public function discoveredUrls(): HasMany
+    {
+        return $this->hasMany(DiscoveredUrl::class, 'shop_book_id');
     }
 
     /**

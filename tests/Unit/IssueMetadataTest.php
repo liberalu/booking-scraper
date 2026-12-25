@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Services\ValidateService;
+use App\Issues\ValidatorIssueType;
 use App\Support\IssueMetadata;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -16,14 +16,14 @@ final class IssueMetadataTest extends TestCase
 {
     public function testEveryValidatorIssueHasASeverity(): void
     {
-        $missing = array_diff(ValidateService::ISSUE_KEYS, array_keys(IssueMetadata::SEVERITY));
+        $missing = array_diff(array_column(ValidatorIssueType::cases(), 'value'), array_keys(IssueMetadata::SEVERITY));
 
         self::assertSame([], array_values($missing));
     }
 
     public function testEveryValidatorIssueHasADescription(): void
     {
-        $missing = array_diff(ValidateService::ISSUE_KEYS, array_keys(IssueMetadata::DESCRIPTIONS));
+        $missing = array_diff(array_column(ValidatorIssueType::cases(), 'value'), array_keys(IssueMetadata::DESCRIPTIONS));
 
         self::assertSame([], array_values($missing));
     }

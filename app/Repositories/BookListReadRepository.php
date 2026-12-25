@@ -4,17 +4,57 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\DTO\ReadModel\BookListItem;
-use App\DTO\ReadModel\BookPage;
+use App\DTO\ReadModel\Page;
 use App\DTO\Request\BookQueryInput;
-use Illuminate\Database\Query\Builder;
+use App\Models\Book;
+use App\Models\ShopBook;
+use App\Support\Isbn;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class BookListReadRepository
 {
-    public function index(BookQueryInput $input): BookPage
+    /**
+     * @return Page<Book> the newest first, with what the list shows of each
+     */
+    public function page(BookQueryInput $input): Page
     {
-        $query = DB::table('books');
+        $query = $this->matching($input);
+        $total = $query->count();
+        $books = $query
+            ->with(['isbns', 'authors', 'publisher'])
+            ->latest()
+            ->orderByDesc('id')
+            ->forPage($input->page, $input->perPage)
+            ->get()
+            // Not withCount(): that would also count for every book the offset skips.
+            ->loadCount('shopBooks')
+            ->loadMin('shopBooks', 'price')
+            ->loadMax('shopBooks', 'price');
+
+        return new Page(array_values($books->all()), $total, $input->page, $input->perPage);
+    }
+
+    /**
+     * @param  list<int>  $bookIds
+     * @return list<int> those the shops disagree about
+     */
+    public function conflicting(array $bookIds): array
+    {
+        return array_values(ShopBook::whereIn('book_id', $bookIds)
+            ->groupBy('book_id')
+            ->havingRaw(ShopConflicts::HAVING)
+            ->get(['book_id'])
+            ->map(static fn (ShopBook $listing): int => (int) $listing->book_id)
+            ->all());
+    }
+
+    /**
+     * @return Builder<Book>
+     */
+    private function matching(BookQueryInput $input): Builder
+    {
+        $query = Book::query();
 
         if ($input->dataSource !== null) {
             $query->where('data_source', $input->dataSource);
@@ -23,20 +63,10 @@ final class BookListReadRepository
             $query->where('year', $input->year);
         }
         if ($input->hasIsbn !== null) {
-            $withIsbn = DB::table('book_isbns')->select('book_id')->distinct();
-            if ($input->hasIsbn) {
-                $query->whereIn('id', $withIsbn);
-            } else {
-                $query->whereNotIn('id', $withIsbn);
-            }
+            $query->has('isbns', $input->hasIsbn ? '>=' : '<');
         }
         if ($input->hasShops !== null) {
-            $linked = DB::table('shop_books')->select('book_id')->whereNotNull('book_id')->distinct();
-            if ($input->hasShops) {
-                $query->whereIn('id', $linked);
-            } else {
-                $query->whereNotIn('id', $linked);
-            }
+            $query->has('shopBooks', $input->hasShops ? '>=' : '<');
         }
         if ($input->hasConflicts !== null) {
             $conflicting = 'select book_id from shop_books where book_id is not null'
@@ -64,7 +94,7 @@ final class BookListReadRepository
         }
 
         if ($input->search !== '') {
-            $isbn = $this->asIsbn($input->search);
+            $isbn = Isbn::parse($input->search);
             if ($isbn !== null) {
                 $query->whereIn(
                     'id',
@@ -72,7 +102,7 @@ final class BookListReadRepository
                 );
             } else {
                 $like = "%{$input->search}%";
-                $query->where(function (Builder $nested) use ($like): void {
+                $query->where(static function (Builder $nested) use ($like): void {
                     $nested->where('title', 'ilike', $like)
                         ->orWhereIn(
                             'id',
@@ -85,127 +115,6 @@ final class BookListReadRepository
             }
         }
 
-        $total = (clone $query)->count();
-        $rawBooks = $query->latest()
-            ->orderByDesc('id')
-            ->offset(($input->page - 1) * $input->perPage)
-            ->limit($input->perPage)
-            ->get();
-        $books = [];
-        foreach ($rawBooks as $raw) {
-            $books[] = DatabaseRow::from($raw);
-        }
-
-        return new BookPage(
-            $this->decorate($books),
-            $total,
-            $input->page,
-            $input->perPage,
-        );
-    }
-
-    /**
-     * @param  list<DatabaseRow>  $books
-     * @return list<BookListItem>
-     */
-    private function decorate(array $books): array
-    {
-        if ($books === []) {
-            return [];
-        }
-
-        $ids = array_map(static fn (DatabaseRow $book): int => $book->int('id'), $books);
-        $isbnRows = DB::table('book_isbns')
-            ->select('book_id', 'isbn')
-            ->whereIn('book_id', $ids)
-            ->get();
-        $isbns = [];
-        foreach ($isbnRows as $raw) {
-            $row = DatabaseRow::from($raw);
-            $isbns[$row->int('book_id')][] = $row->string('isbn');
-        }
-        $authorRows = DB::table('book_authors')
-            ->join('authors', 'authors.id', '=', 'book_authors.author_id')
-            ->select('book_authors.book_id', 'authors.name')
-            ->whereIn('book_authors.book_id', $ids)
-            ->where('book_authors.role', 'author')
-            ->orderBy('book_authors.position')
-            ->get();
-        $authors = [];
-        foreach ($authorRows as $raw) {
-            $row = DatabaseRow::from($raw);
-            $authors[$row->int('book_id')][] = $row->string('name');
-        }
-        $shopStatRows = DB::table('shop_books')
-            ->select('book_id')
-            ->selectRaw('count(id) as shop_count, min(price) as price_min, max(price) as price_max')
-            ->whereIn('book_id', $ids)
-            ->groupBy('book_id')
-            ->get();
-        $shopStats = [];
-        foreach ($shopStatRows as $raw) {
-            $row = DatabaseRow::from($raw);
-            $shopStats[$row->int('book_id')] = $row;
-        }
-        $conflictingValues = DB::table('shop_books')
-            ->select('book_id')
-            ->whereIn('book_id', $ids)
-            ->groupBy('book_id')
-            ->havingRaw(ShopConflicts::HAVING)
-            ->pluck('book_id')
-            ->all();
-        $conflicting = [];
-        foreach ($conflictingValues as $value) {
-            $conflicting[DatabaseRow::from([
-                'id' => $value,
-            ])->int('id')] = true;
-        }
-        $publisherRows = DB::table('publishers')->get(['id', 'name']);
-        $publishers = [];
-        foreach ($publisherRows as $raw) {
-            $row = DatabaseRow::from($raw);
-            $publishers[$row->int('id')] = $row->string('name');
-        }
-
-        return array_map(
-            static function (DatabaseRow $book) use (
-                $isbns,
-                $authors,
-                $shopStats,
-                $conflicting,
-                $publishers,
-            ): BookListItem {
-                $id = $book->int('id');
-                $stats = $shopStats[$id] ?? null;
-                $publisherId = $book->nullableInt('publisher_id');
-
-                return new BookListItem(
-                    id: $id,
-                    title: $book->string('title'),
-                    year: $book->nullableInt('year'),
-                    dataSource: $book->string('data_source'),
-                    libisCode: $book->nullableString('libis_code'),
-                    publisher: $publisherId !== null
-                        ? ($publishers[$publisherId] ?? null)
-                        : null,
-                    primaryIsbn: $isbns[$id][0] ?? null,
-                    authors: $authors[$id] ?? [],
-                    shopCount: $stats?->nullableInt('shop_count') ?? 0,
-                    priceMin: $stats?->nullableFloat('price_min'),
-                    priceMax: $stats?->nullableFloat('price_max'),
-                    hasConflicts: isset($conflicting[$id]),
-                );
-            },
-            $books,
-        );
-    }
-
-    private function asIsbn(string $value): ?string
-    {
-        $normalized = strtoupper(str_replace(['-', ' '], '', $value));
-
-        return preg_match('/^(?:\d{9}[\dX]|\d{13})$/', $normalized) === 1
-            ? $normalized
-            : null;
+        return $query;
     }
 }

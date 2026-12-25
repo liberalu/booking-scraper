@@ -126,7 +126,7 @@ final class ControllerArchitectureTest extends TestCase
             self::assertStringNotContainsString('use PDO;', $source, $name);
             self::assertStringNotContainsString('->prepare(', $source, $name);
             self::assertDoesNotMatchRegularExpression(
-                '/\\b(?:Book|BookIsbn|CronJob|DiscoveredUrl|Price|ScrapeRun|ScrapeRunEvent|ScrapeUrlItem|Shop|ShopAuthor|ShopBook|ShopBookAttribute|ShopBookChange|UrlClassification|ValidationIssue)::(?:query|where|whereKey|whereIn|find|findOrFail|with|create|count)\\b/',
+                '/\\b(?:Author|Book|BookIsbn|CronJob|DiscoveredUrl|Price|Publisher|ScrapeRun|ScrapeRunEvent|ScrapeUrlItem|Shop|ShopAuthor|ShopBook|ShopBookAttribute|ShopBookChange|UrlClassification|ValidationIssue)::(?:query|where|whereKey|whereIn|find|findOrFail|with|create|count)\\b/',
                 $source,
                 $name,
             );

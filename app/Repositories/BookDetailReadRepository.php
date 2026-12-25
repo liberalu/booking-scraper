@@ -18,11 +18,6 @@ final class BookDetailReadRepository
         return $book->load('isbns');
     }
 
-    public function publisherName(int $publisherId): ?string
-    {
-        return DatabaseRow::nullable(DB::table('publishers')->where('id', $publisherId)->first())?->string('name');
-    }
-
     public function seriesTitle(int $seriesId): ?string
     {
         return DatabaseRow::nullable(DB::table('series')->where('id', $seriesId)->first())?->string('title');

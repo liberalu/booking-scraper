@@ -7,15 +7,15 @@ namespace App\Queries\Api;
 use App\DTO\Request\BookQueryInput;
 use App\DTO\Response\DownloadResponse;
 use App\Models\Book;
-use App\Repositories\BookListReadRepository;
 use App\Repositories\BookStatisticsReadRepository;
 use App\Services\Books\BookDetailService;
+use App\Services\Books\BookListService;
 use RuntimeException;
 
 final readonly class BooksQuery
 {
     public function __construct(
-        private BookListReadRepository $books,
+        private BookListService $books,
         private BookStatisticsReadRepository $statistics,
         private BookDetailService $details,
     ) {

@@ -4,405 +4,286 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Casts\PostgresTextArray;
+use App\Books\MatchStatus;
+use App\Books\ShopBookType;
 use App\Discovery\UrlType;
-use App\Models\ValidationIssue;
-use App\Support\ValidationRules;
-use DateTimeImmutable;
-use Illuminate\Database\ConnectionInterface;
+use App\DTO\ValidationFinding;
+use App\Models\ShopBook;
+use Carbon\CarbonInterface;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\LazyCollection;
 
+/**
+ * The shop books the validator looks at. Books are streamed: a check may match every book of a shop.
+ */
 final readonly class ValidationRepository
 {
-    private const int STALE_CADENCE_DAYS = 14;
+    private const string TABLE = 'shop_books';
+    private const int OLDEST_YEAR = 1800;
 
-    private StructuralValidationRepository $structural;
+    /**
+     * The linked book has no ISBN naming the same book, an ISBN-10 being the same as its ISBN-13.
+     */
+    private const string ISBN_NOT_ON_LINKED_BOOK = 'not exists (
+        select 1 from book_isbns bi
+        where bi.book_id = shop_books.book_id
+          and (
+            bi.isbn = shop_books.isbn
+            or (length(bi.isbn) = 10 and length(shop_books.isbn) = 13
+                and substring(shop_books.isbn, 4, 9) = substring(bi.isbn, 1, 9))
+            or (length(shop_books.isbn) = 10 and length(bi.isbn) = 13
+                and substring(bi.isbn, 4, 9) = substring(shop_books.isbn, 1, 9))
+          )
+    )';
 
     public function __construct(
         private ValidationIssueRepository $writer,
         private DatabaseManager $database,
     ) {
-        $this->structural = new StructuralValidationRepository($database);
     }
 
     /**
-     * @param list<array{issue: string, ...}> $issues
+     * @param list<ValidationFinding> $findings
      */
-    public function persist(array $issues, int $shopId, int $runId): void
+    public function persist(array $findings, int $shopId, int $runId): void
     {
-        $this->connection()->transaction(function () use ($issues, $shopId, $runId): void {
-            $this->writer->upsert($issues, $shopId, $runId);
+        $this->database->connection()->transaction(function () use ($findings, $shopId, $runId): void {
+            $this->writer->upsert(
+                array_map(static fn (ValidationFinding $finding): array => $finding->toArray(), $findings),
+                $shopId,
+                $runId,
+            );
             $this->writer->resolveGone($shopId, $runId);
         });
     }
 
     /**
-     * @return list<array{issue: string, ...}>
-     */
-    public function checkStructuralDuplicates(int $shopId, int $runId): array
-    {
-        return $this->structural->duplicates($shopId, $runId);
-    }
-
-    /**
-     * @return list<array{issue: string, ...}>
-     */
-    public function checkSlugTitleMismatch(int $shopId, int $runId): array
-    {
-        return $this->structural->slugTitleMismatches($shopId, $runId);
-    }
-
-    /**
-     * @return list<array{issue: string, ...}>
-     */
-    public function checkSlugDiacriticLoss(int $shopId, int $runId): array
-    {
-        return $this->structural->slugDiacriticLosses($shopId, $runId);
-    }
-
-    /**
-     * @return list<array{issue: string, ...}>
-     */
-    public function checkDataCompleteness(int $shopId, int $runId): array
-    {
-        $results = [];
-
-        foreach (['active_no_price', 'in_stock_no_price'] as $key) {
-            foreach ($this->rows(
-                'select id, url from shop_books
-                 where ' . $this->liveBooks('', true) . ' and price is null',
-                [$shopId],
-            ) as $row) {
-                $results[] = $this->issue($runId, $row->string('url'), 'price', $key, null, $row->int('id'));
-            }
-        }
-
-        foreach ($this->rows(
-            'select id, url, title, categories from shop_books
-             where ' . $this->liveBooks() . " and type = 'book'
-               and isbn is null and author is null and year is null",
-            [$shopId],
-        ) as $row) {
-            if (!$this->looksNonBook($row)) {
-                $results[] = $this->issue($runId, $row->string('url'), 'metadata', 'book_no_metadata', null, $row->int('id'));
-            }
-        }
-
-        foreach ($this->rows(
-            'select sb.id, sb.url from shop_books sb
-             left join prices p on p.shop_book_id = sb.id
-             where ' . $this->liveBooks('sb', true) . ' and p.id is null',
-            [$shopId],
-        ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'price_history', 'no_price_history', null, $row->int('id'));
-        }
-
-        return $results;
-    }
-
-    /**
-     * @return list<array{issue: string, ...}>
-     */
-    public function checkDataCorrectness(int $shopId, int $runId): array
-    {
-        $results = [];
-
-        foreach ($this->rows(
-            'select id, url, year from shop_books
-             where ' . $this->liveBooks() . ' and year is not null
-               and (year < 1800 or year > extract(year from now())::int + 2)',
-            [$shopId],
-        ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'year', 'year_out_of_range', $row->string('year'), $row->int('id'));
-        }
-
-        foreach ($this->rows(
-            'select id, url from shop_books
-             where ' . $this->liveBooks('', true) . ' and price = 0',
-            [$shopId],
-        ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'price', 'price_zero', '0', $row->int('id'));
-        }
-
-        foreach ($this->rows(
-            'select id, url, format from shop_books
-             where ' . $this->liveBooks() . " and format is not null
-               and format ~ '^\\d+.*[xX×].*\\d+'",
-            [$shopId],
-        ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'format', 'format_is_dimensions', $row->nullableString('format'), $row->int('id'));
-        }
-
-        return $results;
-    }
-
-    /**
-     * Delist books whose every URL turned out to be a non-product page. Runs
-     * before any check, so the row it delists cannot fire findings first.
+     * Delists the books whose every URL turned out not to be a product page.
      */
     public function deactivateNonProducts(int $shopId): int
     {
-        return $this->connection()->update(
-            'update shop_books sb
-             set is_active = false, inactive_since = now()
-             where ' . $this->liveBooks('sb') . "
-               and not exists (
-                   select 1 from discovered_urls du
-                   where du.shop_book_id = sb.id and du.url_type != 'non_product'
-               )
-               and exists (
-                   select 1 from discovered_urls du
-                   where du.shop_book_id = sb.id and du.url_type = 'non_product'
-               )",
-            [$shopId],
-        );
+        return $this->liveBooks($shopId)
+            ->whereHas('discoveredUrls')
+            ->whereDoesntHave('discoveredUrls', static fn (Builder $url): Builder => $url->where('url_type', '!=', UrlType::NonProduct->value))
+            ->update([
+                'is_active' => false,
+                'inactive_since' => Date::now('UTC'),
+            ]);
     }
 
     /**
-     * @return list<array{issue: string, ...}>
+     * @return LazyCollection<int, ShopBook>
      */
-    public function checkClassificationConsistency(int $shopId, int $runId): array
+    public function sharingAnIsbn(int $shopId): LazyCollection
     {
-        $results = [];
-
-        foreach ($this->rows(
-            'select id, url, title, categories from shop_books
-             where ' . $this->liveBooks() . " and type = 'book'
-               and isbn is null and author is null
-               and year is null and format is null",
-            [$shopId],
-        ) as $row) {
-            if (!$this->looksNonBook($row)) {
-                $results[] = $this->issue($runId, $row->string('url'), 'type', 'book_no_signals', null, $row->int('id'));
-            }
-        }
-
-        foreach ($this->rows(
-            'select id, url, isbn, title, categories from shop_books
-             where ' . $this->liveBooks() . " and type = 'non_book'
-               and isbn is not null and isbn ~ '^97[89]'",
-            [$shopId],
-        ) as $row) {
-            if (!$this->looksNonBook($row)) {
-                $results[] = $this->issue($runId, $row->string('url'), 'type', 'non_book_has_isbn', $row->nullableString('isbn'), $row->int('id'));
-            }
-        }
-
-        foreach ($this->rows(
-            'select sb.id, sb.url from shop_books sb
-             where ' . $this->liveBooks('sb') . "
-               and exists (
-                   select 1 from discovered_urls du
-                   where du.shop_book_id = sb.id and du.url_type = 'non_product'
-               )",
-            [$shopId],
-        ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'url_type', 'non_product_active', UrlType::NonProduct->value, $row->int('id'));
-        }
-
-        return $results;
+        return $this->liveBooks($shopId)
+            ->where('isbn', '!=', '')
+            ->whereExists($this->liveTwins($shopId)->whereColumn('twin.isbn', 'shop_books.isbn'))
+            ->select(['id', 'url', 'isbn'])
+            ->cursor();
     }
 
     /**
-     * @return list<array{issue: string, ...}>
+     * Editions with different ISBNs are not duplicates.
+     *
+     * @return LazyCollection<int, ShopBook>
      */
-    public function checkStaleness(int $shopId, int $runId): array
+    public function sharingTitleAndAuthor(int $shopId): LazyCollection
     {
-        $results = [];
-        $days = 2 * self::STALE_CADENCE_DAYS;
-
-        foreach ($this->rows(
-            'select id, url, last_seen_at from shop_books
-             where ' . $this->liveBooks() . '
-               and last_seen_at < now() - make_interval(days => ?)',
-            [$shopId, $days],
-        ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'last_seen_at', 'stale_active', $this->isoTimestamp($row->nullableString('last_seen_at')), $row->int('id'));
-        }
-
-        foreach ($this->rows(
-            'select sb.id, sb.url from shop_books sb
-             where ' . $this->liveBooks('sb') . "
-               and exists (
-                   select 1 from discovered_urls du
-                   where du.shop_book_id = sb.id and du.url_type = 'unreachable'
-               )",
-            [$shopId],
-        ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'url_type', 'unreachable_active', UrlType::Unreachable->value, $row->int('id'));
-        }
-
-        foreach ($this->rows(
-            'select sb.id, sb.url from shop_books sb
-             left join discovered_urls du on du.shop_book_id = sb.id
-             where ' . $this->liveBooks('sb') . ' and du.id is null',
-            [$shopId],
-        ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'url', 'orphan_no_url', $row->string('url'), $row->int('id'));
-        }
-
-        return $results;
+        return $this->liveBooks($shopId)
+            ->whereExists($this->liveTwins($shopId)
+                ->whereRaw('lower(twin.title) = lower(shop_books.title)')
+                ->whereRaw('lower(twin.author) = lower(shop_books.author)')
+                ->whereRaw('(twin.isbn = shop_books.isbn or (twin.isbn is null and shop_books.isbn is null))'))
+            ->select(['id', 'url', 'title', 'author'])
+            ->cursor();
     }
 
     /**
-     * @return list<array{issue: string, ...}>
+     * @return LazyCollection<int, ShopBook>
      */
-    public function checkMatchReadiness(int $shopId, int $runId): array
+    public function titles(int $shopId): LazyCollection
     {
-        $results = [];
-
-        foreach ($this->rows(
-            'select id, url, isbn from shop_books
-             where ' . $this->liveBooks() . " and match_status = 'unmatched'
-               and isbn is not null",
-            [$shopId],
-        ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'match_status', 'unmatched_has_isbn', $row->nullableString('isbn'), $row->int('id'));
-        }
-
-        foreach ($this->rows(
-            'select sb.id, sb.url, sb.isbn as sb_isbn,
-                    (select bi2.isbn from book_isbns bi2 where bi2.book_id = b.id
-                     order by bi2.isbn_type desc limit 1) as book_isbn
-             from shop_books sb
-             join books b on b.id = sb.book_id
-             where ' . $this->liveBooks('sb') . " and sb.match_status = 'matched'
-               and sb.isbn is not null
-               and not exists (
-                   select 1 from book_isbns bi
-                   where bi.book_id = b.id
-                     and (
-                       bi.isbn = sb.isbn
-                       or (length(bi.isbn) = 10 and length(sb.isbn) = 13
-                           and substring(sb.isbn, 4, 9) = substring(bi.isbn, 1, 9))
-                       or (length(sb.isbn) = 10 and length(bi.isbn) = 13
-                           and substring(bi.isbn, 4, 9) = substring(sb.isbn, 1, 9))
-                     )
-               )",
-            [$shopId],
-        ) as $row) {
-            $results[] = $this->issue($runId, $row->string('url'), 'isbn', ValidationIssue::ISSUE_ISBN_DRIFT, $row->string('sb_isbn') . ValidationIssue::ISBN_DRIFT_SEPARATOR . $row->nullableString('book_isbn'), $row->int('id'));
-        }
-
-        return $results;
+        return $this->liveBooks($shopId)->select(['id', 'url', 'title'])->cursor();
     }
 
     /**
-     * @return list<array{issue: string, ...}>
+     * @return LazyCollection<int, ShopBook>
      */
-    public function checkRelationshipIntegrity(int $shopId, int $runId): array
+    public function withoutPrice(int $shopId): LazyCollection
     {
-        $candidates = $this->rows(
-            'select sb.id, sb.url, du.url as alias_url
-             from shop_books sb
-             join discovered_urls du on du.shop_book_id = sb.id and du.url != sb.url
-             where ' . $this->liveBooks('sb'),
-            [$shopId],
-        );
-
-        $perBook = [];
-        $aliases = array_filter(
-            $candidates,
-            static fn (DatabaseRow $row): bool => ValidationRules::isGenuineUrlAlias($row->string('url'), $row->string('alias_url')),
-        );
-        foreach ($aliases as $row) {
-            $id = $row->int('id');
-            if (isset($perBook[$id])) {
-                $perBook[$id]['count']++;
-            } else {
-                $perBook[$id] = [
-                    'url' => $row->string('url'),
-                    'count' => 1,
-                ];
-            }
-        }
-
-        $results = [];
-        foreach ($perBook as $shopBookId => $found) {
-            $results[] = $this->issue($runId, $found['url'], 'url', 'url_aliases', (string) $found['count'], $shopBookId);
-        }
-
-        return $results;
-    }
-
-    private function liveBooks(string $alias = '', bool $inStock = false): string
-    {
-        $prefix = $alias !== '' ? "{$alias}." : '';
-        $clauses = ["{$prefix}shop_id = ?", "{$prefix}is_active = true"];
-        if ($inStock) {
-            $clauses[] = "{$prefix}in_stock = true";
-        }
-
-        return implode(' AND ', $clauses);
-    }
-
-    private function looksNonBook(DatabaseRow $row): bool
-    {
-        $categoriesRaw = $row->nullableString('categories');
-        $categories = $categoriesRaw !== null
-            ? PostgresTextArray::parse($categoriesRaw)
-            : null;
-
-        return ValidationRules::titleIndicatesNonBook($row->nullableString('title'))
-            || ValidationRules::categoriesIndicateNonBook($categories);
+        return $this->booksInStock($shopId)->whereNull('price')->select(['id', 'url'])->cursor();
     }
 
     /**
-     * @return array{
-     *     scrape_run_id: int,
-     *     url: string,
-     *     field: string,
-     *     issue: string,
-     *     raw_value: string|null,
-     *     shop_book_id: int
-     * }
+     * @return LazyCollection<int, ShopBook>
      */
-    private function issue(
-        int $runId,
-        string $url,
-        string $field,
-        string $issue,
-        ?string $rawValue,
-        int $shopBookId,
-    ): array {
-        return [
-            'scrape_run_id' => $runId,
-            'url' => $url,
-            'field' => $field,
-            'issue' => $issue,
-            'raw_value' => $rawValue,
-            'shop_book_id' => $shopBookId,
-        ];
-    }
-
-    private function isoTimestamp(?string $value): ?string
+    public function withoutPriceHistory(int $shopId): LazyCollection
     {
-        if ($value === null) {
-            return null;
-        }
-        $dt = new DateTimeImmutable($value);
-
-        return $dt->format('u') === '000000'
-            ? $dt->format('Y-m-d\TH:i:sP')
-            : $dt->format('Y-m-d\TH:i:s.uP');
+        return $this->booksInStock($shopId)->whereDoesntHave('prices')->select(['id', 'url'])->cursor();
     }
 
     /**
-     * @param  list<mixed>  $bindings
-     * @return list<DatabaseRow>
+     * @return LazyCollection<int, ShopBook>
      */
-    private function rows(string $sql, array $bindings): array
+    public function withZeroPrice(int $shopId): LazyCollection
     {
-        $rows = [];
-        foreach ($this->connection()->select($sql, $bindings) as $row) {
-            $rows[] = DatabaseRow::from($row);
-        }
-
-        return $rows;
+        return $this->booksInStock($shopId)->where('price', 0)->select(['id', 'url'])->cursor();
     }
 
-    private function connection(): ConnectionInterface
+    /**
+     * Books that carry neither an ISBN nor an author nor a year.
+     *
+     * @return LazyCollection<int, ShopBook>
+     */
+    public function withoutMetadata(int $shopId): LazyCollection
     {
-        return $this->database->connection();
+        return $this->liveBooks($shopId)
+            ->where('type', ShopBookType::Book->value)
+            ->whereNull(['isbn', 'author', 'year'])
+            ->select(['id', 'url', 'title', 'categories', 'format'])
+            ->cursor();
+    }
+
+    /**
+     * @return LazyCollection<int, ShopBook>
+     */
+    public function nonBooksWithIsbn(int $shopId): LazyCollection
+    {
+        return $this->liveBooks($shopId)
+            ->where('type', ShopBookType::NonBook->value)
+            ->whereRaw("isbn ~ '^97[89]'")
+            ->select(['id', 'url', 'isbn', 'title', 'categories'])
+            ->cursor();
+    }
+
+    /**
+     * @return LazyCollection<int, ShopBook>
+     */
+    public function withImplausibleYear(int $shopId): LazyCollection
+    {
+        return $this->liveBooks($shopId)
+            ->whereRaw('(year < ? or year > extract(year from now())::int + 2)', [self::OLDEST_YEAR])
+            ->select(['id', 'url', 'year'])
+            ->cursor();
+    }
+
+    /**
+     * Formats such as "17x24" or "170 x 205 mm".
+     *
+     * @return LazyCollection<int, ShopBook>
+     */
+    public function withDimensionsAsFormat(int $shopId): LazyCollection
+    {
+        return $this->liveBooks($shopId)
+            ->whereRaw("format ~ '^\\d+.*[xX×].*\\d+'")
+            ->select(['id', 'url', 'format'])
+            ->cursor();
+    }
+
+    /**
+     * @return LazyCollection<int, ShopBook>
+     */
+    public function withUrlOfType(int $shopId, UrlType $type): LazyCollection
+    {
+        return $this->liveBooks($shopId)
+            ->whereHas('discoveredUrls', static fn (Builder $url): Builder => $url->where('url_type', $type->value))
+            ->select(['id', 'url'])
+            ->cursor();
+    }
+
+    /**
+     * @return LazyCollection<int, ShopBook>
+     */
+    public function withoutUrl(int $shopId): LazyCollection
+    {
+        return $this->liveBooks($shopId)->whereDoesntHave('discoveredUrls')->select(['id', 'url'])->cursor();
+    }
+
+    /**
+     * Books with a URL other than their own, and all their URLs.
+     *
+     * @return LazyCollection<int, ShopBook>
+     */
+    public function withOtherUrls(int $shopId): LazyCollection
+    {
+        return $this->liveBooks($shopId)
+            ->whereHas('discoveredUrls', static fn (Builder $url): Builder => $url->whereColumn('discovered_urls.url', '!=', 'shop_books.url'))
+            ->with('discoveredUrls:id,shop_book_id,url')
+            ->select(['id', 'url'])
+            ->lazyById();
+    }
+
+    /**
+     * @return LazyCollection<int, ShopBook>
+     */
+    public function lastSeenBefore(int $shopId, CarbonInterface $horizon): LazyCollection
+    {
+        return $this->liveBooks($shopId)
+            ->where('last_seen_at', '<', $horizon)
+            ->select(['id', 'url', 'last_seen_at'])
+            ->cursor();
+    }
+
+    /**
+     * @return LazyCollection<int, ShopBook>
+     */
+    public function unmatchedWithIsbn(int $shopId): LazyCollection
+    {
+        return $this->liveBooks($shopId)
+            ->where('match_status', MatchStatus::Unmatched->value)
+            ->whereNotNull('isbn')
+            ->select(['id', 'url', 'isbn'])
+            ->cursor();
+    }
+
+    /**
+     * Books linked to a book that does not have their ISBN.
+     *
+     * @return Collection<int, ShopBook>
+     */
+    public function driftedFromLinkedBook(int $shopId): Collection
+    {
+        return $this->liveBooks($shopId)
+            ->where('match_status', MatchStatus::Matched->value)
+            ->whereNotNull(['isbn', 'book_id'])
+            ->whereRaw(self::ISBN_NOT_ON_LINKED_BOOK)
+            ->with('book.isbns')
+            ->get(['id', 'url', 'isbn', 'book_id']);
+    }
+
+    /**
+     * Every read goes through here: a delisted book must never be reported.
+     *
+     * @return Builder<ShopBook>
+     */
+    private function liveBooks(int $shopId, string $alias = self::TABLE): Builder
+    {
+        return ShopBook::from(self::TABLE, $alias)
+            ->where("{$alias}.shop_id", $shopId)
+            ->where("{$alias}.is_active", true);
+    }
+
+    /**
+     * For the price checks: a book that is out of stock may have no price.
+     *
+     * @return Builder<ShopBook>
+     */
+    private function booksInStock(int $shopId): Builder
+    {
+        return $this->liveBooks($shopId)->where('in_stock', true);
+    }
+
+    /**
+     * Other live books of the shop, to compare a book with.
+     *
+     * @return Builder<ShopBook>
+     */
+    private function liveTwins(int $shopId): Builder
+    {
+        return $this->liveBooks($shopId, 'twin')->whereColumn('twin.id', '!=', 'shop_books.id');
     }
 }

@@ -28,7 +28,7 @@ final readonly class BookDetailService
 
         return new BookDetail(
             book: $this->books->withIsbns($book),
-            publisher: $book->publisher_id === null ? null : $this->books->publisherName($book->publisher_id),
+            publisher: $book->publisher?->name,
             series: $book->series_id === null ? null : $this->books->seriesTitle($book->series_id),
             contributors: $this->books->contributors($book),
             listings: $this->books->listings($book),

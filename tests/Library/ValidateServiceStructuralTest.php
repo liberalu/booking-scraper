@@ -6,6 +6,7 @@ namespace Tests\Library;
 
 use App\Repositories\ValidationRepository;
 use App\Services\ValidateService;
+use App\Services\ValidationChecks;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
@@ -13,12 +14,11 @@ final class ValidateServiceStructuralTest extends TestCase
 {
     public function testTheActiveGateIsWrittenInExactlyOnePlace(): void
     {
-
         self::assertSame(
             1,
-            substr_count($this->source(), 'is_active = true'),
-            'is_active = true must only appear inside liveBooks(); '
-            . 'a check writing its own gate is the drift that caused seven regressions',
+            substr_count($this->source(ValidationRepository::class), 'is_active", true)'),
+            'the is_active gate must only appear inside liveBooks(); '
+            . 'a query writing its own gate is the drift that caused seven regressions',
         );
     }
 
@@ -26,34 +26,48 @@ final class ValidateServiceStructuralTest extends TestCase
     {
         self::assertSame(
             1,
-            substr_count($this->source(), 'in_stock = true'),
-            'in_stock = true must only appear inside liveBooks()',
+            substr_count($this->source(ValidationRepository::class), "'in_stock', true)"),
+            'the in_stock gate must only appear inside booksInStock()',
         );
     }
 
-    public function testEveryCheckGroupIsCalledByRun(): void
+    public function testEveryReadStartsFromAGate(): void
     {
-        $repositorySource = $this->source();
-        $serviceSource = (string) file_get_contents(
-            (string) (new ReflectionClass(ValidateService::class))->getFileName(),
-        );
-        preg_match_all('/public function (check\w+)\(/', $repositorySource, $declared);
-        preg_match('/public function run\(.*?\n    }/s', $serviceSource, $runBody);
+        $repository = $this->source(ValidationRepository::class);
 
-        self::assertNotEmpty($runBody, 'could not locate run()');
+        self::assertSame(1, substr_count($repository, 'ShopBook::'), 'only liveBooks() may start a query on shop_books');
+        self::assertStringNotContainsString('->table(', $repository);
+    }
+
+    public function testEveryQueryIsUsed(): void
+    {
+        $callers = $this->source(ValidateService::class) . $this->source(ValidationChecks::class);
+        preg_match_all('/public function (?!__construct)(\w+)\(/', $this->source(ValidationRepository::class), $declared);
+
+        self::assertNotEmpty($declared[1]);
         foreach ($declared[1] as $method) {
-            self::assertStringContainsString(
-                "\$this->validation->{$method}(",
-                $runBody[0],
-                "run() never calls {$method}() — its findings would silently never fire",
-            );
+            self::assertStringContainsString("->{$method}(", $callers, "{$method}() is never called — what it finds would silently never fire");
         }
     }
 
-    private function source(): string
+    public function testEveryCheckIsPartOfTheRun(): void
     {
-        return (string) file_get_contents(
-            (string) (new ReflectionClass(ValidationRepository::class))->getFileName(),
-        );
+        $checks = $this->source(ValidationChecks::class);
+        preg_match_all('/public function (\w+)\(int \$shopId\): Generator/', $checks, $declared);
+        preg_match('/public function all\(.*?\n    }/s', $checks, $all);
+
+        self::assertNotEmpty($declared[1]);
+        self::assertNotEmpty($all, 'could not locate all()');
+        foreach ($declared[1] as $method) {
+            self::assertStringContainsString("...\$this->{$method}(", $all[0], "all() never calls {$method}()");
+        }
+    }
+
+    /**
+     * @param class-string $class
+     */
+    private function source(string $class): string
+    {
+        return (string) file_get_contents((string) (new ReflectionClass($class))->getFileName());
     }
 }

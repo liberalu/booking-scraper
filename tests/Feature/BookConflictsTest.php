@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\DTO\Request\BookQueryInput;
-use App\Repositories\BookListReadRepository;
 use App\Repositories\BookStatisticsReadRepository;
+use App\Services\Books\BookListService;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -138,7 +138,7 @@ final class BookConflictsTest extends TestCase
      */
     private function listed(bool $hasConflicts): array
     {
-        $page = (new BookListReadRepository())->index(new BookQueryInput(
+        $page = resolve(BookListService::class)->index(new BookQueryInput(
             page: 1,
             perPage: 10,
             year: null,

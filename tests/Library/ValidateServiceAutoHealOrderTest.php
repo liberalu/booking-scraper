@@ -8,6 +8,7 @@ use App\Models\Shop;
 use App\Repositories\ValidationIssueRepository;
 use App\Repositories\ValidationRepository;
 use App\Services\ValidateService;
+use App\Services\ValidationChecks;
 use App\Support\Database;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\Date;
@@ -64,10 +65,8 @@ final class ValidateServiceAutoHealOrderTest extends TestCase
         ], 'id');
 
         $database = Database::manager();
-        $counters = (new ValidateService(new ValidationRepository(
-            new ValidationIssueRepository($database),
-            $database,
-        )))->run($this->shopId, $runId);
+        $books = new ValidationRepository(new ValidationIssueRepository($database), $database);
+        $counters = (new ValidateService($books, new ValidationChecks($books)))->run($this->shopId, $runId);
 
         self::assertArrayNotHasKey('isbn_duplicate', $counters);
         self::assertFalse((bool) DB::table('shop_books')->where('id', $ghost)->value('is_active'));

@@ -30,7 +30,6 @@ use Illuminate\Support\Carbon;
 final class ValidationIssue extends Model
 {
     public const string ISSUE_SCRAPE_RUN_FAILED = 'scrape_run_failed';
-    public const string ISSUE_ISBN_DRIFT = 'match_isbn_drift';
 
     /**
      * Stands between the shop's ISBN and the book's in the raw value of an ISBN drift.

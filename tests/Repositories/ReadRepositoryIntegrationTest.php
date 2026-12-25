@@ -9,8 +9,7 @@ use App\DTO\Request\RunQueryInput;
 use App\Models\ScrapeRun;
 use App\Queries\Api\IssuesQuery;
 use App\Queries\Api\RunsQuery;
-use App\Repositories\StructuralValidationRepository;
-use Illuminate\Database\DatabaseManager;
+use App\Services\ValidationChecks;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\FixtureDatabase;
@@ -56,11 +55,9 @@ final class ReadRepositoryIntegrationTest extends TestCase
 
         $shopId = DB::table('shops')->where('name', 'synthetic')->value('id');
         self::assertIsNumeric($shopId);
-        $database = $this->app->make(DatabaseManager::class);
-        $structural = new StructuralValidationRepository($database);
-        self::assertNotEmpty($structural->duplicates((int) $shopId, $run->id));
-        self::assertNotEmpty($structural->slugTitleMismatches((int) $shopId, $run->id));
-        self::assertNotEmpty($structural->slugDiacriticLosses((int) $shopId, $run->id));
+        $checks = resolve(ValidationChecks::class);
+        self::assertNotEmpty([...$checks->duplicates((int) $shopId)]);
+        self::assertNotEmpty([...$checks->slugs((int) $shopId)]);
     }
 
     private function runInput(): RunQueryInput

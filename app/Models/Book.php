@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -39,17 +41,44 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $work_code
  * @property string|null $work_title
  * @property-read Collection<int, BookIsbn> $isbns
+ * @property-read Collection<int, Author> $authors
+ * @property-read Publisher|null $publisher
+ * @property-read int|null $shop_books_count when loaded with loadCount()
+ * @property-read numeric-string|null $shop_books_min_price when loaded with loadMin()
+ * @property-read numeric-string|null $shop_books_max_price when loaded with loadMax()
  */
 #[Table(name: 'books')]
 #[WithoutTimestamps]
 final class Book extends Model
 {
+    private const string AUTHOR_ROLE = 'author';
+
     /**
      * @return HasMany<BookIsbn, $this>
      */
     public function isbns(): HasMany
     {
         return $this->hasMany(BookIsbn::class, 'book_id');
+    }
+
+    /**
+     * Those credited as authors, in the order of the title page; not translators, editors and the like.
+     *
+     * @return BelongsToMany<Author, $this>
+     */
+    public function authors(): BelongsToMany
+    {
+        return $this->belongsToMany(Author::class, 'book_authors', 'book_id', 'author_id')
+            ->wherePivot('role', self::AUTHOR_ROLE)
+            ->orderByPivot('position');
+    }
+
+    /**
+     * @return BelongsTo<Publisher, $this>
+     */
+    public function publisher(): BelongsTo
+    {
+        return $this->belongsTo(Publisher::class, 'publisher_id');
     }
 
     /**

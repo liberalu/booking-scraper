@@ -254,16 +254,18 @@ No code path can link a shop_book to a canonical whose ISBNs disagree. So when `
 
 Every validator that queries `shop_books` applies mandatory pre-filters. Missing one is a silent noise regression.
 
-**Don't hand-write these predicates — build the WHERE prefix with `ValidateService::liveBooks()`** (`app/Services/ValidateService.php`). It is the single source of the gates; a check that writes its own is what caused the drift below.
+The rules live in `ValidationChecks` (`app/Services/ValidationChecks.php`), the queries in `ValidationRepository`, and a finding is a `ValidationFinding`.
 
-| Gate | SQL predicate | Applies to |
+**Don't hand-write these predicates — start every query from `ValidationRepository::liveBooks()`** (or `booksInStock()`, which builds on it). It is the single source of the gates; a check that writes its own is what caused the drift below.
+
+| Gate | Predicate | Applies to |
 |---|---|---|
-| Active books only | `sb.is_active = true` | **Every** validator that reads `shop_books` — `liveBooks()` always emits it. Structural duplicates need it on both sides of the pair (pass the `sb2` alias in the EXISTS sub-select). |
-| In-stock books only | `sb.in_stock = true` | `liveBooks(inStock: true)` — price checks only (`active_no_price`, `in_stock_no_price`, `no_price_history`, `price_zero`); out-of-stock books legitimately have no price. |
+| Active books only | `is_active = true` | **Every** validator that reads `shop_books` — `liveBooks()` always emits it. Structural duplicates need it on both sides of the pair (`liveTwins()`). |
+| In-stock books only | `in_stock = true` | `booksInStock()` — price checks only (`active_no_price`, `in_stock_no_price`, `no_price_history`, `price_zero`); out-of-stock books legitimately have no price. |
 
-Two regression guards keep this honest: a source-level check that `is_active = true` appears exactly once in the module (`tests/unit/test_validate_service_structural.py`), and an all-inactive-shop integration test asserting **no** validator fires on delisted rows (`tests/integration/test_validate_service.py`) — that one catches a new check that forgets the gate, which a grep cannot. Seven checks had drifted ungated until 2026-07-25 (`book_no_metadata`, `book_no_signals`, `price_zero`, `format_is_dimensions`, `non_book_has_isbn`, `orphan_no_url`, `url_aliases`).
+Two regression guards keep this honest: a source-level check that each gate is written exactly once and that only `liveBooks()` starts a query (`tests/Library/ValidateServiceStructuralTest.php`), and an all-inactive-shop integration test asserting **no** validator fires on delisted rows (`tests/Library/ValidateServiceGatesTest.php`) — that one catches a new check that forgets the gate, which a grep cannot. Seven checks had drifted ungated until 2026-07-25 (`book_no_metadata`, `book_no_signals`, `price_zero`, `format_is_dimensions`, `non_book_has_isbn`, `orphan_no_url`, `url_aliases`).
 
-New issue types must be added to `ValidateService::ISSUE_KEYS` **and** `IssueMetadata::DESCRIPTIONS` (`app/Support/IssueMetadata.php`) — `run()` raises on an unregistered key, because a typo'd key makes `resolve_gone_issues` silently close the real backlog and open a bogus one.
+New issue types are cases of `ValidatorIssueType` (`app/Issues/ValidatorIssueType.php`), which also names the field each one is about, **and** need a severity and a description in `IssueMetadata` (`app/Support/IssueMetadata.php`); `IssueMetadataTest` fails without them. Never rename a value: `resolveGone()` would silently close the real backlog and open a bogus one.
 
 **The non-product auto-heal runs first.** `ValidateService::run()` calls `deactivateNonProducts()` before any check; it used to sit inside the classification check, after the duplicate checks, so a book it was about to delist still fired `isbn_duplicate` against its live twin (27 open findings on humanitas pointed at inactive books).
 

@@ -8,6 +8,7 @@ use App\Models\Shop;
 use App\Repositories\ValidationIssueRepository;
 use App\Repositories\ValidationRepository;
 use App\Services\ValidateService;
+use App\Services\ValidationChecks;
 use App\Support\Database;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\Date;
@@ -149,9 +150,8 @@ final class ValidateServiceGatesTest extends TestCase
     {
         $database = Database::manager();
 
-        return new ValidateService(new ValidationRepository(
-            new ValidationIssueRepository($database),
-            $database,
-        ));
+        $books = new ValidationRepository(new ValidationIssueRepository($database), $database);
+
+        return new ValidateService($books, new ValidationChecks($books));
     }
 }

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\DTO\ValidationFinding;
 use App\Repositories\ValidationIssueRepository;
 use App\Repositories\ValidationRepository;
 use App\Services\ValidateService;
+use App\Services\ValidationChecks;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -20,14 +22,17 @@ final class ValidateServiceFindingsTest extends TestCase
 
     private int $shopId;
     private int $runId;
-    private ValidationRepository $checks;
+    private ValidationChecks $checks;
+    private ValidateService $service;
 
     protected function setUp(): void
     {
         Database::boot(TestDatabase::dsn());
         DB::beginTransaction();
         $database = Database::manager();
-        $this->checks = new ValidationRepository(new ValidationIssueRepository($database), $database);
+        $books = new ValidationRepository(new ValidationIssueRepository($database), $database);
+        $this->checks = new ValidationChecks($books);
+        $this->service = new ValidateService($books, $this->checks);
         $this->shopId = DB::table('shops')->insertGetId([
             'name' => 'validate-service-findings-test',
             'base_url' => self::BASE,
@@ -59,7 +64,7 @@ final class ValidateServiceFindingsTest extends TestCase
                 'slug_title_mismatch' => 1,
                 'year_out_of_range' => 1,
             ],
-            (new ValidateService($this->checks))->run($this->shopId, $this->runId),
+            $this->service->run($this->shopId, $this->runId),
         );
     }
 
@@ -68,7 +73,7 @@ final class ValidateServiceFindingsTest extends TestCase
         $bookId = $this->makeBook('knyga', [
             'year' => 1200,
         ]);
-        $service = new ValidateService($this->checks);
+        $service = $this->service;
         $service->run($this->shopId, $this->runId);
         DB::table('shop_books')->where('id', $bookId)->update([
             'year' => 2020,
@@ -122,7 +127,7 @@ final class ValidateServiceFindingsTest extends TestCase
 
         self::assertSame(
             $expected,
-            array_keys((new ValidateService($this->checks))->run($this->shopId, $this->runId)),
+            array_keys($this->service->run($this->shopId, $this->runId)),
         );
     }
 
@@ -145,7 +150,7 @@ final class ValidateServiceFindingsTest extends TestCase
             'last_seen_at' => Date::now('UTC')->subDays($days),
         ]);
 
-        self::assertSame($expected, array_column($this->checks->checkStaleness($this->shopId, $this->runId), 'issue'));
+        self::assertSame($expected, array_column($this->rows($this->checks->staleness($this->shopId)), 'issue'));
     }
 
     public function testANonBookProductDoesNotHideTheBooksAroundIt(): void
@@ -162,17 +167,12 @@ final class ValidateServiceFindingsTest extends TestCase
         ]);
         $last = $this->makeBook('knyga-antra', $bare);
 
-        $noMetadata = $this->checks->checkDataCompleteness($this->shopId, $this->runId);
-        $noSignals = $this->checks->checkClassificationConsistency($this->shopId, $this->runId);
-
         self::assertEqualsCanonicalizing([
             $this->finding('knyga-pirma', $first, 'metadata', 'book_no_metadata', null),
             $this->finding('knyga-antra', $last, 'metadata', 'book_no_metadata', null),
-        ], $noMetadata);
-        self::assertEqualsCanonicalizing([
             $this->finding('knyga-pirma', $first, 'type', 'book_no_signals', null),
             $this->finding('knyga-antra', $last, 'type', 'book_no_signals', null),
-        ], $noSignals);
+        ], $this->rows($this->checks->completeness($this->shopId)));
     }
 
     public function testALegitimateNonBookDoesNotHideTheMisclassifiedOnesAroundIt(): void
@@ -194,7 +194,7 @@ final class ValidateServiceFindingsTest extends TestCase
         self::assertEqualsCanonicalizing([
             $this->finding('knyga-pirma', $first, 'type', 'non_book_has_isbn', '9786090901595'),
             $this->finding('knyga-antra', $last, 'type', 'non_book_has_isbn', '9786090901618'),
-        ], $this->checks->checkClassificationConsistency($this->shopId, $this->runId));
+        ], $this->rows($this->checks->classification($this->shopId)));
     }
 
     /**
@@ -234,7 +234,7 @@ final class ValidateServiceFindingsTest extends TestCase
 
         self::assertSame(
             $expected,
-            array_column($this->checks->checkMatchReadiness($this->shopId, $this->runId), 'raw_value'),
+            array_column($this->rows($this->checks->matching($this->shopId)), 'raw_value'),
         );
     }
 
@@ -250,7 +250,7 @@ final class ValidateServiceFindingsTest extends TestCase
         self::assertEqualsCanonicalizing([
             $this->finding('knyga-pirma', $twice, 'url', 'url_aliases', '2'),
             $this->finding('knyga-antra', $once, 'url', 'url_aliases', '1'),
-        ], $this->checks->checkRelationshipIntegrity($this->shopId, $this->runId));
+        ], $this->rows($this->checks->aliases($this->shopId)));
     }
 
     #[DataProvider('repeatedBadUrls')]
@@ -260,7 +260,7 @@ final class ValidateServiceFindingsTest extends TestCase
         $this->makeDiscoveredUrl('knyga-sena', $bookId, $urlType);
         $this->makeDiscoveredUrl('knyga-senesne', $bookId, $urlType);
 
-        $counts = (new ValidateService($this->checks))->run($this->shopId, $this->runId);
+        $counts = $this->service->run($this->shopId, $this->runId);
 
         self::assertSame(1, $counts[$issue] ?? 0);
         self::assertSame(1, DB::table('validation_issues')->where('shop_book_id', $bookId)->where('issue', $issue)->count());
@@ -282,7 +282,7 @@ final class ValidateServiceFindingsTest extends TestCase
 
         self::assertSame([
             $this->finding('knyga-nauja?iš=/sarasas', $bookId, 'url', 'url_aliases', '1'),
-        ], $this->checks->checkRelationshipIntegrity($this->shopId, $this->runId));
+        ], $this->rows($this->checks->aliases($this->shopId)));
     }
 
     public function testAPlatformRenameThatKeepsTheProductIdIsNotAnAlias(): void
@@ -290,7 +290,7 @@ final class ValidateServiceFindingsTest extends TestCase
         $bookId = $this->makeBook('zvaigzdes-mirtis-22040177');
         $this->makeDiscoveredUrl('zvaigzdes-kova-22040177', $bookId);
 
-        self::assertSame([], $this->checks->checkRelationshipIntegrity($this->shopId, $this->runId));
+        self::assertSame([], $this->rows($this->checks->aliases($this->shopId)));
     }
 
     public function testEveryBookWithABrokenSlugIsAcknowledgedUpFront(): void
@@ -311,22 +311,36 @@ final class ValidateServiceFindingsTest extends TestCase
                 ...$this->finding('kale-du-naktis', $second, 'slug', 'slug_diacritic_loss', 'kale-du-naktis'),
                 'initial_state' => 'acknowledged',
             ],
-        ], $this->checks->checkSlugDiacriticLoss($this->shopId, $this->runId));
+        ], $this->rows($this->checks->slugs($this->shopId)));
     }
 
     /**
-     * @return array{scrape_run_id: int, url: string, field: string, issue: string, raw_value: ?string, shop_book_id: int}
+     * @return array{shop_book_id: int, url: string, field: string, issue: string, raw_value: string|null, initial_state: string}
      */
     private function finding(string $slug, int $bookId, string $field, string $issue, ?string $rawValue): array
     {
         return [
-            'scrape_run_id' => $this->runId,
+            'shop_book_id' => $bookId,
             'url' => self::BASE . "/{$slug}",
             'field' => $field,
             'issue' => $issue,
             'raw_value' => $rawValue,
-            'shop_book_id' => $bookId,
+            'initial_state' => 'new',
         ];
+    }
+
+    /**
+     * @param  iterable<ValidationFinding>  $findings
+     * @return list<array{shop_book_id: int, url: string, field: string, issue: string, raw_value: string|null, initial_state: string}>
+     */
+    private function rows(iterable $findings): array
+    {
+        $rows = [];
+        foreach ($findings as $finding) {
+            $rows[] = $finding->toArray();
+        }
+
+        return $rows;
     }
 
     private function makeRun(): int

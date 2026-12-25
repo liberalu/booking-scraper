@@ -7,6 +7,7 @@ namespace Tests\Library;
 use App\Repositories\ValidationIssueRepository;
 use App\Repositories\ValidationRepository;
 use App\Services\ValidateService;
+use App\Services\ValidationChecks;
 use App\Support\Database;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
@@ -41,11 +42,8 @@ final class ValidateServiceCharacterisationTest extends TestCase
                 ->value('id'));
 
             $database = Database::manager();
-            (new ValidateService(new ValidationRepository(
-                new ValidationIssueRepository($database),
-                $database,
-            )))
-                ->run($shopId, $runId);
+            $books = new ValidationRepository(new ValidationIssueRepository($database), $database);
+            (new ValidateService($books, new ValidationChecks($books)))->run($shopId, $runId);
 
             self::assertSame($expected, $this->findings($shopId));
         } finally {

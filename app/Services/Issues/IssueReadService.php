@@ -13,6 +13,7 @@ use App\DTO\Request\IssueQueryInput;
 use App\Issues\IssueKind;
 use App\Issues\IssueSeverity;
 use App\Issues\LifecycleState;
+use App\Issues\ValidatorIssueType;
 use App\Models\Book;
 use App\Models\ShopBook;
 use App\Models\ValidationIssue;
@@ -118,7 +119,7 @@ final readonly class IssueReadService
             issue: $issue,
             discoveredUrl: $discoveredUrl,
             shopBook: $shopBook,
-            isbnDrift: $issue->issue === ValidationIssue::ISSUE_ISBN_DRIFT && $shopBook !== null
+            isbnDrift: $issue->issue === ValidatorIssueType::MatchIsbnDrift->value && $shopBook !== null
                 ? $this->isbnDrift($issue, $shopBook)
                 : null,
         );

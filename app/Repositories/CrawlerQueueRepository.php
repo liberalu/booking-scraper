@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 final class CrawlerQueueRepository
 {
     /**
-     * Half of the validator's stale_active horizon (ValidationRepository::STALE_CADENCE_DAYS × 2).
+     * Half of the validator's stale_active horizon (ValidationChecks::STALE_AFTER_DAYS).
      */
     private const int STALE_SWEEP_DAYS = 14;
 
