@@ -9,6 +9,7 @@ use App\DTO\CanonicalAuthor;
 use App\DTO\CanonicalRecord;
 use App\Models\Book;
 use App\Repositories\CanonicalBookRepository;
+use App\Support\Isbn;
 
 /**
  * Merges one library or shop record into the canonical catalogue.
@@ -54,7 +55,7 @@ final readonly class CanonicalBookUpsertService
             ]);
         }
 
-        foreach ($record->isbns as $isbn => $type) {
+        foreach ($this->freeIsbns($bookId, $record->isbns) as $isbn => $type) {
             $this->books->assignIsbn($bookId, (string) $isbn, $type);
         }
         foreach ($record->authors as $author) {
@@ -82,12 +83,13 @@ final readonly class CanonicalBookUpsertService
     /**
      * The library's record exists, but a canonical synthesised from shop data
      * owns the ISBN. libis_code is unique, so the two become the library's one.
+     * An owner with a code of its own is another library record and stays apart.
      */
     private function absorbBookWithoutCode(int $ownerId, int $libraryId): int
     {
         $owner = $this->books->get($ownerId);
         if ($owner->libis_code !== null) {
-            return $ownerId;
+            return $libraryId;
         }
 
         $this->books->moveListingsAndIsbns($ownerId, $libraryId);
@@ -96,6 +98,22 @@ final readonly class CanonicalBookUpsertService
         }
 
         return $libraryId;
+    }
+
+    /**
+     * Library records sometimes list the ISBN of a related book as well, so
+     * one never takes an ISBN, in either form, from another.
+     *
+     * @param  array<array-key, string> $isbns type by ISBN
+     * @return array<array-key, string>
+     */
+    private function freeIsbns(int $bookId, array $isbns): array
+    {
+        foreach ($this->books->isbnsOfOtherLibraryRecords($bookId, array_map(strval(...), array_keys($isbns))) as $taken) {
+            unset($isbns[$taken], $isbns[Isbn::toIsbn10($taken) ?? ''], $isbns[Isbn::toIsbn13($taken) ?? '']);
+        }
+
+        return $isbns;
     }
 
     /**

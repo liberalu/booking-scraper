@@ -43,6 +43,20 @@ final class CanonicalBookRepository
             ->value('books.id'));
     }
 
+    /**
+     * @param  list<string> $isbns
+     * @return list<string>
+     */
+    public function isbnsOfOtherLibraryRecords(int $bookId, array $isbns): array
+    {
+        return array_values(BookIsbn::whereIn('isbn', $isbns)
+            ->where('book_id', '!=', $bookId)
+            ->whereIn('book_id', Book::whereNotNull('libis_code')->select('id'))
+            ->get()
+            ->map(static fn (BookIsbn $row): string => $row->isbn)
+            ->all());
+    }
+
     public function idByLibisCode(string $code): ?int
     {
         return $this->id(Book::where('libis_code', $code)->value('id'));

@@ -210,30 +210,54 @@ final class CanonicalBookUpsertServiceTest extends TestCase
         self::assertTrue(DB::table('books')->where('id', $manualId)->exists());
     }
 
-    public function testAnIsbnSharedByTwoLibraryRecordsStaysWithItsOwner(): void
+    /**
+     * @param list<string> $claimed
+     */
+    #[DataProvider('claimsOnAnotherRecordsIsbn')]
+    public function testAnIsbnSharedByTwoLibraryRecordsStaysWithItsOwner(string $owned, array $claimed): void
     {
-        $this->upsert([
+        $firstId = $this->upsert([
             'libis_code' => 'TEST-LIBIS-1',
         ]);
         $ownerId = $this->upsert([
+            'title' => 'Savininkas',
             'libis_code' => 'TEST-LIBIS-2',
-            'isbns' => [self::ISBN],
         ]);
+        (new CanonicalBookRepository())->assignIsbn($ownerId, $owned, 'unknown');
+        $shopBookId = $this->linkedShopBook($ownerId, $owned);
 
-        self::assertSame($ownerId, $this->upsert([
+        self::assertSame($firstId, $this->upsert([
+            'title' => 'Naujas',
             'libis_code' => 'TEST-LIBIS-1',
-            'isbns' => [self::ISBN],
+            'isbns' => $claimed,
         ]));
+
+        self::assertSame('Naujas', $this->book($firstId)->string('title'));
+        self::assertSame('Savininkas', $this->book($ownerId)->string('title'));
+        self::assertSame([$owned], DB::table('book_isbns')->where('book_id', $ownerId)->pluck('isbn')->all());
+        self::assertSame(
+            in_array(self::ISBN, $claimed, true) && $owned !== self::ISBN ? [self::ISBN] : [],
+            DB::table('book_isbns')->where('book_id', $firstId)->pluck('isbn')->all(),
+        );
+        self::assertSame($ownerId, DB::table('shop_books')->where('id', $shopBookId)->value('book_id'));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function claimsOnAnotherRecordsIsbn(): iterable
+    {
+        yield 'its only isbn' => [self::ISBN, [self::ISBN]];
+        yield 'one of two' => [self::OTHER_ISBN, [self::ISBN, self::OTHER_ISBN]];
+        yield 'the other form' => ['0306406152', [self::OTHER_ISBN]];
     }
 
     public function testAShopBookFollowsItsIsbnToAnotherCanonical(): void
     {
         $firstId = $this->upsert([
-            'libis_code' => 'TEST-LIBIS-1',
             'isbns' => [self::ISBN],
         ]);
         $secondId = $this->upsert([
-            'libis_code' => 'TEST-LIBIS-2',
             'isbns' => [self::OTHER_ISBN],
         ]);
         $shopBookIds = [
