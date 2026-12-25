@@ -41,6 +41,7 @@ final class Watchdog
         private readonly int $maxPages = 0,
         private readonly int $maxBands = 0,
         private readonly int $resumedAttempt = 0,
+        private readonly SuspendDetector $suspend = new SuspendDetector(),
     ) {
         $this->markerPath = $markerPath
             ?? sys_get_temp_dir() . "/book-scraper-activity-{$runId}-" . getmypid();
@@ -156,6 +157,7 @@ final class Watchdog
             $this->supervising = false;
         });
 
+        $this->suspend->hasSlept();
         while ($this->supervising) {
 
             $this->interruptibleSleep($this->heartbeatInterval);
@@ -192,6 +194,12 @@ final class Watchdog
 
             if ($status !== null && !in_array($status, RunStatus::WORKING, true)) {
                 return;
+            }
+
+            if ($this->suspend->hasSlept()) {
+                // The crawl was asleep too, so its silence says nothing yet.
+                fwrite(STDERR, "  watchdog: the machine slept — restarting the stall timer\n");
+                $this->recordActivity();
             }
 
             if ($this->isStalled()) {

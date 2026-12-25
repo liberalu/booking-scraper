@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Crawler;
 
+use App\Crawler\SuspendDetector;
 use App\Crawler\Watchdog;
 use App\Runs\RunEvent;
 use App\Support\Database;
@@ -129,6 +130,30 @@ final class WatchdogTest extends TestCase
             'running',
             DB::table('scrape_runs')->where('id', $runId)->value('status'),
             'a progressing crawl was killed',
+        );
+    }
+
+    public function testSilenceWhileTheMachineSleptIsNotAStall(): void
+    {
+        $runId = $this->makeRun();
+
+        $watchdog = new Watchdog(
+            runId: $runId,
+            shop: 'watchdog-test',
+            phase: 'scan',
+            stallTimeout: 1,
+            heartbeatInterval: 2.2,
+            maxResumeAttempts: 0,
+            suspend: new SuspendDetector(static fn (): float => 0.0),
+        );
+        self::assertTrue($watchdog->start());
+        Sleep::usleep(3_000_000);
+        $watchdog->stop();
+
+        self::assertSame(
+            'running',
+            DB::table('scrape_runs')->where('id', $runId)->value('status'),
+            'a laptop that slept through the timeout had its crawl failed on waking',
         );
     }
 
