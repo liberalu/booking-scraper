@@ -71,7 +71,9 @@ own (`PostPhase`), so neither needs scheduling.
 | [obuolys.lt](https://obuolys.lt) | Shopify | rate limit (429) | configured, not yet crawled |
 
 Humanitas goes through the FlareSolverr sidecar, opted into per shop by a
-`[flaresolverr]` block in its TOML.
+`[flaresolverr]` block in its TOML. Almalittera is fetched directly unless
+`ALMALITTERA_FLARESOLVERR=1` is set, in `.env` for the containers or in the
+shell for a crawl started by hand.
 
 ## Quick start
 

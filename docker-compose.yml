@@ -97,6 +97,9 @@ services:
       # on the same database so `docker compose exec dashboard php artisan crawler:run …` works.
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/book_scraper
       MATCH_SYNTHESIS_ENABLED: "1"
+      FLARESOLVERR_ENDPOINT: http://flaresolverr:8191/v1
+      # 1 fetches almalittera through FlareSolverr; off unless set in .env.
+      ALMALITTERA_FLARESOLVERR: ${ALMALITTERA_FLARESOLVERR:-0}
     stop_grace_period: 30s
     restart: unless-stopped
     volumes:

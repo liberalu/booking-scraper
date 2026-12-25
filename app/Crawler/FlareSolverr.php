@@ -50,7 +50,7 @@ final class FlareSolverr
 
         return new FetchedPage(
             $this->integer($solution['status'] ?? null, 200),
-            $this->string($solution['response'] ?? null, ''),
+            $this->unwrapJson($this->string($solution['response'] ?? null, '')),
         );
     }
 
@@ -93,6 +93,16 @@ final class FlareSolverr
             $this->destroySession($this->sessionId);
             $this->sessionId = null;
         }
+    }
+
+    /**
+     * Chrome shows a JSON response as text inside a page of its own.
+     */
+    private function unwrapJson(string $body): string
+    {
+        return preg_match('~^<html><head>.{0,300}?</head><body><pre[^>]*>([{\[].*)</pre>(?:<div class="json-formatter-container"></div>)?</body></html>\s*$~sD', $body, $match) === 1
+            ? html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8')
+            : $body;
     }
 
     private function createSession(float $now): string
