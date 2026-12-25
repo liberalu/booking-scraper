@@ -1,0 +1,29 @@
+[shop]
+name = "baltoslankos"
+base_url = "https://baltoslankos.lt"
+
+[scraping]
+download_delay = 0.3
+concurrent_requests_per_domain = 4
+batch_size = 100
+batch_pause = 5
+max_retries = 2
+connect_timeout = 10
+read_timeout = 30
+hard_timeout = 60
+batch_timeout = 600
+
+[discover]
+url_include_pattern = "https://baltoslankos\\.lt/p/[^/?#]+"
+
+# The storefront's own listing API. Taxon 2 is "Knygos", the root of every
+# paper, e-book and audiobook category; gift ideas live outside it.
+[discover.categories]
+url = "https://api.baltoslankos.lt/api/v2/shop/search/products?itemsPerPage=100&order%5Bnewest%5D=desc&pageTaxon=2&view=card&page={page}"
+page_size = 100
+max_age_hours = 24
+
+[scan]
+
+[match]
+trust = 100

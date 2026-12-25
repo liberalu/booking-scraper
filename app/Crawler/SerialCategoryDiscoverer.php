@@ -126,7 +126,7 @@ final readonly class SerialCategoryDiscoverer
             $url = $this->config->baseUrl() . $url;
         }
         $pattern = $this->config->urlIncludePattern();
-        if ($pattern !== null && preg_match('#' . $pattern . '#', $url) !== 1) {
+        if ($pattern !== null && preg_match('~' . $pattern . '~', $url) !== 1) {
             $this->crawler->incrementFiltered();
 
             return;

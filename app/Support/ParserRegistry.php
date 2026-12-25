@@ -16,6 +16,7 @@ final class ParserRegistry
         'patogupirkti' => \App\Parsers\Patogupirkti\Parser::class,
         'humanitas' => \App\Parsers\Humanitas\Parser::class,
         'almalittera' => \App\Parsers\Almalittera\Parser::class,
+        'baltoslankos' => \App\Parsers\Baltoslankos\Parser::class,
         'ibiblioteka' => \App\Parsers\Ibiblioteka\Parser::class,
     ];
 

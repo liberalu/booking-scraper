@@ -403,7 +403,8 @@ final class DiscoverSpider extends BasicSpider
             return true;
         }
 
-        return preg_match('#' . $pattern . '#', $url) === 1;
+        // Not '#' as the delimiter: shop patterns exclude fragments with [^/?#].
+        return preg_match('~' . $pattern . '~', $url) === 1;
     }
 
     /**

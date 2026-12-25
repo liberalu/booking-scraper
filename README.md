@@ -63,6 +63,7 @@ own (`PostPhase`), so neither needs scheduling.
 | [humanitas.lt](https://humanitas.lt) | WooCommerce + WPML | Cloudflare Managed Challenge | 13,846 |
 | ibiblioteka.lt | API | none | canonical records only |
 | almalittera.lt | — | none | configured, not yet crawled |
+| [baltoslankos.lt](https://baltoslankos.lt) | Sylius + Nuxt | none | 2,603 |
 
 Humanitas goes through the FlareSolverr sidecar, opted into per shop by a
 `[flaresolverr]` block in its TOML.

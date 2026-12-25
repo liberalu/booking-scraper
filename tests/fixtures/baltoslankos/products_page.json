@@ -1,0 +1,521 @@
+{
+ "@context": "/api/v2/contexts/ProductCache",
+ "@id": "/api/v2/shop/products",
+ "@type": "hydra:Collection",
+ "hydra:member": [
+  {
+   "author": "Gabriela Garcia",
+   "subscriptionPlans": [],
+   "availableTo": "3000-04-24T00:00:00+03:00",
+   "defaultVariant": {
+    "tracked": true,
+    "code": "978609479465",
+    "name": "Apie moteris ir druską",
+    "inStock": true,
+    "stock": 1068,
+    "prices": {
+     "price": 300,
+     "originalPrices": [
+      1002
+     ],
+     "discountPercentages": [
+      70
+     ],
+     "loyaltyCatalogPromotionPrice": null
+    },
+    "type": "physical",
+    "audioSampleDigitalAssetUuid": null,
+    "customerEntersPrice": false,
+    "minimumCustomerPrice": null,
+    "maximumCustomerPrice": null
+   },
+   "id": 3371,
+   "code": "978609479465",
+   "bundle": false,
+   "productTaxons": [
+    {
+     "name": "Šeimos istorijos, sagos"
+    },
+    {
+     "name": "Šiuolaikinė literatūra"
+    },
+    {
+     "name": "Istoriniai romanai"
+    },
+    {
+     "name": "Romanai"
+    },
+    {
+     "name": "Popierinės knygos"
+    }
+   ],
+   "images": [
+    {
+     "path": "/05/1d/b68c4a98967f29f9b72d1356e207.jpg"
+    }
+   ],
+   "attributeValues": [
+    {
+     "id": 398,
+     "name": "Formatas",
+     "slug": "popierine-knyga",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 17,
+      "displayLocations": []
+     },
+     "attributeCode": "format",
+     "attributeSlug": "formatas",
+     "value": "Popierinė knyga"
+    },
+    {
+     "id": 6565,
+     "name": "Autorius",
+     "slug": "gabriela-garcia",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 12,
+      "displayLocations": {
+       "showInAppProductPage": true
+      }
+     },
+     "attributeCode": "author",
+     "attributeSlug": "autorius",
+     "value": "Gabriela Garcia"
+    },
+    {
+     "id": 18292,
+     "name": "Leidėjas",
+     "slug": "baltos-lankos",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 1,
+      "displayLocations": {
+       "showInProductPageSpecificationTable": true,
+       "showInAppProductPage": true
+      }
+     },
+     "attributeCode": "publisher",
+     "attributeSlug": "leidejas",
+     "value": "Baltos lankos"
+    }
+   ],
+   "name": "Apie moteris ir druską",
+   "slug": "apie-moteris-ir-druska",
+   "promotionBadges": []
+  },
+  {
+   "author": "Fumitake Koga",
+   "subscriptionPlans": [
+    "PREN1M",
+    "PREN3M"
+   ],
+   "availableTo": "2030-05-01T00:00:00+03:00",
+   "defaultVariant": {
+    "tracked": false,
+    "code": "978609090158",
+    "name": "Audio Išdrįsk būti nemėgstamas. Japoniškas vadovas, kaip išsivaduoti iš savo baimių ir pasiekti tikrąją laimę",
+    "inStock": true,
+    "stock": 1,
+    "prices": {
+     "price": 1733,
+     "originalPrices": [],
+     "discountPercentages": [],
+     "loyaltyCatalogPromotionPrice": null
+    },
+    "type": "audiobook",
+    "audioSampleDigitalAssetUuid": "f19352a1-68d2-4b9a-a7b6-46bbdcef10b5",
+    "customerEntersPrice": false,
+    "minimumCustomerPrice": null,
+    "maximumCustomerPrice": null,
+    "iap": {
+     "productId": "p978609090158_1",
+     "subscriberProductId": null,
+     "subscriberDiscount": false
+    }
+   },
+   "id": 2821,
+   "code": "978609090158",
+   "bundle": false,
+   "productTaxons": [
+    {
+     "name": "Negrožinė literatūra"
+    },
+    {
+     "name": "Religija, filosofija"
+    },
+    {
+     "name": "Audioknygos"
+    },
+    {
+     "name": "prenumeratu_knygoms"
+    }
+   ],
+   "images": [
+    {
+     "path": "/5b/43/70af41c836b0c5b79fffd6c804e6.webp"
+    }
+   ],
+   "attributeValues": [
+    {
+     "id": 10983,
+     "name": "Autorius",
+     "slug": "fumitake-koga",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 12,
+      "displayLocations": {
+       "showInAppProductPage": true
+      }
+     },
+     "attributeCode": "author",
+     "attributeSlug": "autorius",
+     "value": "Fumitake Koga"
+    },
+    {
+     "id": 10984,
+     "name": "Autorius",
+     "slug": "ichiro-kishimi",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 12,
+      "displayLocations": {
+       "showInAppProductPage": true
+      }
+     },
+     "attributeCode": "author",
+     "attributeSlug": "autorius",
+     "value": "Ichiro Kishimi"
+    },
+    {
+     "id": 12297,
+     "name": "Formatas",
+     "slug": "audioknyga",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 17,
+      "displayLocations": []
+     },
+     "attributeCode": "format",
+     "attributeSlug": "formatas",
+     "value": "Audioknyga"
+    },
+    {
+     "id": 12373,
+     "name": "Įgarsintojas",
+     "slug": "audrius-caikauskas",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 11,
+      "displayLocations": {
+       "showInProductPageSpecificationTable": true
+      }
+     },
+     "attributeCode": "narrator",
+     "attributeSlug": "igarsintojas",
+     "value": "Audrius Čaikauskas"
+    },
+    {
+     "id": 18292,
+     "name": "Leidėjas",
+     "slug": "baltos-lankos",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 1,
+      "displayLocations": {
+       "showInProductPageSpecificationTable": true,
+       "showInAppProductPage": true
+      }
+     },
+     "attributeCode": "publisher",
+     "attributeSlug": "leidejas",
+     "value": "Baltos lankos"
+    }
+   ],
+   "name": "Audio Išdrįsk būti nemėgstamas. Japoniškas vadovas, kaip išsivaduoti iš savo baimių ir pasiekti tikrąją laimę",
+   "slug": "audio-isdrisk-buti-nemegstamas-japoniskas-vadovas-kaip-issivaduoti-is-savo-baimiu-ir-pasiekti-tikraja-laime",
+   "promotionBadges": []
+  },
+  {
+   "author": "Gabriel García Márquez",
+   "subscriptionPlans": [],
+   "availableTo": "2030-01-13T00:00:00+02:00",
+   "defaultVariant": {
+    "tracked": false,
+    "code": "978609015774",
+    "name": "El. knyga Šimtas metų vienatvės",
+    "inStock": true,
+    "stock": 1,
+    "prices": {
+     "price": 1807,
+     "originalPrices": [],
+     "discountPercentages": [],
+     "loyaltyCatalogPromotionPrice": null
+    },
+    "type": "ebook",
+    "audioSampleDigitalAssetUuid": null,
+    "customerEntersPrice": false,
+    "minimumCustomerPrice": null,
+    "maximumCustomerPrice": null
+   },
+   "id": 2036,
+   "code": "978609015774",
+   "bundle": false,
+   "productTaxons": [
+    {
+     "name": "Literatūros klasika"
+    },
+    {
+     "name": "Grožinė literatūra"
+    },
+    {
+     "name": "Elektroninės knygos"
+    }
+   ],
+   "images": [
+    {
+     "path": "/a3/e8/83111b84b30040f37b80cf3a707a.jpg"
+    }
+   ],
+   "attributeValues": [
+    {
+     "id": 399,
+     "name": "Formatas",
+     "slug": "el-knyga",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 17,
+      "displayLocations": []
+     },
+     "attributeCode": "format",
+     "attributeSlug": "formatas",
+     "value": "El. knyga"
+    },
+    {
+     "id": 3831,
+     "name": "Leidėjas",
+     "slug": "alma-littera",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 1,
+      "displayLocations": {
+       "showInProductPageSpecificationTable": true,
+       "showInAppProductPage": true
+      }
+     },
+     "attributeCode": "publisher",
+     "attributeSlug": "leidejas",
+     "value": "Alma littera"
+    },
+    {
+     "id": 9558,
+     "name": "Autorius",
+     "slug": "gabriel-garcia-marquez",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 12,
+      "displayLocations": {
+       "showInAppProductPage": true
+      }
+     },
+     "attributeCode": "author",
+     "attributeSlug": "autorius",
+     "value": "Gabriel García Márquez"
+    }
+   ],
+   "name": "El. knyga Šimtas metų vienatvės",
+   "slug": "el-knyga-simtas-metu-vienatves",
+   "promotionBadges": []
+  },
+  {
+   "author": null,
+   "subscriptionPlans": [],
+   "availableTo": null,
+   "defaultVariant": {
+    "tracked": false,
+    "code": "DOVK00000001",
+    "name": "Elektroninė dovanų kortelė",
+    "inStock": true,
+    "stock": 9999,
+    "prices": {
+     "price": 0,
+     "originalPrices": [],
+     "discountPercentages": [],
+     "loyaltyCatalogPromotionPrice": null
+    },
+    "type": "giftcard",
+    "audioSampleDigitalAssetUuid": null,
+    "customerEntersPrice": true,
+    "minimumCustomerPrice": 1000,
+    "maximumCustomerPrice": 100000
+   },
+   "id": 4544,
+   "code": "DOVK00000001",
+   "bundle": false,
+   "productTaxons": [
+    {
+     "name": "Dovanų idėjos"
+    },
+    {
+     "name": "Kategorijos"
+    },
+    {
+     "name": "Paaugliams ir jaunimui"
+    },
+    {
+     "name": "Dovanų kortelės"
+    },
+    {
+     "name": "Bestseleriai"
+    }
+   ],
+   "images": [
+    {
+     "path": "/a1/56/b0627fd589555be96a697d1721f0.webp"
+    }
+   ],
+   "attributeValues": [],
+   "name": "Elektroninė dovanų kortelė",
+   "slug": "dovanu-kortele",
+   "promotionBadges": []
+  },
+  {
+   "author": "Kristina Savickytė",
+   "subscriptionPlans": [],
+   "availableTo": "3999-12-31T00:00:00+02:00",
+   "defaultVariant": {
+    "tracked": false,
+    "code": "200000069082",
+    "name": "Audio Dingusi dainelė",
+    "inStock": true,
+    "stock": 1,
+    "prices": {
+     "price": 0,
+     "originalPrices": [],
+     "discountPercentages": [],
+     "loyaltyCatalogPromotionPrice": null
+    },
+    "type": "audiobook",
+    "audioSampleDigitalAssetUuid": "a45ad5ec-79d5-40f1-b391-43547ac4e7e4",
+    "customerEntersPrice": false,
+    "minimumCustomerPrice": null,
+    "maximumCustomerPrice": null,
+    "iap": {
+     "productId": "p200000069082_1",
+     "subscriberProductId": null,
+     "subscriberDiscount": false
+    }
+   },
+   "id": 1716,
+   "code": "200000069082",
+   "bundle": false,
+   "productTaxons": [
+    {
+     "name": "Pasakos ir pamokančios istorijos"
+    },
+    {
+     "name": "Audioknygos"
+    }
+   ],
+   "images": [
+    {
+     "path": "/51/1b/9e0b96fff35d7275c8818fc0786a.webp"
+    }
+   ],
+   "attributeValues": [
+    {
+     "id": 8611,
+     "name": "Autorius",
+     "slug": "kristina-savickyte",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 12,
+      "displayLocations": {
+       "showInAppProductPage": true
+      }
+     },
+     "attributeCode": "author",
+     "attributeSlug": "autorius",
+     "value": "Kristina Savickytė"
+    },
+    {
+     "id": 12626,
+     "name": "Įgarsintojas",
+     "slug": "kristina-savickyte-1",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 11,
+      "displayLocations": {
+       "showInProductPageSpecificationTable": true
+      }
+     },
+     "attributeCode": "narrator",
+     "attributeSlug": "igarsintojas",
+     "value": "Kristina Savickytė"
+    },
+    {
+     "id": 18384,
+     "name": "Nemokama knyga",
+     "slug": "nemokama-knyga",
+     "color": "#000000",
+     "backgroundColor": "#ffffff",
+     "iconColor": "#000000",
+     "image": [],
+     "attribute": {
+      "position": 23,
+      "displayLocations": {
+       "showInProductListTopLeftOfImage": true,
+       "showInProductPageAboveProductName": true
+      }
+     },
+     "attributeCode": "nemokama-knyga",
+     "attributeSlug": "nemokama-knyga",
+     "value": "Nemokama knyga"
+    }
+   ],
+   "name": "Audio Dingusi dainelė",
+   "slug": "audio-dingusi-dainele",
+   "promotionBadges": []
+  }
+ ],
+ "hydra:totalItems": 2645
+}

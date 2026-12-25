@@ -19,7 +19,7 @@ final class ParserRegistryTest extends TestCase
     {
         return array_map(
             static fn (string $shop): array => [$shop],
-            ['vaga', 'pegasas', 'patogupirkti', 'humanitas', 'almalittera', 'ibiblioteka'],
+            ['vaga', 'pegasas', 'patogupirkti', 'humanitas', 'almalittera', 'baltoslankos', 'ibiblioteka'],
         );
     }
 

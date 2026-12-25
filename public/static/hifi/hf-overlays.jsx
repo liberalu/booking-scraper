@@ -1460,6 +1460,7 @@ function HFAddURLDialog({ open, onClose }) {
                             { value: "humanitas", label: "humanitas.lt" },
                             { value: "knygos", label: "knygos.lt" },
                             { value: "patogupirkti", label: "patogupirkti.lt" },
+                            { value: "baltoslankos", label: "baltoslankos.lt" },
                             { value: "ibiblioteka", label: "ibiblioteka.lt" },
                         ]}
                     />

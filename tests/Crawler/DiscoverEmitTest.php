@@ -6,6 +6,7 @@ namespace Tests\Crawler;
 
 use App\Crawler\DiscoverSpider;
 use App\Discovery\IbibliotekaApiUrls;
+use App\Support\Config;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -45,6 +46,27 @@ final class DiscoverEmitTest extends TestCase
         ]]);
 
         self::assertSame('https://vaga.lt/relative-book', $items[0]['url']);
+    }
+
+    /**
+     * Its pattern holds a '#', which once ended the regex early and dropped every URL.
+     */
+    public function testAShopPatternMayExcludeUrlFragments(): void
+    {
+        $spider = $this->spider([
+            'url_include_pattern' => Config::forShop('baltoslankos')->urlIncludePattern() ?? '',
+        ]);
+
+        $items = $this->emit($spider, [
+            [
+                'url' => 'https://baltoslankos.lt/p/vakar-3630',
+            ],
+            [
+                'url' => 'https://baltoslankos.lt/c/knygos-2',
+            ],
+        ]);
+
+        self::assertSame(['https://baltoslankos.lt/p/vakar-3630'], array_column($items, 'url'));
     }
 
     /**
