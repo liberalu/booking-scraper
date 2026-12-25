@@ -57,6 +57,8 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
                 'price_original' => $original,
                 'in_stock' => $price !== null,
                 'publisher' => self::PUBLISHER,
+                // Without a type a card this sparse is classified as not a book.
+                'type' => 'book',
             ];
         });
 

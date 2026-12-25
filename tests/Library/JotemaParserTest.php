@@ -77,6 +77,7 @@ final class JotemaParserTest extends TestCase
             'price_original' => '12.00',
             'in_stock' => true,
             'publisher' => 'Jotema',
+            'type' => 'book',
         ], $discounted);
         $this->assertFields([
             'price' => '10.00',
