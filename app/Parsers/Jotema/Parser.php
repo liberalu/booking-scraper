@@ -7,6 +7,7 @@ namespace App\Parsers\Jotema;
 use App\DTO\ParsedListing;
 use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
+use App\Parsers\Html;
 use App\Parsers\ProductParser;
 use App\Parsers\StatesOriginalPrice;
 use App\Support\BookClassifier;
@@ -47,8 +48,8 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             return [
                 // From page 2 on the links carry the listing's page number.
                 'url' => explode('?', $link->count() > 0 ? (string) $link->attr('href') : '')[0],
-                'title' => self::text($link),
-                'author' => self::text($card->filter('.book-author')),
+                'title' => Html::nodeText($link),
+                'author' => Html::nodeText($card->filter('.book-author')),
                 'price' => $price,
                 'price_original' => $original,
                 'in_stock' => $price !== null,
@@ -77,8 +78,8 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         $description = $book->filter('.block-tabs .collapsable');
 
         $data = [
-            'title' => self::text($book->filter('h1')),
-            'author' => self::text($book->filter('.author')),
+            'title' => Html::nodeText($book->filter('h1')),
+            'author' => Html::nodeText($book->filter('.author')),
             'description' => $description->count() > 0 ? trim($description->html()) : null,
             'price' => $price,
             'price_original' => $original,
@@ -91,11 +92,11 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
                 $page->filter('.s-menu-nav li a')->each(static fn (Crawler $link): string => trim($link->text())),
                 self::GROUPING_CATEGORIES,
             )),
-            'year' => self::number('/\b((?:19|20)\d{2})\s*m\./u', $text),
-            'pages' => self::number('/\b(\d+)\s*p\./u', $text),
-            'cover_type' => self::match('/([\p{L}]+)\s+viršel/u', $text),
-            'format' => CoverType::toFormat(self::match('/([\p{L}]+)\s+viršel/u', $text)),
-            'translator' => self::match('/\bvertė\s+([^\n]+)/u', $text),
+            'year' => Html::firstInteger('/\b((?:19|20)\d{2})\s*m\./u', $text),
+            'pages' => Html::firstInteger('/\b(\d+)\s*p\./u', $text),
+            'cover_type' => Html::firstGroup('/([\p{L}]+)\s+viršel/u', $text),
+            'format' => CoverType::toFormat(Html::firstGroup('/([\p{L}]+)\s+viršel/u', $text)),
+            'translator' => Html::firstGroup('/\bvertė\s+([^\n]+)/u', $text),
         ];
 
         $classification = BookClassifier::classify($data);
@@ -114,7 +115,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
      */
     private static function prices(Crawler $price): array
     {
-        preg_match_all('/(\d+),(\d{2})\s*€/u', self::text($price) ?? '', $amounts, PREG_SET_ORDER);
+        preg_match_all('/(\d+),(\d{2})\s*€/u', Html::nodeText($price) ?? '', $amounts, PREG_SET_ORDER);
         $values = array_map(static fn (array $amount): string => $amount[1] . '.' . $amount[2], $amounts);
 
         return [array_last($values), count($values) > 1 ? $values[0] : null];
@@ -132,24 +133,5 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             array_map(trim(...), explode("\n", $text)),
             static fn (string $line): bool => $line !== '',
         ));
-    }
-
-    private static function match(string $pattern, string $text): ?string
-    {
-        return preg_match($pattern, $text, $match) === 1 ? trim($match[1]) : null;
-    }
-
-    private static function number(string $pattern, string $text): ?int
-    {
-        $match = self::match($pattern, $text);
-
-        return $match === null ? null : (int) $match;
-    }
-
-    private static function text(Crawler $node): ?string
-    {
-        $text = $node->count() > 0 ? trim($node->text()) : '';
-
-        return $text === '' ? null : $text;
     }
 }

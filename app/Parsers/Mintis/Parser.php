@@ -9,6 +9,7 @@ use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Parsers\StatesOriginalPrice;
+use App\Parsers\Value;
 use App\Support\BookClassifier;
 use App\Support\CoverType;
 use App\Support\Isbn;
@@ -47,26 +48,26 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
     public static function parseProductPage(string $content): ParsedProduct
     {
         $json = new Crawler($content)->filter('[data-product]');
-        $product = self::map(json_decode($json->count() > 0 ? (string) $json->attr('data-product') : '', true));
+        $product = Value::items(json_decode($json->count() > 0 ? (string) $json->attr('data-product') : '', true));
         $features = self::features($product['features'] ?? null);
 
         $coverType = $features['Įrišimas'] ?? null;
-        $category = self::text($product['category_name'] ?? null);
-        $cover = self::map(self::map($product['cover'] ?? null)['large'] ?? null);
+        $category = Value::trimmedString($product['category_name'] ?? null);
+        $cover = Value::items(Value::items($product['cover'] ?? null)['large'] ?? null);
         $data = [
-            'title' => self::text($product['name'] ?? null),
+            'title' => Value::trimmedString($product['name'] ?? null),
             'author' => $features['Autorius'] ?? null,
-            'description' => self::text($product['description'] ?? null)
-                ?? self::text($product['description_short'] ?? null),
-            'price' => self::text($product['price_amount'] ?? null),
+            'description' => Value::trimmedString($product['description'] ?? null)
+                ?? Value::trimmedString($product['description_short'] ?? null),
+            'price' => Value::trimmedString($product['price_amount'] ?? null),
             'price_original' => ($product['has_discount'] ?? false) === true
-                ? self::text($product['price_without_reduction'] ?? null)
+                ? Value::trimmedString($product['price_without_reduction'] ?? null)
                 : null,
             'in_stock' => ($product['availability'] ?? self::UNAVAILABLE) !== self::UNAVAILABLE,
             'isbn' => Isbn::firstIn(($features['ISBN / EAN'] ?? '') . ' ' . ($features['ean13'] ?? '')),
-            'sku' => self::text($product['id_product'] ?? null),
+            'sku' => Value::trimmedString($product['id_product'] ?? null),
             'publisher' => self::unquote($features['Leidykla'] ?? null),
-            'image_url' => self::text($cover['url'] ?? null),
+            'image_url' => Value::trimmedString($cover['url'] ?? null),
             'categories' => $category === null ? [] : [$category],
             'year' => self::number('/\b(?:19|20)\d{2}\b/', $features['Leidimo metai'] ?? ''),
             'pages' => self::number('/\d+/', $features['Psl.'] ?? ''),
@@ -107,9 +108,9 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
     {
         $values = [];
         foreach (is_array($features) ? $features : [] as $feature) {
-            $feature = self::map($feature);
-            $name = self::text($feature['name'] ?? null);
-            $value = self::text($feature['value'] ?? null);
+            $feature = Value::items($feature);
+            $name = Value::trimmedString($feature['name'] ?? null);
+            $value = Value::trimmedString($feature['value'] ?? null);
             if ($name !== null && $value !== null) {
                 // A feature with several values, such as two authors, comes as several rows.
                 $values[$name] = isset($values[$name]) ? $values[$name] . ', ' . $value : $value;
@@ -127,20 +128,5 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
     private static function number(string $pattern, string $text): ?int
     {
         return preg_match($pattern, $text, $match) === 1 ? (int) $match[0] : null;
-    }
-
-    private static function text(mixed $value): ?string
-    {
-        $text = is_scalar($value) ? trim((string) $value) : '';
-
-        return $text === '' ? null : $text;
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    private static function map(mixed $value): array
-    {
-        return is_array($value) ? $value : [];
     }
 }

@@ -7,7 +7,9 @@ namespace App\Parsers\Patogupirkti;
 use App\DTO\ParsedListing;
 use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
+use App\Parsers\Html;
 use App\Parsers\ProductParser;
+use App\Parsers\Value;
 use App\Support\BookClassifier;
 use App\Support\CoverType;
 use App\Support\Isbn;
@@ -117,9 +119,9 @@ final class Parser implements DiscoveryParser, ProductParser
             }
             $seen[] = $url;
 
-            $title = self::unescape(self::scalarString($data['name'] ?? null));
+            $title = Html::singleLine(Value::scalarString($data['name'] ?? null));
             if ($title === null && preg_match(self::CARD_TITLE, $card, $heading) === 1) {
-                $title = self::unescape(strip_tags($heading[1]));
+                $title = Html::singleLine(strip_tags($heading[1]));
             }
             if ($title === null) {
                 continue;
@@ -132,7 +134,7 @@ final class Parser implements DiscoveryParser, ProductParser
                 ? self::normalizePrice($old[1])
                 : null;
             if ($price === null) {
-                $price = $priceOriginal ?? self::trackingPrice(self::scalarString($data['price'] ?? null));
+                $price = $priceOriginal ?? self::trackingPrice(Value::scalarString($data['price'] ?? null));
                 $priceOriginal = null;
             }
 
@@ -154,7 +156,7 @@ final class Parser implements DiscoveryParser, ProductParser
                 $properties['availability_text'] = 'Išparduota';
             } elseif (preg_match(self::STOCK, $card, $stock) === 1) {
                 $inStock = strtolower($stock[1]) === 'instock';
-                $availabilityText = self::unescape(strip_tags($stock[2]));
+                $availabilityText = Html::singleLine(strip_tags($stock[2]));
                 $availabilityLabel = mb_strtolower($availabilityText ?? '');
                 $properties['availability_status'] = match (true) {
                     str_starts_with($availabilityLabel, 'išsiųsime per') => 'ships_later',
@@ -180,7 +182,7 @@ final class Parser implements DiscoveryParser, ProductParser
             $products[] = [
                 'url' => $url,
                 'title' => $title,
-                'author' => self::unescape(self::scalarString($data['brand'] ?? null)),
+                'author' => Html::singleLine(Value::scalarString($data['brand'] ?? null)),
                 'price' => $price,
                 'price_original' => $priceOriginal,
                 ...($regularPrice !== null && $price !== null ? [
@@ -235,12 +237,12 @@ final class Parser implements DiscoveryParser, ProductParser
             $data['author'] = $author;
         }
         $description = self::itempropText($html, 'description')
-            ?? self::metaContent($html, 'og:description');
+            ?? Html::metaContent($html, 'og:description');
         if ($description !== null) {
             $data['description'] = $description;
         }
-        $data['year'] = self::intOrNull(self::itempropText($html, 'copyrightYear'));
-        $data['pages'] = self::intOrNull(self::itempropText($html, 'numberOfPages'));
+        $data['year'] = Value::integer(self::itempropText($html, 'copyrightYear'));
+        $data['pages'] = Value::integer(self::itempropText($html, 'numberOfPages'));
 
         $isbnRaw = self::itempropText($html, 'isbn');
         if ($isbnRaw !== null) {
@@ -265,7 +267,7 @@ final class Parser implements DiscoveryParser, ProductParser
             $data['in_stock'] = false;
         }
 
-        $image = self::metaContent($html, 'og:image');
+        $image = Html::metaContent($html, 'og:image');
         if ($image !== null) {
             $data['image_url'] = $image;
         }
@@ -282,8 +284,8 @@ final class Parser implements DiscoveryParser, ProductParser
         if ($publisher !== '') {
             $data['publisher'] = $publisher;
         }
-        $data['year'] ??= self::intOrNull($spec['Išleidimo metai'] ?? null);
-        $data['pages'] ??= self::intOrNull($spec['Knygos puslapių skaičius'] ?? null);
+        $data['year'] ??= Value::integer($spec['Išleidimo metai'] ?? null);
+        $data['pages'] ??= Value::integer($spec['Knygos puslapių skaičius'] ?? null);
 
         if ($data['isbn'] === null && ($spec['ISBN ar kodas'] ?? '') !== '') {
             $normalized = self::bookIsbn($spec['ISBN ar kodas']);
@@ -337,10 +339,10 @@ final class Parser implements DiscoveryParser, ProductParser
     private static function pageTitle(string $html): ?string
     {
         if (preg_match('/<h1[^>]*>\s*([^<]+?)\s*<\/h1>/i', $html, $h1) === 1) {
-            return self::unescape($h1[1]);
+            return Html::singleLine($h1[1]);
         }
 
-        $ogTitle = self::metaContent($html, 'og:title');
+        $ogTitle = Html::metaContent($html, 'og:title');
         if ($ogTitle === null) {
             return null;
         }
@@ -397,7 +399,7 @@ final class Parser implements DiscoveryParser, ProductParser
             $prop,
         );
 
-        return preg_match($pattern, $html, $m) === 1 ? self::unescape($m[1]) : null;
+        return preg_match($pattern, $html, $m) === 1 ? Html::singleLine($m[1]) : null;
     }
 
     private static function itempropAttribute(string $html, string $prop): ?string
@@ -407,7 +409,7 @@ final class Parser implements DiscoveryParser, ProductParser
             $prop,
         );
 
-        return preg_match($pattern, $html, $m) === 1 ? self::unescape($m[1]) : null;
+        return preg_match($pattern, $html, $m) === 1 ? Html::singleLine($m[1]) : null;
     }
 
     /**
@@ -419,8 +421,8 @@ final class Parser implements DiscoveryParser, ProductParser
 
         $out = [];
         foreach ($rows as $row) {
-            $label = trim(rtrim(self::unescape($row[1]) ?? '', ':'));
-            $value = self::unescape(preg_replace('/<[^>]+>/', ' ', $row[2]));
+            $label = trim(rtrim(Html::singleLine($row[1]) ?? '', ':'));
+            $value = Html::singleLine(preg_replace('/<[^>]+>/', ' ', $row[2]));
             if ($value !== null) {
                 $out[$label] = $value;
             }
@@ -438,7 +440,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
         $names = [];
         foreach ($matches[1] as $raw) {
-            $name = self::unescape($raw);
+            $name = Html::singleLine($raw);
             if ($name !== null) {
                 $names[] = $name;
             }
@@ -452,16 +454,6 @@ final class Parser implements DiscoveryParser, ProductParser
             $names,
             static fn (string $n): bool => strtolower($n) !== self::BREADCRUMB_ROOT,
         ));
-    }
-
-    private static function metaContent(string $html, string $property): ?string
-    {
-        $pattern = sprintf(
-            '/<meta[^>]+property=["\']%s["\'][^>]+content=["\']([^"\']*)["\']/i',
-            $property,
-        );
-
-        return preg_match($pattern, $html, $m) === 1 ? self::unescape($m[1]) : null;
     }
 
     /**
@@ -480,7 +472,7 @@ final class Parser implements DiscoveryParser, ProductParser
             return null;
         }
 
-        $text = self::unescape(strip_tags($regular[1]));
+        $text = Html::singleLine(strip_tags($regular[1]));
 
         return $text !== null && str_starts_with($text, 'Be registracijos')
             ? self::normalizePrice($text)
@@ -498,35 +490,6 @@ final class Parser implements DiscoveryParser, ProductParser
         $value = str_replace([' ', ','], ['', '.'], $m[1]);
 
         return $value === '' ? null : $value;
-    }
-
-    private static function unescape(?string $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-        $cleaned = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $cleaned = trim(preg_replace('/\s+/u', ' ', $cleaned) ?? $cleaned);
-
-        return $cleaned === '' ? null : $cleaned;
-    }
-
-    private static function intOrNull(?string $value): ?int
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        return preg_match('/^-?\d+$/', $value) === 1 ? (int) $value : null;
-    }
-
-    private static function scalarString(mixed $value): ?string
-    {
-        if (is_string($value)) {
-            return $value;
-        }
-
-        return is_int($value) || is_float($value) ? (string) $value : null;
     }
 
     private static function loadXml(string $xml): ?DOMDocument

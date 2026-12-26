@@ -10,6 +10,7 @@ use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Parsers\ScanUrlRewriter;
 use App\Parsers\StatesOriginalPrice;
+use App\Parsers\Value;
 use App\Support\BookClassifier;
 use App\Support\CoverType;
 use App\Support\Isbn;
@@ -65,22 +66,22 @@ final class Parser implements DiscoveryParser, ProductParser, ScanUrlRewriter, S
     public static function parseCategoryPage(string $content): ParsedListing
     {
         $products = [];
-        foreach (self::map(self::map(json_decode($content, true))['products'] ?? null) as $item) {
-            $item = self::map($item);
-            $handle = self::text($item['handle'] ?? null);
+        foreach (Value::items(Value::items(json_decode($content, true))['products'] ?? null) as $item) {
+            $item = Value::items($item);
+            $handle = Value::trimmedString($item['handle'] ?? null);
             if ($handle === null) {
                 continue;
             }
-            $variant = self::map(self::map($item['variants'] ?? null)[0] ?? null);
-            $image = self::map(self::map($item['images'] ?? null)[0] ?? null);
+            $variant = Value::items(Value::items($item['variants'] ?? null)[0] ?? null);
+            $image = Value::items(Value::items($item['images'] ?? null)[0] ?? null);
 
             $product = [
                 'url' => self::PRODUCT_URL . $handle,
-                ...self::common($item, self::text($item['product_type'] ?? null)),
-                'description' => self::text($item['body_html'] ?? null),
-                'price' => self::text($variant['price'] ?? null),
-                'price_original' => self::text($variant['compare_at_price'] ?? null),
-                'image_url' => self::text($image['src'] ?? null),
+                ...self::common($item, Value::trimmedString($item['product_type'] ?? null)),
+                'description' => Value::trimmedString($item['body_html'] ?? null),
+                'price' => Value::trimmedString($variant['price'] ?? null),
+                'price_original' => Value::trimmedString($variant['compare_at_price'] ?? null),
+                'image_url' => Value::trimmedString($image['src'] ?? null),
             ];
             if ($product['isbn'] === null) {
                 // Absent rather than null, so a rescan of the listing keeps the ISBN a scan found.
@@ -94,7 +95,7 @@ final class Parser implements DiscoveryParser, ProductParser, ScanUrlRewriter, S
 
     public static function parseProductPage(string $content): ParsedProduct
     {
-        $item = self::map(json_decode($content, true));
+        $item = Value::items(json_decode($content, true));
         if (!isset($item['handle'])) {
             return new ParsedProduct([
                 'title' => null,
@@ -107,11 +108,11 @@ final class Parser implements DiscoveryParser, ProductParser, ScanUrlRewriter, S
             ]);
         }
 
-        $variant = self::map(self::map($item['variants'] ?? null)[0] ?? null);
-        $image = self::text($item['featured_image'] ?? null);
+        $variant = Value::items(Value::items($item['variants'] ?? null)[0] ?? null);
+        $image = Value::trimmedString($item['featured_image'] ?? null);
         $data = [
-            ...self::common($item, self::text($item['type'] ?? null)),
-            'description' => self::text($item['description'] ?? null),
+            ...self::common($item, Value::trimmedString($item['type'] ?? null)),
+            'description' => Value::trimmedString($item['description'] ?? null),
             'price' => self::cents($variant['price'] ?? null),
             'price_original' => self::cents($variant['compare_at_price'] ?? null),
             'image_url' => $image !== null && str_starts_with($image, '//') ? 'https:' . $image : $image,
@@ -134,18 +135,18 @@ final class Parser implements DiscoveryParser, ProductParser, ScanUrlRewriter, S
      */
     private static function common(array $item, ?string $productType): array
     {
-        $variants = array_map(self::map(...), array_values(self::map($item['variants'] ?? null)));
-        $sku = self::text($variants[0]['sku'] ?? null);
-        $barcode = self::text($variants[0]['barcode'] ?? null);
-        $tags = array_values(array_filter(self::map($item['tags'] ?? null), is_string(...)));
+        $variants = array_map(Value::items(...), array_values(Value::items($item['variants'] ?? null)));
+        $sku = Value::trimmedString($variants[0]['sku'] ?? null);
+        $barcode = Value::trimmedString($variants[0]['barcode'] ?? null);
+        $tags = array_values(array_filter(Value::items($item['tags'] ?? null), is_string(...)));
         $narrators = self::tagged($tags, self::TAG_NARRATOR);
         $cover = array_find($tags, static fn (string $tag): bool => str_ends_with($tag, self::TAG_COVER));
 
         return [
-            'title' => self::text($item['title'] ?? null),
+            'title' => Value::trimmedString($item['title'] ?? null),
             'sku' => $sku,
             'isbn' => Isbn::firstIn($barcode . ' ' . $sku),
-            'publisher' => self::text($item['vendor'] ?? null),
+            'publisher' => Value::trimmedString($item['vendor'] ?? null),
             'in_stock' => array_any($variants, static fn (array $variant): bool => ($variant['available'] ?? false) === true),
             'type' => self::BOOK_TYPES[$productType ?? ''] ?? self::NON_BOOK,
             'format' => $productType === self::PAPER
@@ -172,20 +173,5 @@ final class Parser implements DiscoveryParser, ProductParser, ScanUrlRewriter, S
     private static function cents(mixed $value): ?string
     {
         return is_int($value) ? number_format($value / 100, 2, '.', '') : null;
-    }
-
-    private static function text(mixed $value): ?string
-    {
-        $text = is_scalar($value) ? trim((string) $value) : '';
-
-        return $text === '' ? null : $text;
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    private static function map(mixed $value): array
-    {
-        return is_array($value) ? $value : [];
     }
 }

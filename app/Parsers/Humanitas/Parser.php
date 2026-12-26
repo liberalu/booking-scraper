@@ -7,8 +7,10 @@ namespace App\Parsers\Humanitas;
 use App\DTO\ParsedListing;
 use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
+use App\Parsers\Html;
 use App\Parsers\ProductParser;
 use App\Parsers\StatesOriginalPrice;
+use App\Parsers\Value;
 use App\Support\BookClassifier;
 use App\Support\CoverType;
 use App\Support\Isbn;
@@ -73,11 +75,11 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
     public static function parseProductPage(string $html): ParsedProduct
     {
         $rawTitle = preg_match('/<title>([^<]*)<\/title>/i', $html, $t) === 1
-            ? self::unescape($t[1])
+            ? Html::singleLine($t[1])
             : null;
 
         $data = [
-            'title' => self::metaContent($html, 'og:title')
+            'title' => Html::metaContent($html, 'og:title')
                 ?? ($rawTitle !== null ? preg_replace(self::TITLE_SUFFIX, '', $rawTitle) : null),
             'description' => null,
             'price' => null,
@@ -106,11 +108,11 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             'review_count' => null,
         ];
 
-        $description = self::metaContent($html, 'og:description');
+        $description = Html::metaContent($html, 'og:description');
         if ($description !== null) {
             $data['description'] = $description;
         }
-        $image = self::metaContent($html, 'og:image');
+        $image = Html::metaContent($html, 'og:image');
         if ($image !== null) {
             $data['image_url'] = $image;
         }
@@ -137,8 +139,8 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             }
             $data['author'] = $info['Autorius'] ?? $data['author'];
             $data['publisher'] = $info['Leidėjas'] ?? $info['Leidykla'] ?? $data['publisher'];
-            $data['year'] = self::intOrNull($info['Leidimo metai'] ?? null);
-            $data['pages'] = self::intOrNull($info['Puslapių skaičius'] ?? null);
+            $data['year'] = Value::integer($info['Leidimo metai'] ?? null);
+            $data['pages'] = Value::integer($info['Puslapių skaičius'] ?? null);
             $data['translator'] = $info['Vertėjas'] ?? $data['translator'];
 
             $cover = $info['Formatas'] ?? null;
@@ -216,7 +218,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             return null;
         }
 
-        $title = preg_match(self::CARD_TITLE, $body, $m) === 1 ? self::unescape($m[1]) : null;
+        $title = preg_match(self::CARD_TITLE, $body, $m) === 1 ? Html::singleLine($m[1]) : null;
         if ($title === null) {
 
             return [
@@ -237,7 +239,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         return [
             'url' => $url,
             'title' => $title,
-            'author' => preg_match(self::CARD_AUTHOR, $body, $a) === 1 ? self::unescape($a[1]) : null,
+            'author' => preg_match(self::CARD_AUTHOR, $body, $a) === 1 ? Html::singleLine($a[1]) : null,
             'price' => $price,
             'price_original' => $priceOriginal,
             'image_url' => preg_match(self::CARD_IMG, $body, $img) === 1 ? $img[1] : null,
@@ -332,8 +334,8 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
 
         $out = [];
         foreach ($rows as $row) {
-            $label = trim(rtrim(self::unescape($row[1]) ?? '', ':'));
-            $value = self::unescape($row[2]);
+            $label = trim(rtrim(Html::singleLine($row[1]) ?? '', ':'));
+            $value = Html::singleLine($row[2]);
             if ($value !== null) {
                 $out[$label] = $value;
             }
@@ -357,16 +359,6 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         return str_starts_with($clean, self::BASE_URL . '/produktas/') ? $clean : null;
     }
 
-    private static function metaContent(string $html, string $property): ?string
-    {
-        $pattern = sprintf(
-            '/<meta[^>]+property=["\']%s["\'][^>]+content=["\']([^"\']*)["\']/i',
-            $property,
-        );
-
-        return preg_match($pattern, $html, $m) === 1 ? self::unescape($m[1]) : null;
-    }
-
     private static function parsePrice(?string $raw): ?string
     {
         if ($raw === null || preg_match(self::PRICE, $raw, $m) !== 1) {
@@ -375,25 +367,5 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         $value = str_replace([' ', ','], ['', '.'], $m[1]);
 
         return $value === '' ? null : $value;
-    }
-
-    private static function unescape(?string $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-        $cleaned = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $cleaned = trim(preg_replace('/\s+/u', ' ', $cleaned) ?? $cleaned);
-
-        return $cleaned === '' ? null : $cleaned;
-    }
-
-    private static function intOrNull(?string $value): ?int
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        return preg_match('/^-?\d+$/', $value) === 1 ? (int) $value : null;
     }
 }

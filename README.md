@@ -18,6 +18,7 @@ One Laravel application, and it is the repository:
 |---|---|
 | `app/Parsers/`, `app/Repositories/`, `app/Services/`, `app/Runs/` | Domain parsing, persistence, use cases, and run lifecycle. |
 | `app/Crawler/` | The crawler: roach-php spiders, watchdog, scheduling. |
+| `app/Enums/` | Every enum: statuses, phases, issue types. |
 | `app/Http/Requests/`, `app/DTO/` | Validated HTTP input and framework-neutral request/response values. |
 | `app/Queries/`, `app/Services/` | Read models and business operations used by thin controllers. |
 | `app/Http/Controllers/`, `routes/` | HTTP adapters for the JSON API and React SPA. |

@@ -7,7 +7,9 @@ namespace App\Parsers\Baltoslankos;
 use App\DTO\ParsedListing;
 use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
+use App\Parsers\Html;
 use App\Parsers\ProductParser;
+use App\Parsers\Value;
 use App\Support\BookClassifier;
 use App\Support\CoverType;
 use App\Support\Isbn;
@@ -51,32 +53,32 @@ final class Parser implements DiscoveryParser, ProductParser
 
     public static function parseCategoryPage(string $body): ParsedListing
     {
-        $response = self::map(json_decode($body, true));
+        $response = Value::items(json_decode($body, true));
 
         $products = [];
         foreach (self::maps($response['hydra:member'] ?? null) as $item) {
-            $slug = self::text($item['slug'] ?? null);
+            $slug = Html::text($item['slug'] ?? null);
             $id = $item['id'] ?? null;
             if ($slug === null || !is_int($id)) {
                 continue;
             }
 
-            $variant = self::map($item['defaultVariant'] ?? null);
-            $prices = self::map($variant['prices'] ?? null);
-            $originalPrices = self::map($prices['originalPrices'] ?? null);
-            $variantType = self::text($variant['type'] ?? null);
+            $variant = Value::items($item['defaultVariant'] ?? null);
+            $prices = Value::items($variant['prices'] ?? null);
+            $originalPrices = Value::items($prices['originalPrices'] ?? null);
+            $variantType = Html::text($variant['type'] ?? null);
             $narrators = self::attribute($item, 'narrator');
 
             $products[] = [
                 'url' => self::BASE_URL . '/p/' . $slug . '-' . $id,
-                'title' => self::text($item['name'] ?? null),
+                'title' => Html::text($item['name'] ?? null),
                 // The flat `author` field names only the first of several authors.
-                'author' => self::attribute($item, 'author') ?? self::text($item['author'] ?? null),
+                'author' => self::attribute($item, 'author') ?? Html::text($item['author'] ?? null),
                 'publisher' => self::attribute($item, 'publisher'),
                 'price' => self::euros($prices['price'] ?? null),
                 'price_original' => self::euros($originalPrices[0] ?? null),
                 'in_stock' => ($variant['inStock'] ?? null) === true,
-                'sku' => self::text($item['code'] ?? null),
+                'sku' => Html::text($item['code'] ?? null),
                 'image_url' => self::listingImage($item['images'] ?? null),
                 'type' => self::BOOK_TYPES[$variantType ?? ''] ?? self::NON_BOOK,
                 // The binding of a paper book is known only to its product page.
@@ -101,11 +103,11 @@ final class Parser implements DiscoveryParser, ProductParser
         $graph = self::jsonLdGraph($html);
         $product = self::entry($graph, 'Product');
         $offer = self::maps($product['offers'] ?? null)[0] ?? [];
-        $rating = self::map($product['aggregateRating'] ?? null);
+        $rating = Value::items($product['aggregateRating'] ?? null);
         $specs = self::specs($html);
         $variant = self::variant($html);
 
-        $variantType = self::text($variant['type'] ?? null);
+        $variantType = Html::text($variant['type'] ?? null);
         // Audiobooks and e-books repeat the binding of their paper edition.
         $coverType = $variantType === self::VARIANT_PHYSICAL ? $specs['Viršelio tipas'] ?? null : null;
         $pages = $specs['Puslapių skaičius'] ?? '';
@@ -114,14 +116,14 @@ final class Parser implements DiscoveryParser, ProductParser
         $data = [
             // Not from the JSON-LD: a withdrawn product keeps its page but loses its Product entry.
             'title' => self::firstText('/<h1[^>]*class="product-name".*?<\/h1>/su', $html),
-            'description' => self::text($product['description'] ?? null),
-            'price' => self::number($offer['price'] ?? null),
+            'description' => Html::text($product['description'] ?? null),
+            'price' => Value::numericString($offer['price'] ?? null),
             'price_original' => self::originalPrice($html),
-            'in_stock' => str_ends_with(self::text($offer['availability'] ?? null) ?? '', '/InStock'),
+            'in_stock' => str_ends_with(Html::text($offer['availability'] ?? null) ?? '', '/InStock'),
             'isbn' => self::isbn($product['isbn'] ?? null, $specs['ISBN'] ?? null),
-            'sku' => self::text($variant['code'] ?? null),
+            'sku' => Html::text($variant['code'] ?? null),
             'publisher' => $specs['Leidėjas'] ?? null,
-            'image_url' => self::text($product['image'] ?? null),
+            'image_url' => Html::text($product['image'] ?? null),
             'categories' => self::breadcrumbs($graph),
             'year' => preg_match('/\d{4}/', $specs['Leidimo metai'] ?? '', $year) === 1 ? (int) $year[0] : null,
             'pages' => ctype_digit($pages) ? (int) $pages : null,
@@ -132,7 +134,7 @@ final class Parser implements DiscoveryParser, ProductParser
             'narrator' => $specs['Įgarsintojas'] ?? null,
             'translator' => $specs['Vertėjas'] ?? null,
             'planned_availability_date' => null,
-            'rating' => self::number($rating['ratingValue'] ?? null),
+            'rating' => Value::numericString($rating['ratingValue'] ?? null),
             'review_count' => is_int($rating['reviewCount'] ?? null) ? $rating['reviewCount'] : null,
             'properties' => $language === null ? null : [
                 'language' => $language,
@@ -171,7 +173,7 @@ final class Parser implements DiscoveryParser, ProductParser
             return [];
         }
 
-        return self::maps(self::map(json_decode($m[1], true))['@graph'] ?? null);
+        return self::maps(Value::items(json_decode($m[1], true))['@graph'] ?? null);
     }
 
     /**
@@ -212,7 +214,7 @@ final class Parser implements DiscoveryParser, ProductParser
             return [];
         }
 
-        $state = self::map(json_decode($m[1], true));
+        $state = Value::items(json_decode($m[1], true));
         foreach ($state as $value) {
             if (is_array($value) && isset($value['type'], $value['code'], $value['inStock'])) {
                 return [
@@ -268,7 +270,7 @@ final class Parser implements DiscoveryParser, ProductParser
     private static function isbn(mixed ...$candidates): ?string
     {
         foreach ($candidates as $candidate) {
-            $isbn = self::text($candidate);
+            $isbn = Html::text($candidate);
             if (Isbn::isValid($isbn)) {
                 return $isbn;
             }
@@ -285,7 +287,7 @@ final class Parser implements DiscoveryParser, ProductParser
         $values = [];
         foreach (self::maps($item['attributeValues'] ?? null) as $attribute) {
             if (($attribute['attributeCode'] ?? null) === $code) {
-                $values[] = self::text($attribute['value'] ?? null);
+                $values[] = Html::text($attribute['value'] ?? null);
             }
         }
 
@@ -304,7 +306,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
     private static function listingImage(mixed $images): ?string
     {
-        $path = self::text((self::maps($images)[0] ?? [])['path'] ?? null);
+        $path = Html::text((self::maps($images)[0] ?? [])['path'] ?? null);
 
         return $path === null ? null : self::IMAGE_BASE_URL . $path;
     }
@@ -314,11 +316,6 @@ final class Parser implements DiscoveryParser, ProductParser
         return is_int($cents) ? sprintf('%d.%02d', intdiv($cents, 100), $cents % 100) : null;
     }
 
-    private static function number(mixed $value): ?string
-    {
-        return is_numeric($value) ? (string) $value : null;
-    }
-
     private static function firstText(string $pattern, string $html): ?string
     {
         return preg_match($pattern, $html, $m) === 1 ? self::plain($m[0]) : null;
@@ -326,18 +323,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
     private static function plain(string $html): ?string
     {
-        return self::text(strip_tags($html));
-    }
-
-    private static function text(mixed $value): ?string
-    {
-        if (!is_string($value)) {
-            return null;
-        }
-        $decoded = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $trimmed = preg_replace('/^\s+|\s+$/u', '', $decoded) ?? '';
-
-        return $trimmed === '' ? null : $trimmed;
+        return Html::text(strip_tags($html));
     }
 
     /**
@@ -346,17 +332,9 @@ final class Parser implements DiscoveryParser, ProductParser
     private static function names(mixed $entries): array
     {
         return array_values(array_filter(
-            array_map(static fn (array $entry): ?string => self::text($entry['name'] ?? null), self::maps($entries)),
+            array_map(static fn (array $entry): ?string => Html::text($entry['name'] ?? null), self::maps($entries)),
             is_string(...),
         ));
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    private static function map(mixed $value): array
-    {
-        return is_array($value) ? $value : [];
     }
 
     /**
@@ -364,6 +342,6 @@ final class Parser implements DiscoveryParser, ProductParser
      */
     private static function maps(mixed $value): array
     {
-        return array_values(array_filter(self::map($value), is_array(...)));
+        return array_values(array_filter(Value::items($value), is_array(...)));
     }
 }

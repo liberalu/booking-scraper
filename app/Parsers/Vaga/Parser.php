@@ -7,8 +7,10 @@ namespace App\Parsers\Vaga;
 use App\DTO\ParsedListing;
 use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
+use App\Parsers\Html;
 use App\Parsers\ProductParser;
 use App\Parsers\StatesOriginalPrice;
+use App\Parsers\Value;
 use App\Support\BookClassifier;
 use App\Support\CoverType;
 use DOMDocument;
@@ -77,11 +79,11 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             $products[] = [
                 'url' => trim(explode('?', $name[1])[0]),
                 'title' => self::unescape(trim($name[2])),
-                'author' => self::unescapeMixed(self::firstGroup('/<p class="Autorius">\s*([^<]+?)\s*<\/p>/u', $seg)),
+                'author' => self::unescapeMixed(Html::firstGroup('/<p class="Autorius">\s*([^<]+?)\s*<\/p>/u', $seg)),
 
                 'price' => self::firstPrice(self::CARD_PRICE, $seg),
                 'price_original' => self::firstPrice(self::CARD_PRICE_OLD, $seg),
-                'image_url' => self::unescapeMixed(self::firstGroup('/data-src="([^"]+)"/u', $seg)),
+                'image_url' => self::unescapeMixed(Html::firstGroup('/data-src="([^"]+)"/u', $seg)),
             ];
         }
 
@@ -125,7 +127,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             'review_count' => null,
         ];
 
-        $data['author'] = self::unescapeMixed(self::firstGroup(
+        $data['author'] = self::unescapeMixed(Html::firstGroup(
             '/class="brand">\s*<span>Autorius\s*<\/span>\s*<a[^>]*>([^<]+)<\/a>/u',
             $html,
         ));
@@ -143,19 +145,19 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
                 continue;
             }
 
-            $ldTypes = self::stringList($ld['@type'] ?? null);
+            $ldTypes = Value::stringList($ld['@type'] ?? null);
             $schemaTypes = [...$schemaTypes, ...$ldTypes];
 
             if (in_array('Product', $ldTypes, true) || in_array('Book', $ldTypes, true)) {
-                $offers = self::map($ld['offers'] ?? null);
+                $offers = Value::map($ld['offers'] ?? null);
                 $data['title'] = self::unescapeMixed($ld['name'] ?? null);
                 $data['description'] = self::unescapeMixed($ld['description'] ?? null);
                 $data['sku'] = $ld['sku'] ?? null;
                 $data['price'] = $offers['price'] ?? null;
                 $availability = $offers['availability'] ?? null;
                 $data['in_stock'] = is_string($availability) && str_contains($availability, 'InStock');
-                $data['isbn'] = self::map($ld['isRelatedTo'] ?? null)['isbn'] ?? null;
-                $data['publisher'] = self::unescapeMixed(self::map($ld['brand'] ?? null)['name'] ?? null);
+                $data['isbn'] = Value::map($ld['isRelatedTo'] ?? null)['isbn'] ?? null;
+                $data['publisher'] = self::unescapeMixed(Value::map($ld['brand'] ?? null)['name'] ?? null);
                 $data['image_url'] = self::imageUrl($ld['image'] ?? null);
             }
 
@@ -332,11 +334,6 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         return is_string($value) ? self::unescape($value) : $value;
     }
 
-    private static function firstGroup(string $pattern, string $subject): ?string
-    {
-        return preg_match($pattern, $subject, $m) === 1 ? trim($m[1]) : null;
-    }
-
     private static function firstPrice(string $pattern, string $subject): ?string
     {
         return preg_match($pattern, $subject, $m) === 1 ? str_replace(',', '.', $m[1]) : null;
@@ -347,46 +344,5 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         $trimmed = trim($value ?? '');
 
         return preg_match('/^-?\d+$/', $trimmed) === 1 ? (int) $trimmed : null;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function map(mixed $value): array
-    {
-        if (!is_array($value)) {
-            return [];
-        }
-
-        $map = [];
-        foreach ($value as $key => $item) {
-            if (is_string($key)) {
-                $map[$key] = $item;
-            }
-        }
-
-        return $map;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function stringList(mixed $value): array
-    {
-        if (is_string($value)) {
-            return [$value];
-        }
-        if (!is_array($value)) {
-            return [];
-        }
-
-        $strings = [];
-        foreach ($value as $item) {
-            if (is_string($item)) {
-                $strings[] = $item;
-            }
-        }
-
-        return $strings;
     }
 }

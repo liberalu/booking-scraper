@@ -338,7 +338,7 @@ ON CONFLICT (shop_id, key) DO UPDATE SET value=EXCLUDED.value, type=EXCLUDED.typ
 ### Adding a New Shop
 
 1. Create `config/shops/<shop>.toml` with discovery strategies and scraping settings
-2. Create `app/Parsers/<Shop>/Parser.php`
+2. Create `app/Parsers/<Shop>/Parser.php`; read untyped JSON through `Value` and markup text through `Html` (both in `app/Parsers/`) instead of private helpers
 3. Expose `parseSitemapUrls()`, `parseCategoryPage()`, `parseProductPage()`, and register it in `ParserRegistry`. `parseProductPage` returns a `ParsedProduct`, `parseCategoryPage` a `ParsedListing` (`ParsedListing::of($products, $total)`) — `total` enables upfront pagination on the first page (the spider enqueues all remaining pages from `total`, so `concurrent_requests_per_domain` actually engages instead of chaining one page at a time). Return `total = null` for HTML-scrape shops where the count isn't reliably surfaced; the spider falls back to per-page chained pagination.
 4. Add a fixture under `tests/fixtures/` and a parser test
 5. No new spider classes needed — the generic spiders resolve the parser by shop name
@@ -492,6 +492,7 @@ of the run being left `running` for the reaper to find.
 
 - PHP 8.6, `declare(strict_types=1)` in every file
 - `make lint` runs syntax checks, PHPStan/Larastan, ECS (the only PHP formatter; Pint is gone) and Rector dry-run. The rule sets follow ordaze-backend.
+- Every enum lives in `app/Enums`. A constant stays in the class that uses it.
 - PHPStan runs `app/` and `tests/` at max with strict, deprecation, and disallowed-call rules (`dd`, `dump`, `env()` outside `config/`). No baseline and no ignores: untyped values (rows, decoded JSON) are narrowed once, by `App\Repositories\DatabaseRow` in the app and `Tests\Support\Typed` in the tests.
 - `tests/Architecture/ArchitectureTest.php` holds the layer rules (phpat) and runs inside PHPStan, not PHPUnit. When one fails, move the code.
 - Tests get their database from `Tests\Support\TestDatabase::dsn()`, which gives every parallel Infection process its own one.

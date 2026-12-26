@@ -10,6 +10,7 @@ use App\Parsers\DiscoveryParser;
 use App\Parsers\IbibliotekaSearchParser;
 use App\Parsers\ProductParser;
 use App\Parsers\ScanUrlRewriter;
+use App\Parsers\Value;
 
 final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductParser, ScanUrlRewriter
 {
@@ -38,13 +39,13 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
 
     public static function parseSearchResponse(string $json): ParsedListing
     {
-        $data = self::map(json_decode($json, true));
-        $results = self::map($data['results'] ?? null);
-        $items = self::listOfMaps($results['content'] ?? null);
+        $data = Value::map(json_decode($json, true));
+        $results = Value::map($data['results'] ?? null);
+        $items = Value::listOfMaps($results['content'] ?? null);
 
         $products = [];
         foreach ($items as $item) {
-            $id = self::scalarString($item['id'] ?? null);
+            $id = Value::scalarString($item['id'] ?? null);
             if (in_array($id, [null, '', '0'], true)) {
                 continue;
             }
@@ -54,9 +55,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
 
             $products[] = [
                 'url' => self::COVER_BASE . self::DETAIL_PATH . $id,
-                'title' => self::nonEmptyString($item['titleView'] ?? null)
-                    ?? self::nonEmptyString($item['titleFull'] ?? null),
-                'sku' => self::nonEmptyString($item['code'] ?? null),
+                'title' => Value::nonEmptyString($item['titleView'] ?? null)
+                    ?? Value::nonEmptyString($item['titleFull'] ?? null),
+                'sku' => Value::nonEmptyString($item['code'] ?? null),
                 'year' => $year,
                 'publisher' => $publisher,
                 'type' => $bookType,
@@ -103,9 +104,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             return self::emptyResult();
         }
 
-        $raw = self::map($raw);
-        $physical = self::scalarString($raw['allPhysicalAttributes'] ?? null) ?? '';
-        $pubFormat = self::nonEmptyString($raw['publicationFormat'] ?? null);
+        $raw = Value::map($raw);
+        $physical = Value::scalarString($raw['allPhysicalAttributes'] ?? null) ?? '';
+        $pubFormat = Value::nonEmptyString($raw['publicationFormat'] ?? null);
         $bookType = self::inferType($pubFormat, $physical);
 
         $pages = null;
@@ -123,7 +124,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             }
         }
 
-        $cover = self::nonEmptyString($raw['coverUrl'] ?? null);
+        $cover = Value::nonEmptyString($raw['coverUrl'] ?? null);
         if ($cover !== null && str_starts_with($cover, '/')) {
             $cover = self::COVER_BASE . $cover;
         }
@@ -156,11 +157,11 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
 
         $audienceRaw = is_array($raw['audience'] ?? null) ? $raw['audience'] : [];
         $audience = isset($audienceRaw[0]) && is_array($audienceRaw[0])
-            ? self::nonEmptyString($audienceRaw[0]['nameLt'] ?? null)
+            ? Value::nonEmptyString($audienceRaw[0]['nameLt'] ?? null)
             : null;
 
-        $rateAverage = self::number($raw['rateAverage'] ?? null);
-        $rateNumber = self::integer($raw['rateNumber'] ?? null);
+        $rateAverage = Value::float($raw['rateAverage'] ?? null);
+        $rateNumber = Value::integer($raw['rateNumber'] ?? null);
         $rateAverage = $rateAverage === 0.0 ? null : $rateAverage;
         $rateNumber = $rateNumber === 0 ? null : $rateNumber;
 
@@ -173,13 +174,13 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
                 'reason' => 'ibiblioteka_national_library',
             ]],
             'data_source' => 'ibiblioteka',
-            'libis_code' => self::nonEmptyString($raw['code'] ?? null),
-            'title' => self::nonEmptyString($raw['title'] ?? null),
-            'title_full' => self::nonEmptyString($raw['titleFull'] ?? null),
+            'libis_code' => Value::nonEmptyString($raw['code'] ?? null),
+            'title' => Value::nonEmptyString($raw['title'] ?? null),
+            'title_full' => Value::nonEmptyString($raw['titleFull'] ?? null),
             'year' => $year,
-            'publisher' => self::nonEmptyString($raw['publisher'] ?? null),
-            'series' => self::nonEmptyString($raw['seriesView'] ?? null),
-            'release_place' => self::nonEmptyString($raw['releasePlace'] ?? null),
+            'publisher' => Value::nonEmptyString($raw['publisher'] ?? null),
+            'series' => Value::nonEmptyString($raw['seriesView'] ?? null),
+            'release_place' => Value::nonEmptyString($raw['releasePlace'] ?? null),
             'type' => $bookType,
             'format' => $pubFormat,
             'pages' => $pages,
@@ -196,7 +197,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             'audience' => $audience,
             'libis_rating' => $rateAverage,
             'libis_review_count' => $rateNumber,
-            'edition' => self::nonEmptyString($raw['editionInfoView'] ?? null),
+            'edition' => Value::nonEmptyString($raw['editionInfoView'] ?? null),
             'work_code' => $workCode,
             'work_title' => $workTitle,
             'isbns' => $isbns,
@@ -210,7 +211,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
     private static function summary(mixed $summary): ?string
     {
         $paragraphs = array_filter(
-            array_map(self::nonEmptyString(...), is_array($summary) ? $summary : [$summary]),
+            array_map(Value::nonEmptyString(...), is_array($summary) ? $summary : [$summary]),
             is_string(...),
         );
 
@@ -227,7 +228,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         $names = [];
         foreach (is_array($languages) ? $languages : [] as $language) {
             $name = is_array($language)
-                ? self::nonEmptyString($language['code'] ?? null) ?? self::nonEmptyString($language['nameLt'] ?? null)
+                ? Value::nonEmptyString($language['code'] ?? null) ?? Value::nonEmptyString($language['nameLt'] ?? null)
                 : null;
             if ($name !== null) {
                 $names[] = $name;
@@ -246,9 +247,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
     {
         $found = [];
         foreach (is_array($works) ? $works : [] as $work) {
-            $code = is_array($work) ? self::nonEmptyString($work['code'] ?? null) : null;
+            $code = is_array($work) ? Value::nonEmptyString($work['code'] ?? null) : null;
             if ($code !== null) {
-                $found[$code] = [$code, self::nonEmptyString($work['titleLt'] ?? null)];
+                $found[$code] = [$code, Value::nonEmptyString($work['titleLt'] ?? null)];
             }
         }
 
@@ -268,7 +269,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
 
         $urls = [];
         foreach ($parts as $part) {
-            $code = is_array($part) ? self::scalarString($part['code'] ?? null) : null;
+            $code = is_array($part) ? Value::scalarString($part['code'] ?? null) : null;
             if ($code !== null && $code !== '') {
                 $urls[] = self::COVER_BASE . self::DETAIL_PATH . $code;
             }
@@ -291,12 +292,12 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
                 continue;
             }
 
-            $name = self::nonEmptyString($view['titleLt'] ?? null)
-                ?? self::nonEmptyString($view['value'] ?? null);
+            $name = Value::nonEmptyString($view['titleLt'] ?? null)
+                ?? Value::nonEmptyString($view['value'] ?? null);
             if ($name === null) {
                 continue;
             }
-            $code = self::nonEmptyString($view['code'] ?? null);
+            $code = Value::nonEmptyString($view['code'] ?? null);
             $key = 'author|' . ($code ?? $name);
             if (isset($out[$key])) {
                 continue;
@@ -315,15 +316,15 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             if (!is_array($person)) {
                 continue;
             }
-            $name = self::nonEmptyString($person['titleLt'] ?? null)
-                ?? self::nonEmptyString($person['name'] ?? null);
+            $name = Value::nonEmptyString($person['titleLt'] ?? null)
+                ?? Value::nonEmptyString($person['name'] ?? null);
             if ($name === null) {
                 continue;
             }
-            $code = self::nonEmptyString($person['code'] ?? null);
+            $code = Value::nonEmptyString($person['code'] ?? null);
 
             foreach (is_array($person['types'] ?? null) ? $person['types'] : [] as $type) {
-                $roleCode = is_array($type) ? self::nonEmptyString($type['code'] ?? null) : null;
+                $roleCode = is_array($type) ? Value::nonEmptyString($type['code'] ?? null) : null;
                 $role = $roleCode === null ? null : (self::ROLE_CODES[$roleCode] ?? null);
                 if ($role === null) {
                     continue;
@@ -425,84 +426,6 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             'rating' => null,
             'review_count' => null,
         ]);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function map(mixed $value): array
-    {
-        if (!is_array($value)) {
-            return [];
-        }
-
-        $map = [];
-        foreach ($value as $key => $item) {
-            if (is_string($key)) {
-                $map[$key] = $item;
-            }
-        }
-
-        return $map;
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private static function listOfMaps(mixed $value): array
-    {
-        if (!is_array($value)) {
-            return [];
-        }
-
-        $maps = [];
-        foreach ($value as $item) {
-            if (is_array($item)) {
-                $maps[] = self::map($item);
-            }
-        }
-
-        return $maps;
-    }
-
-    private static function scalarString(mixed $value): ?string
-    {
-        if (is_string($value)) {
-            return $value;
-        }
-
-        return is_int($value) || is_float($value) ? (string) $value : null;
-    }
-
-    private static function nonEmptyString(mixed $value): ?string
-    {
-        $string = self::scalarString($value);
-
-        return $string === null || $string === '' ? null : $string;
-    }
-
-    private static function integer(mixed $value): ?int
-    {
-        if (is_int($value)) {
-            return $value;
-        }
-        if (is_string($value) && preg_match('/^-?\d+$/', $value) === 1) {
-            return (int) $value;
-        }
-
-        return null;
-    }
-
-    private static function number(mixed $value): ?float
-    {
-        if (is_int($value) || is_float($value)) {
-            return $value;
-        }
-        if (is_string($value) && is_numeric($value)) {
-            return (float) $value;
-        }
-
-        return null;
     }
 
     private static function boolean(mixed $value): bool

@@ -8,6 +8,7 @@ use App\DTO\ParsedListing;
 use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
+use App\Parsers\Value;
 use App\Support\BookClassifier;
 use App\Support\CoverType;
 
@@ -77,8 +78,8 @@ final class Parser implements DiscoveryParser, ProductParser
                 'url' => self::BASE_URL . '/products/' . $handle,
                 'title' => $title,
                 'author' => self::vendorToAuthor($item['vendor'] ?? null),
-                'price' => self::stringOrNull($variant['price'] ?? null),
-                'price_original' => self::stringOrNull($variant['compare_at_price'] ?? null),
+                'price' => Value::nonEmptyString($variant['price'] ?? null),
+                'price_original' => Value::nonEmptyString($variant['compare_at_price'] ?? null),
                 'in_stock' => in_array(true, array_map(boolval(...), array_column($variants, 'available')), true),
                 'sku' => $sku,
                 'image_url' => self::firstImageSrc($item['images'] ?? null),
@@ -147,7 +148,7 @@ final class Parser implements DiscoveryParser, ProductParser
                 continue;
             }
 
-            $ldTypes = self::stringList($ld['@type'] ?? null);
+            $ldTypes = Value::stringList($ld['@type'] ?? null);
             $schemaTypes = [...$schemaTypes, ...$ldTypes];
 
             if (!in_array('Product', $ldTypes, true) && !in_array('Book', $ldTypes, true)) {
@@ -178,7 +179,7 @@ final class Parser implements DiscoveryParser, ProductParser
             }
             $offer = array_first($offers) ?? [];
             if ($offer !== []) {
-                $data['price'] ??= self::stringOrNull($offer['price'] ?? null);
+                $data['price'] ??= Value::nonEmptyString($offer['price'] ?? null);
                 $availability = array_filter(array_column($offers, 'availability'), is_string(...));
                 if ($availability !== []) {
                     $data['in_stock'] ??= array_any(
@@ -190,8 +191,8 @@ final class Parser implements DiscoveryParser, ProductParser
             }
 
             if ($data['isbn'] === null) {
-                $gtin = self::stringOrNull($ld['gtin13'] ?? null)
-                    ?? self::stringOrNull($ld['isbn'] ?? null);
+                $gtin = Value::nonEmptyString($ld['gtin13'] ?? null)
+                    ?? Value::nonEmptyString($ld['isbn'] ?? null);
                 if ($gtin !== null) {
                     $data['isbn'] = $gtin;
                 }
@@ -200,17 +201,17 @@ final class Parser implements DiscoveryParser, ProductParser
 
         $specs = self::parseSpecs($html);
 
-        $data['isbn'] ??= self::stringOrNull($specs['ISBN kodas'] ?? null);
-        $data['isbn'] ??= self::stringOrNull($specs['EAN kodas'] ?? null);
-        $data['sku'] ??= self::stringOrNull($specs['SKU'] ?? null);
+        $data['isbn'] ??= Value::nonEmptyString($specs['ISBN kodas'] ?? null);
+        $data['isbn'] ??= Value::nonEmptyString($specs['EAN kodas'] ?? null);
+        $data['sku'] ??= Value::nonEmptyString($specs['SKU'] ?? null);
         if (isset($specs['Puslapių skaičius'])) {
-            $data['pages'] = self::intOrNull($specs['Puslapių skaičius']);
+            $data['pages'] = Value::integer($specs['Puslapių skaičius']);
         }
         if (isset($specs['Viršelio tipas'])) {
-            $data['cover_type'] = self::stringOrNull($specs['Viršelio tipas']);
+            $data['cover_type'] = Value::nonEmptyString($specs['Viršelio tipas']);
         }
         if (isset($specs['Vertėjas'])) {
-            $data['translator'] = self::stringOrNull($specs['Vertėjas']);
+            $data['translator'] = Value::nonEmptyString($specs['Vertėjas']);
         }
         if (isset($specs['Leidimo metai'])) {
             $data['year'] = self::yearFromLabel($specs['Leidimo metai']);
@@ -381,44 +382,8 @@ final class Parser implements DiscoveryParser, ProductParser
             : $value;
     }
 
-    private static function stringOrNull(mixed $value): ?string
-    {
-        if (is_string($value)) {
-            return $value === '' ? null : $value;
-        }
-
-        return is_int($value) || is_float($value) ? (string) $value : null;
-    }
-
     private static function trimmedOrNull(mixed $value): ?string
     {
-        return self::stringOrNull(trim(self::stringOrNull($value) ?? ''));
-    }
-
-    private static function intOrNull(string $value): ?int
-    {
-        return preg_match('/^-?\d+$/', $value) === 1 ? (int) $value : null;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function stringList(mixed $value): array
-    {
-        if (is_string($value)) {
-            return [$value];
-        }
-        if (!is_array($value)) {
-            return [];
-        }
-
-        $strings = [];
-        foreach ($value as $item) {
-            if (is_string($item)) {
-                $strings[] = $item;
-            }
-        }
-
-        return $strings;
+        return Value::nonEmptyString(trim(Value::nonEmptyString($value) ?? ''));
     }
 }

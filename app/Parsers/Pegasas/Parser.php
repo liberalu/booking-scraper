@@ -11,6 +11,7 @@ use App\Parsers\LupaSearchParser;
 use App\Parsers\PricedByListing;
 use App\Parsers\ProductParser;
 use App\Parsers\ScanUrlRewriter;
+use App\Parsers\Value;
 use App\Support\CoverType;
 use App\Support\Isbn;
 use Illuminate\Support\Str;
@@ -80,10 +81,10 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
             return ParsedListing::of([]);
         }
 
-        $dataNode = self::map($data['data'] ?? null);
-        $node = self::map($dataNode['products'] ?? null);
-        $items = self::listOfMaps($node['items'] ?? null);
-        $total = self::integer($node['total_count'] ?? null);
+        $dataNode = Value::map($data['data'] ?? null);
+        $node = Value::map($dataNode['products'] ?? null);
+        $items = Value::listOfMaps($node['items'] ?? null);
+        $total = Value::integer($node['total_count'] ?? null);
 
         $products = [];
         foreach ($items as $item) {
@@ -104,14 +105,14 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
         }
 
         $products = [];
-        foreach (self::listOfMaps($data['items'] ?? null) as $item) {
+        foreach (Value::listOfMaps($data['items'] ?? null) as $item) {
             $product = self::lupasearchItemToProduct($item);
             if ($product !== null) {
                 $products[] = $product;
             }
         }
 
-        return ParsedListing::of($products, self::integer($data['total'] ?? null) ?? 0);
+        return ParsedListing::of($products, Value::integer($data['total'] ?? null) ?? 0);
     }
 
     public static function parseProductPage(string $body): ParsedProduct
@@ -121,9 +122,9 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
             return self::emptyProductPage('pwa_shell_no_data');
         }
 
-        $dataNode = self::map($data['data'] ?? null);
-        $productsNode = self::map($dataNode['products'] ?? null);
-        $items = self::listOfMaps($productsNode['items'] ?? null);
+        $dataNode = Value::map($data['data'] ?? null);
+        $productsNode = Value::map($dataNode['products'] ?? null);
+        $items = Value::listOfMaps($productsNode['items'] ?? null);
         if ($items === []) {
             $answered = ($productsNode['items'] ?? null) === [] && !isset($data['errors']);
 
@@ -271,10 +272,10 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
         }
         $canonicalUrl = self::BASE_URL . '/' . $urlKey;
 
-        $priceRange = self::map($item['price_range'] ?? null);
-        $minimum = self::map($priceRange['minimum_price'] ?? null);
-        $final = self::map($minimum['final_price'] ?? null);
-        $regular = self::map($minimum['regular_price'] ?? null);
+        $priceRange = Value::map($item['price_range'] ?? null);
+        $minimum = Value::map($priceRange['minimum_price'] ?? null);
+        $final = Value::map($minimum['final_price'] ?? null);
+        $regular = Value::map($minimum['regular_price'] ?? null);
         $price = isset($final['value']) ? self::numberToString($final['value']) : null;
         $priceOriginal = null;
         if (isset($regular['value']) && ($regular['value'] !== ($final['value'] ?? null))) {
@@ -359,8 +360,8 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
         }
 
         if (is_string($item['structured_data'] ?? null)) {
-            $structured = self::map(json_decode($item['structured_data'], true));
-            $main = self::map($structured['mainEntity'] ?? null);
+            $structured = Value::map(json_decode($item['structured_data'], true));
+            $main = Value::map($structured['mainEntity'] ?? null);
             $isbn ??= self::coerceIsbn($main['isbn'] ?? null);
             if ($publisher === null) {
                 $pub = $main['publisher'] ?? null;
@@ -404,7 +405,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
             'year' => $year,
             'format' => self::formatFromBookType($bookType, $coverType),
             'description' => self::flattenAnotacija($item['anotacija'] ?? null),
-            'image_url' => self::clean(self::map($item['image'] ?? null)['url'] ?? null),
+            'image_url' => self::clean(Value::map($item['image'] ?? null)['url'] ?? null),
             'price' => $price,
             'price_original' => $priceOriginal,
             'in_stock' => ($item['stock_status'] ?? null) === 'IN_STOCK',
@@ -423,15 +424,15 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
 
         $rawIds = is_array($item['category_ids'] ?? null) ? $item['category_ids'] : [];
         foreach ($rawIds as $id) {
-            if (in_array(self::integer($id), self::ENGLISH_CATEGORY_IDS, true)) {
+            if (in_array(Value::integer($id), self::ENGLISH_CATEGORY_IDS, true)) {
                 return null;
             }
         }
 
         $price = isset($item['price']) ? self::numberToString($item['price']) : null;
         $priceOriginal = null;
-        $regularPrice = self::number($item['regular_price'] ?? null);
-        $finalPrice = self::number($price);
+        $regularPrice = Value::float($item['regular_price'] ?? null);
+        $finalPrice = Value::float($price);
         if ($regularPrice !== null && $finalPrice !== null && $regularPrice !== $finalPrice) {
             $priceOriginal = self::numberToString($item['regular_price']);
         }
@@ -552,7 +553,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
                     }
                     $label = $attr['label'] ?? null;
                     $value = $attr['value'] ?? null;
-                    $stringValue = self::scalarString($value);
+                    $stringValue = Value::scalarString($value);
                     if (is_string($label) && $stringValue !== null) {
                         $labels[$label] = $stringValue;
                     }
@@ -612,7 +613,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
 
     private static function parseYear(mixed $value): ?int
     {
-        $string = self::scalarString($value);
+        $string = Value::scalarString($value);
         if ($string === null || preg_match('/^\d{4}/', $string, $m) !== 1) {
             return null;
         }
@@ -623,7 +624,7 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
 
     private static function parseInt(mixed $value): ?int
     {
-        $string = self::scalarString($value);
+        $string = Value::scalarString($value);
         if ($string === null) {
             return null;
         }
@@ -695,69 +696,5 @@ final class Parser implements DiscoveryParser, LupaSearchParser, PricedByListing
             'rating' => null,
             'review_count' => null,
         ]);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function map(mixed $value): array
-    {
-        if (!is_array($value)) {
-            return [];
-        }
-
-        $map = [];
-        foreach ($value as $key => $item) {
-            if (is_string($key)) {
-                $map[$key] = $item;
-            }
-        }
-
-        return $map;
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private static function listOfMaps(mixed $value): array
-    {
-        if (!is_array($value)) {
-            return [];
-        }
-
-        $maps = [];
-        foreach ($value as $item) {
-            if (is_array($item)) {
-                $maps[] = self::map($item);
-            }
-        }
-
-        return $maps;
-    }
-
-    private static function scalarString(mixed $value): ?string
-    {
-        if (is_string($value)) {
-            return $value;
-        }
-
-        return is_int($value) || is_float($value) ? (string) $value : null;
-    }
-
-    private static function integer(mixed $value): ?int
-    {
-        if (is_int($value)) {
-            return $value;
-        }
-        if (is_string($value) && preg_match('/^-?\d+$/', $value) === 1) {
-            return (int) $value;
-        }
-
-        return null;
-    }
-
-    private static function number(mixed $value): ?float
-    {
-        return is_numeric($value) ? (float) $value : null;
     }
 }
