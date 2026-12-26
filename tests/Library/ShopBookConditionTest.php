@@ -92,7 +92,7 @@ final class ShopBookConditionTest extends TestCase
         self::assertSame('Dienoraštis', $book->title);
         self::assertSame(2, $book->shopBooks()->count());
 
-        $listed = (new BookListReadRepository())->page(new BookQueryInput(
+        $listed = new BookListReadRepository()->page(new BookQueryInput(
             page: 1,
             perPage: 10,
             year: null,
@@ -114,7 +114,7 @@ final class ShopBookConditionTest extends TestCase
             'in_stock' => true,
             'scraped_at' => Date::now('UTC'),
         ]);
-        self::assertSame([], (new BookDetailReadRepository())->dailyPrices($book, Date::now('UTC')->subDay()));
+        self::assertSame([], new BookDetailReadRepository()->dailyPrices($book, Date::now('UTC')->subDay()));
     }
 
     #[Group('db')]
@@ -122,7 +122,7 @@ final class ShopBookConditionTest extends TestCase
     {
         $this->listing('Dienoraštis (knyga su defektais)', '3.00');
 
-        (new MatchService(new MatchingRepository()))->synthesise();
+        new MatchService(new MatchingRepository())->synthesise();
 
         self::assertSame('Dienoraštis', Book::query()->findOrFail(BookIsbn::where('isbn', self::ISBN)->sole()->book_id)->title);
     }
@@ -140,7 +140,7 @@ final class ShopBookConditionTest extends TestCase
 
     private function listing(string $title, string $price): ShopBook
     {
-        return (new ShopBookUpsertService())->upsert($this->shopId, 'https://condition.test/' . md5($title), $title, [
+        return new ShopBookUpsertService()->upsert($this->shopId, 'https://condition.test/' . md5($title), $title, [
             'isbn' => self::ISBN,
             'price' => $price,
             'in_stock' => true,
