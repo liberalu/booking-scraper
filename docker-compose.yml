@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+    image: postgres@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
@@ -15,7 +15,8 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # Postgres 16 left its files in the old `pgdata` volume; 18+ keeps them one level up.
+      - pgdata19:/var/lib/postgresql
       - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
     restart: unless-stopped
     healthcheck:
@@ -25,7 +26,7 @@ services:
       retries: 5
 
   postgres-test:
-    image: postgres@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+    image: postgres@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
     profiles: ["test"]
     environment:
       POSTGRES_USER: postgres
@@ -34,7 +35,7 @@ services:
     ports:
       - "127.0.0.1:5433:5432"
     tmpfs:
-      - /var/lib/postgresql/data
+      - /var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 2s
@@ -201,7 +202,7 @@ services:
       start_period: 30s
 
 volumes:
-  pgdata:
+  pgdata19:
   scraper_logs:
   loki_data:
   alloy_data:

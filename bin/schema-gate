@@ -17,31 +17,22 @@ declare(strict_types=1);
 use App\Schema\Migrator;
 use App\Schema\SchemaDump;
 use App\Support\Database;
-use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 require __DIR__.'/../vendor/autoload.php';
 
-const PG_IMAGE = 'postgres:16';
-const PG_CONTAINER = 'book-scraper-postgres-test-1';
-
-/** @return list<string> the command prefix that runs a pg_dump, borrowed from docker if the host has none */
+/**
+ * @return list<string> the command prefix that runs a pg_dump. It comes from the image the
+ *                      databases run, because pg_dump refuses a server newer than itself.
+ */
 function pgDumpCommand(): array
 {
-    $finder = new ExecutableFinder;
-    if ($finder->find('pg_dump') !== null) {
-        return ['pg_dump'];
-    }
-    if ($finder->find('docker') === null) {
-        throw new RuntimeException('no pg_dump on PATH and no docker to borrow one from');
+    $compose = (string) file_get_contents(__DIR__.'/../docker-compose.yml');
+    if (preg_match('/^\s+image: (\S*\bpostgres[@:]\S+)/m', $compose, $match) !== 1) {
+        throw new RuntimeException('docker-compose.yml names no postgres image to run pg_dump from');
     }
 
-    $names = new Process(['docker', 'ps', '--format', '{{.Names}}']);
-    $names->run();
-
-    return in_array(PG_CONTAINER, explode("\n", $names->getOutput()), true)
-        ? ['docker', 'exec', '-e', 'PGPASSWORD', PG_CONTAINER, 'pg_dump']
-        : ['docker', 'run', '--rm', '--add-host=host.docker.internal:host-gateway', '-e', 'PGPASSWORD', PG_IMAGE, 'pg_dump'];
+    return ['docker', 'run', '--rm', '--add-host=host.docker.internal:host-gateway', '-e', 'PGPASSWORD', $match[1], 'pg_dump'];
 }
 
 /** @param list<string> $pgDump */
@@ -49,7 +40,7 @@ function dumpSchema(array $pgDump, string $dsn): string
 {
     $c = Database::connectionConfig($dsn);
     $host = $c['host'];
-    if ($pgDump[0] === 'docker' && in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
+    if (in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
         $host = 'host.docker.internal';
     }
 
