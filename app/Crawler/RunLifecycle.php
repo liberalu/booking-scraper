@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\Enums\RunStatus;
+use App\Enums\ScanMode;
 use App\Models\ScrapeRun;
 use App\Repositories\CrawlerQueueRepository;
 use App\Repositories\RunLifecycleRepository;
@@ -37,6 +38,8 @@ final class RunLifecycle
         private readonly RunLifecycleRepository $runs = new RunLifecycleRepository(),
         private readonly ScanLock $scanLock = new ScanLock(),
         private readonly float $lockWaitSeconds = 0.0,
+        private readonly ?int $cronJobId = null,
+        private readonly ?ScanMode $covers = null,
     ) {
     }
 
@@ -165,7 +168,7 @@ final class RunLifecycle
         }
 
         try {
-            $this->runs->stampCronJob($this->shopId, $phase, $strategy);
+            $this->runs->stampCronJob($this->shopId, $phase, $strategy, $this->cronJobId, $this->covers);
         } catch (Throwable $throwable) {
             fwrite(STDERR, "  could not stamp cron last_run_at: {$throwable->getMessage()}\n");
         }

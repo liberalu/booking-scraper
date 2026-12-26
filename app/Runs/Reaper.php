@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Runs;
 
 use App\Repositories\ReaperRepository;
+use App\Support\SuspendDetector;
 
 final readonly class Reaper
 {
@@ -15,15 +16,18 @@ final readonly class Reaper
 
     public function __construct(
         private ReaperRepository $repository = new ReaperRepository(),
+        private SuspendDetector $suspend = new SuspendDetector(),
     ) {
     }
 
     /**
+     * After the machine slept every heartbeat is old, so the crawls get until the next sweep to write one.
+     *
      * @return list<array{run_id: int, shop: string, phase: string, close_reason: string}>
      */
     public function sweep(): array
     {
-        return $this->repository->sweep();
+        return $this->suspend->hasSlept() ? [] : $this->repository->sweep();
     }
 
     public function sweepOrphanedProcessingItems(): int

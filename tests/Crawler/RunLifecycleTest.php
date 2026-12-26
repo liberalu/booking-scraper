@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Crawler;
 
 use App\Crawler\RunLifecycle;
+use App\Enums\ScanMode;
 use App\Runs\ScanLock;
 use App\Support\Database;
 use Illuminate\Support\Facades\DB;
@@ -49,7 +50,7 @@ final class RunLifecycleTest extends TestCase
             'created_at' => DB::raw('now()'),
         ], 'id');
 
-        $lifecycle = new RunLifecycle($this->shopId, 'scan');
+        $lifecycle = new RunLifecycle($this->shopId, 'scan', covers: ScanMode::Delta);
         $lifecycle->start(5);
 
         self::assertNotNull(

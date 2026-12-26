@@ -40,12 +40,16 @@ final readonly class RunFinisherRepository
             $row = DatabaseRow::from($run);
             $wasNonTerminal = in_array($row->string('status'), RunStatus::ACTIVE, true);
 
+            // The reaper can give up on a crawl that is still working; its own word at the end wins.
+            $overrulesFailure = $status === RunStatus::Completed->value
+                && $row->string('status') === RunStatus::Failed->value;
+
             $fields = [
                 'status' => $status,
                 'finished_at' => Date::now('UTC'),
             ];
 
-            if ($reason !== null && $row->nullableString('close_reason') === null) {
+            if ($overrulesFailure || ($reason !== null && $row->nullableString('close_reason') === null)) {
                 $fields['close_reason'] = $reason;
             }
             if ($resumableAfterFailure) {
@@ -53,13 +57,14 @@ final readonly class RunFinisherRepository
             }
             DB::table('scrape_runs')->where('id', $runId)->update($fields);
 
-            if (!$wasNonTerminal) {
+            if (!$wasNonTerminal && !$overrulesFailure) {
                 return true;
             }
 
             $this->abortProcessingItems($runId);
             if ($status === RunStatus::Completed->value) {
                 $this->resolveMechanicsFailures($runId);
+                $this->resolveFailureIssue($runId);
             }
             if ($status === RunStatus::Failed->value) {
                 $this->recordFailureIssue($runId, $row->int('shop_id'), $reason ?? 'finished_failed');
@@ -127,6 +132,18 @@ final readonly class RunFinisherRepository
             ->where('lifecycle_state', LifecycleState::New->value)
             ->update([
                 'lifecycle_state' => LifecycleState::Resolved->value,
+            ]);
+    }
+
+    private function resolveFailureIssue(int $runId): void
+    {
+        DB::table('validation_issues')
+            ->where('last_seen_run_id', $runId)
+            ->where('issue', ValidationIssue::ISSUE_SCRAPE_RUN_FAILED)
+            ->where('lifecycle_state', LifecycleState::New->value)
+            ->update([
+                'lifecycle_state' => LifecycleState::Resolved->value,
+                'resolved_at' => Date::now('UTC'),
             ]);
     }
 

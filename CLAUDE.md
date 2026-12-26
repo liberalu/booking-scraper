@@ -166,6 +166,8 @@ It fires when nothing has touched that marker for `STALL_TIMEOUT` seconds
 allows 240s per request, so its stall timeout is 480s).
 `HEARTBEAT_INTERVAL_S` (default 5) is how often it ticks. Time the machine spent
 asleep does not count (`SuspendDetector`): a laptop waking up used to fail its crawl.
+The reaper skips one sweep for the same reason. After a database restart the watchdog
+reconnects and the crawl takes its shop lock again (`ScanLockRepository`).
 
 **What counts as activity** differs by path, deliberately:
 
@@ -230,7 +232,7 @@ blocks its shop.
 | At most `--max-per-tick` (2) fire per pass | `ScheduleRuns` | Nine windows were due the first time it ran. The rest stay due and drain over later ticks. |
 | One scheduled crawl per **shop**, any crawl phase | `ScheduleRuns::activePhase()` | A backlog would otherwise start patogupirkti's sitemap discover, category discover and scan together — three crawls against one shop, tripling the request rate its delay exists to cap. `validate` and `match` runs do not count: they fetch nothing, and they take their own advisory lock rather than the crawl lock, so a long validate never holds back a due scan. |
 | `paused` counts as busy | same | The watchdog suspends the crawler parent with SIGSTOP and resumes it with SIGCONT. Starting another crawl while it is paused would violate the per-shop request-rate limit. |
-| `last_run_at` is not written here | `RunLifecycle` writes it, when the run **boots** | One writer, and it stamps at start rather than at finish so a run the failsafe ends still counts as fired. Note what the column means: it is stamped for **every** cron job of that shop+phase, so a manual scan suppresses the next scheduled one. |
+| `last_run_at` is not written here | `RunLifecycle` writes it, when the run **boots** | One writer, and it stamps at start rather than at finish so a run the failsafe ends still counts as fired. It stamps the job that fired the run and those whose work the run does too: a full scan covers the delta job, a delta scan leaves the full one due, and a run capped by `--urls`, `--max-urls` or `--max-pages` covers nothing. |
 | Spawns go to the DASHBOARD's database | `CrawlSpawner::databaseUrl()` | Built from Laravel's config, i.e. `.env` (`DB_*`/`DB_URL`) — **not** `DATABASE_URL`, which the crawler uses and the dashboard ignores. So a dashboard pointed at the test database can only start test-database crawls. |
 | A failed spawn is not marked fired | `ScheduleRuns::$firedAt` | `last_run_at` is only stamped once the crawl boots, so without an in-process record a job whose spawn dies is re-fired every tick. Demonstrated: the fixture shop has no parser, so its spawn exits and the guard is what stops the loop. |
 

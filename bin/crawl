@@ -16,6 +16,7 @@ declare(strict_types=1);
 
 
 
+use App\Enums\ScanMode;
 use App\Support\Config;
 use App\Support\CrawlSpawner;
 use App\Crawler\BrowserCategoryDiscoverer;
@@ -514,6 +515,8 @@ if ($command === 'discover') {
         $shop->id,
         $strategy === 'browser_categories' ? 'discover_categories' : "discover_{$strategy}",
         lockWaitSeconds: $resumedAttempt > 0 ? $lockWaitSeconds : 0.0,
+        cronJobId: $cronJobId,
+        covers: (int) ($opts['max-pages'] ?? 0) > 0 || (int) ($opts['max-bands'] ?? 0) > 0 ? null : ScanMode::Full,
     );
     $run = $lifecycle->start();
     printf("scrape_runs id=%d\n", $run->id);
@@ -787,7 +790,13 @@ if ($dryRun) {
 
 
 if ($lifecycle === null) {
-    $lifecycle = new RunLifecycle($shop->id, 'scan');
+    $isPartial = isset($opts['urls']) || isset($opts['urls-file']) || $maxUrls !== PHP_INT_MAX;
+    $lifecycle = new RunLifecycle(
+        $shop->id,
+        'scan',
+        cronJobId: $cronJobId,
+        covers: $isPartial ? null : ScanMode::from($scanMode),
+    );
     $run = $lifecycle->start($urlCount);
     printf("scrape_runs id=%d\n", $run->id);
     // The whole queue goes in before the first fetch, so an interrupted run

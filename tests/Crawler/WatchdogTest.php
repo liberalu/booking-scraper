@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Crawler;
 
-use App\Crawler\SuspendDetector;
 use App\Crawler\Watchdog;
 use App\Enums\RunEvent;
 use App\Support\Database;
+use App\Support\SuspendDetector;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
@@ -67,6 +67,32 @@ final class WatchdogTest extends TestCase
         $watchdog->stop();
 
         self::assertNotSame($before, $this->heartbeat($runId), 'heartbeat never advanced');
+    }
+
+    public function testTheHeartbeatSurvivesADatabaseRestart(): void
+    {
+        $runId = $this->makeRun();
+        $watchdog = new Watchdog(
+            runId: $runId,
+            shop: 'watchdog-test',
+            phase: 'scan',
+            stallTimeout: 3600,
+            heartbeatInterval: 0.3,
+        );
+        self::assertTrue($watchdog->start());
+        Sleep::usleep(600_000);
+
+        $dropped = DB::select(
+            "select pg_terminate_backend(pid) from pg_stat_activity
+              where datname = current_database() and pid <> pg_backend_pid()
+                and query like 'select status from scrape_runs where id = %'",
+        );
+        $before = $this->heartbeat($runId);
+        Sleep::usleep(1_200_000);
+        $watchdog->stop();
+
+        self::assertNotSame([], $dropped, 'the watchdog had no connection to drop');
+        self::assertNotSame($before, $this->heartbeat($runId), 'the watchdog never reconnected');
     }
 
     public function testAStallFailsTheRunAndMarksItResumable(): void
@@ -144,7 +170,7 @@ final class WatchdogTest extends TestCase
             stallTimeout: 1,
             heartbeatInterval: 2.2,
             maxResumeAttempts: 0,
-            suspend: new SuspendDetector(static fn (): float => 0.0),
+            suspend: new SuspendDetector(static fn (): int => 0),
         );
         self::assertTrue($watchdog->start());
         Sleep::usleep(3_000_000);

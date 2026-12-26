@@ -113,6 +113,29 @@ final class RunFinisherRepositoryTest extends TestCase
         self::assertSame([], $this->runFailedIssues($runId));
     }
 
+    public function testACrawlThatOutlivesTheReaperEndsAsCompleted(): void
+    {
+        $runId = $this->makeRun('running', processed: 7);
+        $this->processingItem($runId);
+        $this->finisher->finish($runId, 'failed', 'heartbeat_timeout');
+
+        self::assertTrue($this->finisher->finish($runId, 'completed'));
+
+        self::assertSame(
+            [
+                'status' => 'completed',
+                'close_reason' => null,
+            ],
+            (array) DB::table('scrape_runs')->where('id', $runId)->first(['status', 'close_reason']),
+        );
+        self::assertSame(['resolved'], $this->failureStates($runId));
+        self::assertSame(['resolved'], array_column($this->runFailedIssues($runId), 'lifecycle_state'));
+        self::assertSame(
+            ['failed', 'completed'],
+            DB::table('scrape_run_events')->where('run_id', $runId)->orderBy('id')->pluck('event_type')->all(),
+        );
+    }
+
     public function testARestartedRunThatFailsAgainKeepsItsOneIssue(): void
     {
         $runId = $this->makeRun('running');

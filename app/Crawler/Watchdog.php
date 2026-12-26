@@ -11,6 +11,7 @@ use App\Repositories\WatchdogRepository;
 use App\Runs\RunFailsafe;
 use App\Runs\RunLaunchRequest;
 use App\Support\CrawlSpawner;
+use App\Support\SuspendDetector;
 use Illuminate\Support\Sleep;
 use Throwable;
 
@@ -230,8 +231,21 @@ final class Watchdog
         } catch (Throwable $throwable) {
 
             fwrite(STDERR, "  watchdog: heartbeat failed ({$throwable->getMessage()})\n");
+            $this->reconnect();
 
             return RunStatus::Running->value;
+        }
+    }
+
+    /**
+     * A restarted database drops this connection for good; the next tick tries again if it is still down.
+     */
+    private function reconnect(): void
+    {
+        try {
+            $this->runs->connect($this->dsn);
+        } catch (Throwable $throwable) {
+            fwrite(STDERR, "  watchdog: cannot reconnect ({$throwable->getMessage()})\n");
         }
     }
 
