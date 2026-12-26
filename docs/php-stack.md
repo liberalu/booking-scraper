@@ -226,10 +226,8 @@ rather than a report. Currently **2,143 lines identical — 25 tables, 12 enums,
 5 unique indexes, 3 check constraints.**
 
 `REFERENCE_DATABASE_URL` defaults to production (read-only) and
-`SCRATCH_CLUSTER_URL` to the test cluster. `pg_dump` is not on
-this machine's PATH — both clusters are containers — so it
-borrows one, preferring a host binary, then `docker exec` into the test
-cluster's container, then `docker run --rm postgres:16`.
+`SCRATCH_CLUSTER_URL` to the test cluster. `pg_dump` runs from the postgres image
+named in `docker-compose.yml`, since it refuses a server newer than itself.
 
 **Normalisation is three rules and no more.** Two are cosmetic — psql's
 `\restrict` / `\unrestrict` guards carry a random per-invocation token, and the
