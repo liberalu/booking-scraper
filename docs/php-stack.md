@@ -861,7 +861,7 @@ orphaned rows — and diffs six tables afterwards. Identical, with the count
 measured as a delta so a database full of already-failed runs cannot make it
 pass by accident.
 
-The fail transition itself is one function (`RunFinisher`), because upstream
+The fail transition itself is one function (`RunFinisherRepository`), because upstream
 learned that the hard way: the body was hand-rolled in three places, they
 drifted, and the copies only handled `running` runs — so a run failing out of
 `stopping` left stranded `processing` rows and recorded no issue at all.

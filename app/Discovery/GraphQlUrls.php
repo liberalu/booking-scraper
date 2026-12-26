@@ -4,19 +4,12 @@ declare(strict_types=1);
 
 namespace App\Discovery;
 
+use App\Parsers\Pegasas\GraphQl;
+
 final class GraphQlUrls
 {
     private const string SUB_PARAM = '_sub';
     private const int NOT_SUBDIVIDED = 0;
-    private const string PRODUCT_FIELDS = 'name sku url_key '
-        . 'image{url} '
-        . 'price_range{minimum_price{final_price{value currency}regular_price{value currency}}} '
-        . 'stock_status is_book is_audio_book narrator '
-        . 'author{author_label} '
-        . 'anotacija '
-        . 'categories{id name breadcrumbs{category_name}} '
-        . 'product_page_attributes{primary_attributes{label value}secondary_attributes{label value}} '
-        . 'structured_data';
 
     /**
      * @param list<string> $categoryIds
@@ -33,7 +26,7 @@ final class GraphQlUrls
             self::categoryFilter($categoryIds),
             $pageSize,
             $page,
-            self::PRODUCT_FIELDS,
+            GraphQl::PRODUCT_FIELDS,
         );
         $params = [
             'query' => $query,
