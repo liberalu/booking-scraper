@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Enums\RunEvent;
 use App\Enums\RunPhase;
 use App\Enums\RunStatus;
 use App\Models\CronJob;
 use App\Models\ScrapeRun;
-use App\Runs\RunEvent;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
@@ -34,7 +34,7 @@ final readonly class RunLifecycleRepository
                 'pid' => $pid === false ? null : $pid,
                 'urls_total' => $urlsTotal,
             ]);
-            $this->events->recordEvent($run->id, RunEvent::STARTED, [
+            $this->events->recordEvent($run->id, RunEvent::Started, [
                 'phase' => $phase,
                 'urls_total' => $urlsTotal,
             ]);

@@ -6,7 +6,7 @@ namespace Tests\Crawler;
 
 use App\Crawler\SuspendDetector;
 use App\Crawler\Watchdog;
-use App\Runs\RunEvent;
+use App\Enums\RunEvent;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -244,7 +244,7 @@ final class WatchdogTest extends TestCase
         ], $spawned);
         self::assertSame(
             1,
-            DB::table('scrape_run_events')->where('run_id', $runId)->where('event_type', RunEvent::RESTARTED)->count(),
+            DB::table('scrape_run_events')->where('run_id', $runId)->where('event_type', RunEvent::Restarted->value)->count(),
         );
     }
 

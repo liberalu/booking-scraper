@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Enums\LifecycleState;
+use App\Enums\RunEvent;
 use App\Enums\RunStatus;
 use App\Enums\UrlItemStatus;
 use App\Models\ValidationIssue;
-use App\Runs\FailureReason;
-use App\Runs\RunEvent;
+use App\Support\FailureReason;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
@@ -68,7 +68,7 @@ final readonly class RunFinisherRepository
                 $fresh = DatabaseRow::from(DB::table('scrape_runs')->where('id', $runId)->first());
                 $this->failsafe->recordEvent(
                     $runId,
-                    $status === RunStatus::Completed->value ? RunEvent::COMPLETED : RunEvent::FAILED,
+                    $status === RunStatus::Completed->value ? RunEvent::Completed : RunEvent::Failed,
                     [
                         'close_reason' => $fresh->nullableString('close_reason'),
                         'urls_processed' => $fresh->int('urls_processed'),

@@ -7,10 +7,10 @@ namespace App\Crawler;
 use App\Enums\CrawlCounter;
 use App\Repositories\CrawlerQueueRepository;
 use App\Repositories\DiscoveredUrlRepository;
-use App\Runs\FailureReason;
 use App\Runs\ProgressReporter;
 use App\Services\Books\CanonicalBookUpsertService;
 use App\Services\Crawler\DiscoveredUrlService;
+use App\Support\FailureReason;
 use Closure;
 use Throwable;
 

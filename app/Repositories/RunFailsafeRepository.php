@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Enums\RunActor;
+use App\Enums\RunEvent;
 use App\Enums\RunStatus;
-use App\Runs\RunEvent;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
-use InvalidArgumentException;
 use PDO;
 use Throwable;
 
@@ -50,8 +50,8 @@ final class RunFailsafeRepository
             );
             $event->execute([
                 $runId,
-                $status === RunStatus::Failed->value ? RunEvent::FAILED : RunEvent::COMPLETED,
-                RunEvent::ACTOR_SYSTEM,
+                $status === RunStatus::Failed->value ? RunEvent::Failed->value : RunEvent::Completed->value,
+                RunActor::System->value,
                 json_encode([
                     'reason' => $reason,
                 ], JSON_THROW_ON_ERROR),
@@ -75,20 +75,15 @@ final class RunFailsafeRepository
      */
     public function recordEvent(
         int $runId,
-        string $eventType,
+        RunEvent $event,
         ?array $payload = null,
-        string $actor = RunEvent::ACTOR_SYSTEM,
+        RunActor $actor = RunActor::System,
     ): void {
-        if (!in_array($eventType, RunEvent::ALL, true)) {
-            throw new InvalidArgumentException(
-                "unknown scrape run event_type: '{$eventType}'",
-            );
-        }
         DB::table('scrape_run_events')->insert([
             'run_id' => $runId,
-            'event_type' => $eventType,
+            'event_type' => $event->value,
             'created_at' => Date::now('UTC'),
-            'actor' => $actor,
+            'actor' => $actor->value,
             'payload' => $payload === null
                 ? null
                 : json_encode($payload, JSON_THROW_ON_ERROR),

@@ -9,12 +9,12 @@ use App\DTO\ReadModel\FieldCompleteness;
 use App\DTO\ReadModel\IssueTypeCount;
 use App\DTO\ReadModel\ShopStats;
 use App\Enums\LifecycleState;
+use App\Enums\RunEvent;
 use App\Enums\RunStatus;
 use App\Enums\UrlItemStatus;
 use App\Models\Price;
 use App\Models\ScrapeRun;
 use App\Models\ShopBook;
-use App\Runs\RunEvent;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
@@ -183,7 +183,7 @@ final class DashboardStatisticsRepository
         $rows = DB::table('scrape_run_events')
             ->select('run_id')
             ->selectRaw("(payload->>'rescrape')::boolean as flag")
-            ->where('event_type', RunEvent::STARTED)
+            ->where('event_type', RunEvent::Started->value)
             ->whereIn('run_id', $runIds)
             ->get();
 

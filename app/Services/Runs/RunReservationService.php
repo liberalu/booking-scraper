@@ -7,6 +7,8 @@ namespace App\Services\Runs;
 use App\DTO\ReadModel\RetryReservation;
 use App\DTO\ReadModel\RunStateSnapshot;
 use App\DTO\Request\RunMutationInput;
+use App\Enums\RunActor;
+use App\Enums\RunEvent;
 use App\Enums\RunPhase;
 use App\Enums\RunStatus;
 use App\Exceptions\ActionFailed;
@@ -14,7 +16,6 @@ use App\Models\ScrapeRun;
 use App\Repositories\RunFailsafeRepository;
 use App\Repositories\RunReconcilerRepository;
 use App\Repositories\RunSpawnRepository;
-use App\Runs\RunEvent;
 
 /**
  * Which runs an operator may take up again, and what is written to one before its crawl is launched.
@@ -42,7 +43,7 @@ final readonly class RunReservationService
             if ($isResumable) {
                 $this->runs->markResumable($locked);
             }
-            $this->record($locked, RunEvent::RERUN, [
+            $this->record($locked, RunEvent::Rerun, [
                 'previous_status' => $locked->status,
             ]);
 
@@ -79,7 +80,7 @@ final readonly class RunReservationService
             $pending = $this->checkContinuable($locked);
             $this->runs->reopen($locked);
             $this->reconciler->resetRetryableFailures($locked->id);
-            $this->record($locked, RunEvent::CONTINUED, [
+            $this->record($locked, RunEvent::Continued, [
                 'pending_count' => $pending,
             ]);
 
@@ -106,7 +107,7 @@ final readonly class RunReservationService
         return $this->runs->locked($run, function (ScrapeRun $locked) use ($input): RetryReservation {
             $this->checkRetryable($input, $locked);
             $requeued = $this->runs->requeueFailed($input, $locked);
-            $this->record($locked, RunEvent::RETRY_FAILURES, [
+            $this->record($locked, RunEvent::RetryFailures, [
                 ...$this->appliedFilters($input),
                 'rows_reset' => $requeued,
             ]);
@@ -126,9 +127,9 @@ final readonly class RunReservationService
     /**
      * @param array<string, int|string|null> $payload
      */
-    private function record(ScrapeRun $run, string $event, array $payload): void
+    private function record(ScrapeRun $run, RunEvent $event, array $payload): void
     {
-        $this->events->recordEvent($run->id, $event, $payload, RunEvent::ACTOR_OPERATOR);
+        $this->events->recordEvent($run->id, $event, $payload, RunActor::Operator);
     }
 
     /**

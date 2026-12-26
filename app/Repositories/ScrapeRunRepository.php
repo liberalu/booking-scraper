@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Enums\LifecycleState;
+use App\Enums\RunActor;
+use App\Enums\RunEvent;
 use App\Enums\RunStatus;
 use App\Models\ScrapeRun;
-use App\Runs\RunEvent;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Query\Builder;
@@ -23,12 +24,12 @@ final readonly class ScrapeRunRepository
 
     public function requestStop(ScrapeRun $run): void
     {
-        $this->transition($run, RunStatus::Stopping->value, RunEvent::STOP_REQUESTED, null);
+        $this->transition($run, RunStatus::Stopping->value, RunEvent::StopRequested, null);
     }
 
     public function pause(ScrapeRun $run): void
     {
-        $this->transition($run, RunStatus::Paused->value, RunEvent::PAUSED, [
+        $this->transition($run, RunStatus::Paused->value, RunEvent::Paused, [
             'previous_status' => RunStatus::Running->value,
         ]);
     }
@@ -42,11 +43,11 @@ final readonly class ScrapeRunRepository
             ]);
             $this->failsafe->recordEvent(
                 $run->id,
-                RunEvent::RESUMED,
+                RunEvent::Resumed,
                 [
                     'previous_status' => RunStatus::Paused->value,
                 ],
-                RunEvent::ACTOR_OPERATOR,
+                RunActor::Operator,
             );
         });
     }
@@ -89,7 +90,7 @@ final readonly class ScrapeRunRepository
     private function transition(
         ScrapeRun $run,
         string $status,
-        string $event,
+        RunEvent $event,
         ?array $payload,
     ): void {
         $runId = $run->id;
@@ -97,7 +98,7 @@ final readonly class ScrapeRunRepository
             ScrapeRun::whereKey($runId)->update([
                 'status' => $status,
             ]);
-            $this->failsafe->recordEvent($runId, $event, $payload, RunEvent::ACTOR_OPERATOR);
+            $this->failsafe->recordEvent($runId, $event, $payload, RunActor::Operator);
         });
     }
 

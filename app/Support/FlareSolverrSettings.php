@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-use App\Crawler\FlareSolverr;
-
 /**
  * The [flaresolverr] block of a shop's config.
  */
@@ -22,10 +20,5 @@ final readonly class FlareSolverrSettings
         public float $minDelaySeconds,
         public bool $stopsOnRateLimit,
     ) {
-    }
-
-    public function client(): FlareSolverr
-    {
-        return new FlareSolverr($this->endpoint, $this->maxTimeoutMs, $this->sessionTtlMinutes);
     }
 }

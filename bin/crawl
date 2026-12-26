@@ -732,7 +732,10 @@ printf(
 
 if ($dryRun) {
     $parser = App\Parsers\ParserRegistry::for($shopName);
-    $flareSolverr = $config->flaresolverr()?->client();
+    $flareSolverrSettings = $config->flaresolverr();
+    $flareSolverr = $flareSolverrSettings === null
+        ? null
+        : App\Crawler\FlareSolverr::fromSettings($flareSolverrSettings);
     $client = $dryRunClient();
     $failed = 0;
     foreach (flattenBatches($urlBatches) as $url) {

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Runs\RunEvent;
+use App\Enums\RunActor;
+use App\Enums\RunEvent;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
@@ -25,9 +26,9 @@ final class CrawlerRetryRepository
 
             DB::table('scrape_run_events')->insert([
                 'run_id' => $runId,
-                'event_type' => RunEvent::REQUEST_RETRIED,
+                'event_type' => RunEvent::RequestRetried->value,
                 'created_at' => Date::now('UTC'),
-                'actor' => RunEvent::ACTOR_SYSTEM,
+                'actor' => RunActor::System->value,
                 'payload' => json_encode([
                     'url' => $url,
                     'attempt' => $attempt,

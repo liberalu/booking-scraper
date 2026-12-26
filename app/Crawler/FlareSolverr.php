@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\DTO\FetchedPage;
+use App\Support\FlareSolverrSettings;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use RuntimeException;
@@ -32,6 +33,11 @@ final class FlareSolverr
             'timeout' => ($maxTimeoutMs / 1000) + 30,
             'connect_timeout' => 10,
         ]);
+    }
+
+    public static function fromSettings(FlareSolverrSettings $settings): self
+    {
+        return new self($settings->endpoint, $settings->maxTimeoutMs, $settings->sessionTtlMinutes);
     }
 
     public function get(string $url): FetchedPage

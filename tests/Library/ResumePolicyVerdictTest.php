@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\Enums\RunEvent;
 use App\Runs\ResumePolicy;
-use App\Runs\RunEvent;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -118,7 +118,7 @@ final class ResumePolicyVerdictTest extends TestCase
         foreach ($snapshots as $snapshot) {
             DB::table('scrape_run_events')->insert([
                 'run_id' => $this->runId,
-                'event_type' => RunEvent::RESTARTED,
+                'event_type' => RunEvent::Restarted->value,
                 'payload' => json_encode([
                     'urls_processed_snapshot' => $snapshot,
                 ], JSON_THROW_ON_ERROR),

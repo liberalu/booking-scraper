@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\Contracts\RunLauncher;
+use App\Enums\RunEvent;
 use App\Enums\RunPhase;
 use App\Enums\ScanMode;
 use App\Models\CronJob;
 use App\Repositories\PostPhaseRepository;
-use App\Runs\RunEvent;
 use App\Runs\RunFailsafe;
 use App\Services\MatchService;
 use App\Support\CronSchedule;
@@ -73,7 +73,7 @@ final readonly class PostPhase
         }
 
         try {
-            $this->failsafe->recordEvent($runId, RunEvent::CHAIN_SKIPPED, [
+            $this->failsafe->recordEvent($runId, RunEvent::ChainSkipped, [
                 'parent_reason' => $reason,
                 'cron_job_id' => $cronJobId,
             ]);

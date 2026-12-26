@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Enums\RunActor;
+use App\Enums\RunEvent;
 use App\Enums\RunStatus;
-use App\Runs\RunEvent;
 use PDO;
 use RuntimeException;
 
@@ -46,7 +47,7 @@ final class WatchdogRepository
     {
         return $this->scalarInt(
             'select count(*) from scrape_run_events where run_id = ? and event_type = ?',
-            [$runId, RunEvent::RESTARTED],
+            [$runId, RunEvent::Restarted->value],
         );
     }
 
@@ -66,8 +67,8 @@ final class WatchdogRepository
         );
         $insert->execute([
             $runId,
-            RunEvent::RESTARTED,
-            RunEvent::ACTOR_SYSTEM,
+            RunEvent::Restarted->value,
+            RunActor::System->value,
             json_encode([
                 'reason' => 'stall_timeout',
                 'attempt' => $attempt,

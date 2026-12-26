@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Crawler;
 
 use App\Crawler\RunLifecycle;
+use App\Enums\RunEvent;
 use App\Runs\ResumePolicy;
-use App\Runs\RunEvent;
 use App\Runs\RunFailsafe;
 use App\Runs\RunReconciler;
 use App\Runs\ScanLock;
@@ -93,7 +93,7 @@ final class RunAdoptionTest extends TestCase
         $runId = $this->stalledRun();
 
         foreach ([5, 12, 30] as $snapshot) {
-            new RunFailsafe()->recordEvent($runId, RunEvent::RESTARTED, [
+            new RunFailsafe()->recordEvent($runId, RunEvent::Restarted, [
                 'reason' => 'stall_timeout',
                 'urls_processed_snapshot' => $snapshot,
             ]);

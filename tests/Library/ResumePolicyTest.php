@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\Enums\RunActor;
+use App\Enums\RunEvent;
 use App\Models\Shop;
 use App\Runs\ResumePolicy;
-use App\Runs\RunEvent;
 use App\Runs\RunFailsafe;
 use App\Support\Database;
 use Illuminate\Database\Capsule\Manager as Capsule;
@@ -264,9 +265,9 @@ final class ResumePolicyTest extends TestCase
     {
         DB::table('scrape_run_events')->insert([
             'run_id' => $runId,
-            'event_type' => RunEvent::RESTARTED,
+            'event_type' => RunEvent::Restarted->value,
             'created_at' => Date::now('UTC'),
-            'actor' => RunEvent::ACTOR_SYSTEM,
+            'actor' => RunActor::System->value,
             'payload' => json_encode(
                 $snapshot === null ? [] : [
                     'urls_processed_snapshot' => $snapshot,

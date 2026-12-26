@@ -6,8 +6,8 @@ namespace App\Crawler\Discovery;
 
 use App\Crawler\CrawlerContext;
 use App\Enums\CrawlerIssueType;
+use App\Enums\RunEvent;
 use App\Parsers\PricedByListing;
-use App\Runs\RunEvent;
 use App\Runs\RunFailsafe;
 use Generator;
 use RoachPHP\Http\Request;
@@ -141,7 +141,7 @@ final class GraphQlDiscoverer implements Discoverer
         }
 
         try {
-            new RunFailsafe()->recordEvent($this->options->runId, RunEvent::SUBDIVIDED, [
+            new RunFailsafe()->recordEvent($this->options->runId, RunEvent::Subdivided, [
                 'outcome' => $outcome,
                 'page' => $page,
                 'page_size' => $pageSize,

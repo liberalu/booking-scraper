@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\Enums\RunActor;
+use App\Enums\RunEvent;
 use App\Models\Shop;
 use App\Repositories\RunFailsafeRepository;
-use App\Runs\RunEvent;
 use App\Runs\RunFailsafe;
 use App\Schema\Migrator;
 use App\Support\Database;
@@ -138,7 +139,7 @@ final class RunFailsafeRepositoryTest extends TestCase
             $runId = DB::scalar(self::INSERT_RUN, [$shopId, 'running']);
             self::assertIsInt($runId);
 
-            new RunFailsafeRepository()->recordEvent($runId, RunEvent::PAUSED, $payload, RunEvent::ACTOR_OPERATOR);
+            new RunFailsafeRepository()->recordEvent($runId, RunEvent::Paused, $payload, RunActor::Operator);
 
             self::assertEquals([(object) [
                 'event_type' => 'paused',

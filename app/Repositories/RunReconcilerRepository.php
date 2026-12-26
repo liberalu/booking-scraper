@@ -6,7 +6,7 @@ namespace App\Repositories;
 
 use App\Enums\RunStatus;
 use App\Enums\UrlItemStatus;
-use App\Runs\FailureReason;
+use App\Support\FailureReason;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 

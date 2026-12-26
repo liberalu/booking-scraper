@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Crawler;
 
-use App\Runs\RunEvent;
+use App\Enums\RunEvent;
 use App\Runs\RunReconciler;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
@@ -78,7 +78,7 @@ final class RunReconcilerTest extends TestCase
 
         $event = DB::table('scrape_run_events')
             ->where('run_id', $runId)
-            ->where('event_type', RunEvent::FAILED)
+            ->where('event_type', RunEvent::Failed->value)
             ->sole();
         self::assertStringContainsString('orphan_on_boot', Typed::string($event->payload));
     }

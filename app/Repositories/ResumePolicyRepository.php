@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\DTO\ReadModel\ResumableRun;
+use App\Enums\RunEvent;
 use App\Enums\RunStatus;
 use App\Enums\UrlItemStatus;
-use App\Runs\RunEvent;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -19,7 +19,7 @@ final class ResumePolicyRepository
     {
         return DB::table('scrape_run_events')
             ->where('run_id', $runId)
-            ->where('event_type', RunEvent::RESTARTED)
+            ->where('event_type', RunEvent::Restarted->value)
             ->count();
     }
 
@@ -27,7 +27,7 @@ final class ResumePolicyRepository
     {
         $events = DB::table('scrape_run_events')
             ->where('run_id', $runId)
-            ->where('event_type', RunEvent::RESTARTED)
+            ->where('event_type', RunEvent::Restarted->value)
             ->orderByDesc('id')
             ->limit(self::MAX_LOOKBACK)
             ->pluck('payload')

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Runs;
 
+use App\Enums\RunActor;
+use App\Enums\RunEvent;
 use App\Repositories\RunFailsafeRepository;
 
 final readonly class RunFailsafe
@@ -34,10 +36,10 @@ final readonly class RunFailsafe
      */
     public function recordEvent(
         int $runId,
-        string $eventType,
+        RunEvent $event,
         ?array $payload = null,
-        string $actor = RunEvent::ACTOR_SYSTEM,
+        RunActor $actor = RunActor::System,
     ): void {
-        $this->repository->recordEvent($runId, $eventType, $payload, $actor);
+        $this->repository->recordEvent($runId, $event, $payload, $actor);
     }
 }

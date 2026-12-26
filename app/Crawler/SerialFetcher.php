@@ -27,7 +27,7 @@ final class SerialFetcher
     ) {
         $settings = $config->flaresolverr()
             ?? throw new RuntimeException("shop {$config->name} has no [flaresolverr] block");
-        $this->flareSolverr = $flareSolverr ?? $settings->client();
+        $this->flareSolverr = $flareSolverr ?? FlareSolverr::fromSettings($settings);
         $this->pause = (int) (max($config->downloadDelay(), $settings->minDelaySeconds) * self::MICROSECONDS);
     }
 

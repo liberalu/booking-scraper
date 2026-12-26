@@ -16,12 +16,16 @@ final class ArchitectureTest
 {
     private const string APP = 'App';
     private const string CONTROLLERS = 'App\Http\Controllers';
+    private const string CRAWLER = 'App\Crawler';
     private const string DTO = 'App\DTO';
+    private const string ENUMS = 'App\Enums';
     private const string HTTP = 'App\Http';
     private const string MODELS = 'App\Models';
     private const string PROVIDERS = 'App\Providers';
     private const string REPOSITORIES = 'App\Repositories';
+    private const string RUNS = 'App\Runs';
     private const string SERVICES = 'App\Services';
+    private const string SUPPORT = 'App\Support';
     private const string FRAMEWORK_HTTP = 'Illuminate\Http';
 
     #[TestRule]
@@ -134,5 +138,50 @@ final class ArchitectureTest
             ->dependOn()
             ->classes(Selector::classname(DB::class))
             ->because('transactions and raw queries start in a repository');
+    }
+
+    #[TestRule]
+    public function enumsLiveInOneNamespace(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace(self::APP))
+            ->excluding(Selector::inNamespace(self::ENUMS))
+            ->shouldNot()
+            ->beEnum()
+            ->because('every enum belongs in App\Enums');
+    }
+
+    #[TestRule]
+    public function enumsDependOnNothing(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace(self::ENUMS))
+            ->shouldNot()
+            ->dependOn()
+            ->classes(Selector::inNamespace(self::APP))
+            ->excluding(Selector::inNamespace(self::ENUMS))
+            ->because('every layer uses the enums, so they cannot use a layer');
+    }
+
+    #[TestRule]
+    public function repositoriesDoNotUseTheRunLayer(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace(self::REPOSITORIES))
+            ->shouldNot()
+            ->dependOn()
+            ->classes(Selector::inNamespace(self::RUNS))
+            ->because('App\Runs is built on the repositories');
+    }
+
+    #[TestRule]
+    public function supportDoesNotUseTheCrawler(): Rule
+    {
+        return PHPat::rule()
+            ->classes(Selector::inNamespace(self::SUPPORT))
+            ->shouldNot()
+            ->dependOn()
+            ->classes(Selector::inNamespace(self::CRAWLER))
+            ->because('the crawler is built on the helpers');
     }
 }

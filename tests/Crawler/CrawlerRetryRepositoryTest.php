@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Crawler;
 
+use App\Enums\RunEvent;
 use App\Repositories\CrawlerRetryRepository;
-use App\Runs\RunEvent;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +66,7 @@ final class CrawlerRetryRepositoryTest extends TestCase
         );
         $event = DB::table('scrape_run_events')
             ->where('run_id', $runId)
-            ->where('event_type', RunEvent::REQUEST_RETRIED)
+            ->where('event_type', RunEvent::RequestRetried->value)
             ->sole();
         self::assertSame(503, Typed::json(Typed::string($event->payload))['http_status']);
     }
