@@ -111,7 +111,7 @@ final class ConfigFilesTest extends TestCase
     public function testAShopWithoutAFileIsRefused(): void
     {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("Shop config not found: {$this->dir}/shops/nowhere.toml");
+        $this->expectExceptionMessageIsOrContains("Shop config not found: {$this->dir}/shops/nowhere.toml");
         Config::forShop('nowhere', $this->dir);
     }
 
@@ -170,7 +170,7 @@ final class ConfigFilesTest extends TestCase
         $this->shopFile("[scraping]\nmax_retries = {$value}\n");
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("Setting 'max_retries' must be an integer.");
+        $this->expectExceptionMessageIsOrContains("Setting 'max_retries' must be an integer.");
         Config::forShop('corner', $this->dir)->maxRetries();
     }
 
@@ -208,7 +208,7 @@ final class ConfigFilesTest extends TestCase
         $this->shopFile("[scraping]\ndownload_delay = {$written}\n");
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("Setting 'download_delay' must be numeric.");
+        $this->expectExceptionMessageIsOrContains("Setting 'download_delay' must be numeric.");
         Config::forShop('corner', $this->dir)->downloadDelay();
     }
 
@@ -227,7 +227,7 @@ final class ConfigFilesTest extends TestCase
         $this->shopFile($block);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('[shop].base_url missing for corner');
+        $this->expectExceptionMessageIsOrContains('[shop].base_url missing for corner');
         Config::forShop('corner', $this->dir)->baseUrl();
     }
 

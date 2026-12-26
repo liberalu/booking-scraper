@@ -20,7 +20,7 @@ final class CronTimetable
     public static function next(string $expression, Carbon $after): ?Carbon
     {
         try {
-            return Date::instance((new CronExpression($expression))->getNextRunDate($after))->utc();
+            return Date::instance(new CronExpression($expression)->getNextRunDate($after))->utc();
         } catch (Throwable) {
             return null;
         }

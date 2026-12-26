@@ -65,7 +65,7 @@ final class MigratorTest extends TestCase
         $this->migration($name, 'SELECT 1;');
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("Migration filename must be NNNN_lower_snake.sql, got: {$name}.sql");
+        $this->expectExceptionMessageIsOrContains("Migration filename must be NNNN_lower_snake.sql, got: {$name}.sql");
         $this->migrator()->available();
     }
 
@@ -123,7 +123,7 @@ final class MigratorTest extends TestCase
         $this->pdo->exec('INSERT INTO ' . Migrator::LEDGER . " VALUES ({$values})");
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('The migration ledger contains an invalid row.');
+        $this->expectExceptionMessageIsOrContains('The migration ledger contains an invalid row.');
         $this->migrator()->applied();
     }
 
@@ -142,7 +142,7 @@ final class MigratorTest extends TestCase
         $this->pdo->exec('CREATE TABLE public.alembic_version (version_num varchar(32))');
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageIsOrContains(
             'Refusing to migrate: this database has an alembic_version table and no PHP ledger, so Alembic '
             . 'owns its schema. Transferring ownership of an existing catalogue is a separate, deliberate '
             . 'step — pass --adopt to do it anyway.',

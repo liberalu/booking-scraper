@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Override;
 
 /**
  * @property int $id
@@ -69,6 +70,7 @@ final class ShopBook extends Model
 
     public const array TIMESTAMP_DEFAULTS = ['first_seen_at', 'last_seen_at'];
 
+    #[Override]
     protected $attributes = [
         'in_stock' => true,
         'is_active' => true,

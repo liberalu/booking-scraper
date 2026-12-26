@@ -58,7 +58,7 @@ final class RunLaunchRequestTest extends TestCase
         ?int $adoptRunId = null,
     ): void {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage($message);
+        $this->expectExceptionMessageIsOrContains($message);
 
         new RunLaunchRequest(
             $phase,

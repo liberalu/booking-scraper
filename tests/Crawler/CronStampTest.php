@@ -47,7 +47,7 @@ final class CronStampTest extends TestCase
         $rescrape = $this->job('scan', null);
         $discover = $this->job('discover', 'sitemap');
 
-        (new RunLifecycleRepository())->stampCronJob($this->shopId, 'scan', null);
+        new RunLifecycleRepository()->stampCronJob($this->shopId, 'scan', null);
 
         self::assertNotNull(DB::table('cron_jobs')->where('id', $delta)->value('last_run_at'));
         self::assertNotNull(DB::table('cron_jobs')->where('id', $rescrape)->value('last_run_at'));
@@ -59,7 +59,7 @@ final class CronStampTest extends TestCase
         $sitemap = $this->job('discover', 'sitemap');
         $categories = $this->job('discover', 'categories');
 
-        (new RunLifecycleRepository())->stampCronJob($this->shopId, 'discover', 'sitemap');
+        new RunLifecycleRepository()->stampCronJob($this->shopId, 'discover', 'sitemap');
 
         self::assertNotNull(DB::table('cron_jobs')->where('id', $sitemap)->value('last_run_at'));
         self::assertNull(DB::table('cron_jobs')->where('id', $categories)->value('last_run_at'));

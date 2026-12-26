@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Override;
 
 /**
  * @property int $id
@@ -48,6 +49,7 @@ final class ScrapeRun extends Model
 
     public const array TIMESTAMP_DEFAULTS = ['started_at'];
 
+    #[Override]
     protected $attributes = [
         'urls_processed' => 0,
         'items_added' => 0,

@@ -84,7 +84,7 @@ final class CanonicalScanTest extends TestCase
 
     public function testTheWorkTheEditionAndEveryLanguageAreStored(): void
     {
-        $id = (new CanonicalBookUpsertService())->upsert([
+        $id = new CanonicalBookUpsertService()->upsert([
             'title' => 'Eragonas',
             'libis_code' => 'TEST-WORK-1',
             'languages' => ['prancūzų', 'anglų'],
@@ -124,7 +124,7 @@ final class CanonicalScanTest extends TestCase
     {
         $context = new CrawlerContext();
         $context->bind(new Persister(), $this->shopId, $this->runId);
-        (new PersistItemProcessor($context))->processItem(new Item([
+        new PersistItemProcessor($context)->processItem(new Item([
             'kind' => 'canonical',
             'url' => self::URL,
             'parsed' => [

@@ -39,7 +39,7 @@ final class CrawlerPersistenceRepositoryTest extends TestCase
     {
         $result = $this->upsert([]);
 
-        self::assertTrue((new CrawlerPersistenceRepository())->appendPrice($result, [
+        self::assertTrue(new CrawlerPersistenceRepository()->appendPrice($result, [
             'price' => '9.99',
             'in_stock' => $inStock,
         ], null));
@@ -71,7 +71,7 @@ final class CrawlerPersistenceRepositoryTest extends TestCase
             'publisher' => 'Baltos lankos',
         ], 'Renamed');
 
-        (new CrawlerPersistenceRepository())->recordChanges($result, null);
+        new CrawlerPersistenceRepository()->recordChanges($result, null);
 
         $bookId = $result->shopBook->id;
         self::assertSame([
@@ -88,7 +88,7 @@ final class CrawlerPersistenceRepositoryTest extends TestCase
     {
         $result = $this->upsert([]);
 
-        (new CrawlerPersistenceRepository())->recordChanges($result, null);
+        new CrawlerPersistenceRepository()->recordChanges($result, null);
 
         self::assertFalse(DB::table('shop_book_changes')->where('shop_book_id', $result->shopBook->id)->exists());
         self::assertFalse(DB::table('shop_book_field_updates')->where('shop_book_id', $result->shopBook->id)->exists());
@@ -99,6 +99,6 @@ final class CrawlerPersistenceRepositoryTest extends TestCase
      */
     private function upsert(array $data, string $title = 'Original'): UpsertResult
     {
-        return (new ShopBookUpsertService())->upsert($this->shopId, 'https://persistence-test.test/a', $title, $data);
+        return new ShopBookUpsertService()->upsert($this->shopId, 'https://persistence-test.test/a', $title, $data);
     }
 }

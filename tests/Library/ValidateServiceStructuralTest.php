@@ -68,6 +68,6 @@ final class ValidateServiceStructuralTest extends TestCase
      */
     private function source(string $class): string
     {
-        return (string) file_get_contents((string) (new ReflectionClass($class))->getFileName());
+        return (string) file_get_contents((string) new ReflectionClass($class)->getFileName());
     }
 }

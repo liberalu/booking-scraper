@@ -416,7 +416,7 @@ final class DiscoverEmitTest extends TestCase
     private function emit(array $products): array
     {
         $out = [];
-        foreach ((new ListingPage($this->options(), new CrawlerContext()))->emit(ParsedListing::of($products)->products) as $result) {
+        foreach (new ListingPage($this->options(), new CrawlerContext())->emit(ParsedListing::of($products)->products) as $result) {
             $value = $result->value();
             if ($value instanceof ItemInterface) {
                 $out[] = Typed::map($value->all());

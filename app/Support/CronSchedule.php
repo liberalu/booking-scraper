@@ -75,7 +75,7 @@ final class CronSchedule
         }
 
         $utc = $now->setTimezone(new DateTimeZone('UTC'));
-        $previous = (new CronExpression($expression))
+        $previous = new CronExpression($expression)
             ->getPreviousRunDate($utc, allowCurrentDate: true);
 
         return DateTimeImmutable::createFromInterface($previous)

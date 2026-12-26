@@ -32,7 +32,7 @@ final class BookDetailLibraryFieldsTest extends TestCase
         DB::beginTransaction();
 
         try {
-            $id = (new CanonicalBookUpsertService())->upsert([
+            $id = new CanonicalBookUpsertService()->upsert([
                 'title' => 'Eragonas',
                 'libis_code' => 'TEST-DETAIL-1',
                 'languages' => ['prancūzų', 'anglų'],

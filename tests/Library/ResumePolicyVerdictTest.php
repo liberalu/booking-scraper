@@ -83,7 +83,7 @@ final class ResumePolicyVerdictTest extends TestCase
                 'attempt' => $attempt,
                 'reason' => $reason,
             ],
-            (new ResumePolicy($maxAttempts))->evaluate($this->runId),
+            new ResumePolicy($maxAttempts)->evaluate($this->runId),
         );
     }
 
@@ -107,7 +107,7 @@ final class ResumePolicyVerdictTest extends TestCase
     {
         $this->restarts($snapshots);
 
-        self::assertSame($expected, (new ResumePolicy(10))->consecutiveZeroProgress($this->runId));
+        self::assertSame($expected, new ResumePolicy(10)->consecutiveZeroProgress($this->runId));
     }
 
     /**

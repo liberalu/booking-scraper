@@ -65,6 +65,6 @@ final readonly class RecordingClient implements ClientInterface
         }
         $class = $previous ?? $exception;
 
-        return (new ReflectionClass($class))->getShortName();
+        return new ReflectionClass($class)->getShortName();
     }
 }

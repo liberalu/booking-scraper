@@ -32,7 +32,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
     public static function parseCategoryPage(string $content): ParsedListing
     {
-        $links = (new Crawler($content))->filter('.content-view-children p.pavadinimas a');
+        $links = new Crawler($content)->filter('.content-view-children p.pavadinimas a');
 
         return ParsedListing::of($links->each(static fn (Crawler $link): array => [
             'url' => self::BASE_URL . $link->attr('href'),
@@ -44,7 +44,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
     public static function parseProductPage(string $content): ParsedProduct
     {
-        $book = (new Crawler($content))->filter('.knyga');
+        $book = new Crawler($content)->filter('.knyga');
         // "romanas / 2007 m. / ISBN 978-… / 144 psl. / minkštais viršeliais / iš rusų kalbos vertė X"
         $specs = self::text($book->filter('p.duomenys')) ?? '';
         $parts = array_map(trim(...), explode('/', $specs));

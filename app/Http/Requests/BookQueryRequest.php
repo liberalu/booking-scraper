@@ -34,7 +34,7 @@ final class BookQueryRequest extends ApiFormRequest
 
         return new BookQueryInput(
             page: max(1, $this->integer('page', 1)),
-            perPage: max(1, min($this->integer('per_page', 50), 200)),
+            perPage: clamp($this->integer('per_page', 50), 1, 200),
             year: $this->filled('year') ? $this->integer('year') : null,
             shopCountMin: $this->filled('shop_count_min')
                 ? $this->integer('shop_count_min')

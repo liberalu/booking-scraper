@@ -28,7 +28,7 @@ final readonly class RunUrlService
     public function index(RunQueryInput $input, ScrapeRun $run): RunUrlList
     {
         $page = max(1, $input->page ?? 1);
-        $perPage = max(1, min($input->perPage ?? self::DEFAULT_PER_PAGE, self::MAX_PER_PAGE));
+        $perPage = clamp($input->perPage ?? self::DEFAULT_PER_PAGE, 1, self::MAX_PER_PAGE);
         $sort = $input->sort ?? self::DEFAULT_SORT;
         $order = SortDirection::fromInput($input->order);
         $breakdown = $this->urls->breakdown($run);

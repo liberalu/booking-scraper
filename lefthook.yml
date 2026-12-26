@@ -3,7 +3,7 @@ pre-commit:
   commands:
     ecs:
       glob: '*.php'
-      run: ${PHP:-/opt/homebrew/opt/php@8.4/bin/php} vendor/bin/ecs check --fix {staged_files}
+      run: ${PHP:-/opt/homebrew/opt/php@8.6/bin/php} vendor/bin/ecs check --fix {staged_files}
       stage_fixed: true
     prettier:
       glob: '{public/static/hifi/*,bin/build-frontend.mjs,eslint.config.js,package.json}'
@@ -16,6 +16,6 @@ pre-commit:
 pre-push:
   commands:
     phpstan:
-      run: ${PHP:-/opt/homebrew/opt/php@8.4/bin/php} vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+      run: ${PHP:-/opt/homebrew/opt/php@8.6/bin/php} vendor/bin/phpstan analyse --no-progress --memory-limit=1G
     rector:
-      run: ${PHP:-/opt/homebrew/opt/php@8.4/bin/php} vendor/bin/rector process --dry-run --no-progress-bar
+      run: ${PHP:-/opt/homebrew/opt/php@8.6/bin/php} vendor/bin/rector process --dry-run --no-progress-bar

@@ -66,7 +66,7 @@ final class IssueBuffer
         $issues = $this->drain();
 
         try {
-            (new ValidationIssueRepository(Database::manager()))->upsert($issues, $shopId, $runId);
+            new ValidationIssueRepository(Database::manager())->upsert($issues, $shopId, $runId);
 
             return count($issues);
         } catch (Throwable $throwable) {

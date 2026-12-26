@@ -177,7 +177,7 @@ final class CrawlSpawner implements RunLauncher
     private function logPath(string $role, string $shop): string
     {
 
-        $stamp = (new DateTimeImmutable('now', new DateTimeZone('UTC')))
+        $stamp = new DateTimeImmutable('now', new DateTimeZone('UTC'))
             ->format('Ymd-Hisu');
 
         return sprintf(
@@ -260,7 +260,7 @@ final class CrawlSpawner implements RunLauncher
         if (is_string($configured) && $configured !== '' && is_executable($configured)) {
             return $configured;
         }
-        foreach (['/opt/homebrew/opt/php@8.4/bin/php', PHP_BINARY] as $candidate) {
+        foreach (['/opt/homebrew/opt/php@8.6/bin/php', PHP_BINARY] as $candidate) {
             if (is_executable($candidate)) {
                 return $candidate;
             }

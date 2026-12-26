@@ -28,7 +28,7 @@ final readonly class RunListService
         $page = $this->runs->page(
             $input,
             page: max(1, $input->page ?? 1),
-            perPage: max(1, min($input->perPage ?? self::DEFAULT_PER_PAGE, self::MAX_PER_PAGE)),
+            perPage: clamp($input->perPage ?? self::DEFAULT_PER_PAGE, 1, self::MAX_PER_PAGE),
         );
         $runIds = array_map(static fn (ScrapeRun $run): int => $run->id, $page->items);
         $runs = $this->summaries->summarize(

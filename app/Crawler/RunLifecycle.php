@@ -94,7 +94,7 @@ final class RunLifecycle
         $lifecycle->run = $run;
 
         $lifecycle->baseline = [
-            'processed' => (new CrawlerQueueRepository())->doneCount($runId),
+            'processed' => new CrawlerQueueRepository()->doneCount($runId),
             'added' => $run->items_added,
             'updated' => $run->items_updated,
             'failed' => $run->error_count,

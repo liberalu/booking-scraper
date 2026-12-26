@@ -77,8 +77,7 @@ shell for a crawl started by hand.
 
 ## Quick start
 
-Requires PHP 8.4 (roach-php caps there — Homebrew's default `php` is 8.5, so
-the Makefile pins `/opt/homebrew/opt/php@8.4/bin/php`), composer, and Docker.
+Requires PHP 8.6 (the Makefile pins `/opt/homebrew/opt/php@8.6/bin/php`), composer, and Docker.
 
 ```bash
 make install                                        # install PHP dependencies

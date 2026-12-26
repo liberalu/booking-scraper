@@ -142,7 +142,7 @@ final class GraphQlDiscoverer implements Discoverer
         }
 
         try {
-            (new RunFailsafe())->recordEvent($this->options->runId, RunEvent::SUBDIVIDED, [
+            new RunFailsafe()->recordEvent($this->options->runId, RunEvent::SUBDIVIDED, [
                 'outcome' => $outcome,
                 'page' => $page,
                 'page_size' => $pageSize,

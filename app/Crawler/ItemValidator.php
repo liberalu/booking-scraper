@@ -79,7 +79,7 @@ final class ItemValidator
         self::checkContentQuality($parsed, $url, $issues);
         self::checkFormatConsistency($parsed, $url, $issues);
         if ($attributeSchema !== null) {
-            (new AttributeValidator($attributeSchema, $issues))->check($parsed['properties'] ?? null, $url);
+            new AttributeValidator($attributeSchema, $issues)->check($parsed['properties'] ?? null, $url);
         }
 
         return new ValidatedItem($parsed);

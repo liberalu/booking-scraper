@@ -38,9 +38,9 @@ final class PersisterValidationTest extends TestCase
     public function testAPageWithoutAUsableTitleIsRejected(mixed $title): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Parsed page for https://persister-validation.test/a has no title');
+        $this->expectExceptionMessageIsOrContains('Parsed page for https://persister-validation.test/a has no title');
 
-        (new Persister())->persist($this->shopId, 'https://persister-validation.test/a', [
+        new Persister()->persist($this->shopId, 'https://persister-validation.test/a', [
             'title' => $title,
             'price' => '5.00',
         ]);
@@ -57,7 +57,7 @@ final class PersisterValidationTest extends TestCase
 
     public function testTheTitleIsStoredTrimmed(): void
     {
-        ['result' => $result] = (new Persister())->persist($this->shopId, 'https://persister-validation.test/a', [
+        ['result' => $result] = new Persister()->persist($this->shopId, 'https://persister-validation.test/a', [
             'title' => "  Altorių šešėly \n",
             'price' => '5.00',
         ]);

@@ -14,6 +14,7 @@ use App\Crawler\Discovery\LupaSearchDiscoverer;
 use App\Crawler\Discovery\SitemapDiscoverer;
 use App\Discovery\DiscoveryStrategy;
 use Generator;
+use Override;
 use RoachPHP\Extensions\LoggerExtension;
 use RoachPHP\Extensions\StatsCollectorExtension;
 use RoachPHP\Http\Response;
@@ -25,12 +26,16 @@ use RoachPHP\Spider\ParseResult;
  */
 final class DiscoverSpider extends BasicSpider
 {
+    #[Override]
     public array $itemProcessors = [PersistItemProcessor::class];
+
+    #[Override]
     public array $extensions = [
         LoggerExtension::class,
         StatsCollectorExtension::class,
         ActivityExtension::class,
     ];
+
     private ?DiscoverOptions $options = null;
     private ?Discoverer $discoverer = null;
 

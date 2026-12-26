@@ -66,7 +66,7 @@ final class ValidateServiceAutoHealOrderTest extends TestCase
 
         $database = Database::manager();
         $books = new ValidationRepository(new ValidationIssueRepository($database), $database);
-        $counters = (new ValidateService($books, new ValidationChecks($books)))->run($this->shopId, $runId);
+        $counters = new ValidateService($books, new ValidationChecks($books))->run($this->shopId, $runId);
 
         self::assertArrayNotHasKey('isbn_duplicate', $counters);
         self::assertFalse((bool) DB::table('shop_books')->where('id', $ghost)->value('is_active'));

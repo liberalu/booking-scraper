@@ -28,14 +28,14 @@ final class ShopSettings
     {
         $value = self::float($shop, 'download_delay', $fromToml);
 
-        return max(self::DELAY_MIN, min(self::DELAY_MAX, $value));
+        return clamp($value, self::DELAY_MIN, self::DELAY_MAX);
     }
 
     public static function concurrency(string $shop, int $fromToml): int
     {
         $value = (int) self::float($shop, 'concurrent_requests_per_domain', (float) $fromToml);
 
-        return max(self::CONCURRENCY_MIN, min(self::CONCURRENCY_MAX, $value));
+        return clamp($value, self::CONCURRENCY_MIN, self::CONCURRENCY_MAX);
     }
 
     private static function float(string $shop, string $key, float $default): float
@@ -69,7 +69,7 @@ final class ShopSettings
         }
 
         try {
-            $resolved = (new ShopSettingsRepository())->forShop($shop);
+            $resolved = new ShopSettingsRepository()->forShop($shop);
         } catch (Throwable $throwable) {
 
             fwrite(STDERR, "  could not read shop_settings: {$throwable->getMessage()}\n");

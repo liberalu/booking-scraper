@@ -127,7 +127,7 @@ final class SchemaMigratorTest extends TestCase
 
     public function testTheCheckedInMigrationsAreOrdered(): void
     {
-        $shipped = array_keys((new Migrator($this->target(), Migrator::defaultDir()))->available());
+        $shipped = array_keys(new Migrator($this->target(), Migrator::defaultDir())->available());
 
         self::assertSame([
             '0001_baseline',

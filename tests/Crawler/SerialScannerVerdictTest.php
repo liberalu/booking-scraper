@@ -75,11 +75,11 @@ final class SerialScannerVerdictTest extends TestCase
         ]);
         $body = (string) file_get_contents(__DIR__ . '/../fixtures/humanitas/product_without_book_info.html');
 
-        $tally = (new SerialScanner(
+        $tally = new SerialScanner(
             Config::forShop('humanitas', $this->configDir),
             $this->crawler($shopId),
             $this->flareSolverrServing($body),
-        ))->run([$url]);
+        )->run([$url]);
 
         self::assertSame(1, $tally['non_product']);
         self::assertSame(0, $tally['failed']);
@@ -98,11 +98,11 @@ final class SerialScannerVerdictTest extends TestCase
             'base_url' => 'https://www.humanitas.lt',
         ], 'id');
 
-        $tally = (new SerialScanner(
+        $tally = new SerialScanner(
             Config::forShop('humanitas', $this->configDir),
             $this->crawler($shopId),
             $this->flareSolverrServing('<html><body><div class="book-info"></div></body></html>'),
-        ))->run(['https://www.humanitas.lt/produktas/untitled']);
+        )->run(['https://www.humanitas.lt/produktas/untitled']);
 
         self::assertSame(1, $tally['non_product']);
         self::assertSame(0, $tally['failed'], 'a page that parsed but is not a book used to be counted as a failure');

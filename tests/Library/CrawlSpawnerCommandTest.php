@@ -50,7 +50,7 @@ final class CrawlSpawnerCommandTest extends TestCase
     public function testNamesTheMissingEntryPoint(string $binDirectory, string $artisan): void
     {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("Run entry point not found at {$artisan}");
+        $this->expectExceptionMessageIsOrContains("Run entry point not found at {$artisan}");
         CrawlSpawner::buildCommand(new RunLaunchRequest(RunPhase::Validate, 'vaga'), 'php', $binDirectory);
     }
 

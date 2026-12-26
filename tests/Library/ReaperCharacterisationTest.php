@@ -79,7 +79,7 @@ final class ReaperCharacterisationTest extends TestCase
                 );
             }
 
-            (new Reaper())->sweep();
+            new Reaper()->sweep();
 
             $actual = $this->outcome($marker, $shopId);
             self::assertCount(count($expected), $actual);
@@ -145,7 +145,7 @@ final class ReaperCharacterisationTest extends TestCase
                 'error_count' => 0,
             ], 'id');
 
-            (new Reaper())->sweep();
+            new Reaper()->sweep();
 
             self::assertFalse((bool) DB::table('scrape_runs')
                 ->where('id', $runId)

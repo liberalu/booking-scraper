@@ -51,7 +51,7 @@ final class RunReconcilerTest extends TestCase
     {
         $runId = $this->makeRun('running');
 
-        $orphans = (new RunReconciler())->markOrphansFailed();
+        $orphans = new RunReconciler()->markOrphansFailed();
 
         self::assertSame([[
             'id' => $runId,
@@ -74,7 +74,7 @@ final class RunReconcilerTest extends TestCase
 
         $runId = $this->makeRun('running');
 
-        (new RunReconciler())->markOrphansFailed();
+        new RunReconciler()->markOrphansFailed();
 
         $event = DB::table('scrape_run_events')
             ->where('run_id', $runId)
@@ -91,7 +91,7 @@ final class RunReconcilerTest extends TestCase
             $ids[$status] = $this->makeRun($status);
         }
 
-        self::assertSame([], (new RunReconciler())->markOrphansFailed());
+        self::assertSame([], new RunReconciler()->markOrphansFailed());
 
         foreach ($ids as $status => $id) {
             self::assertSame(
@@ -103,7 +103,7 @@ final class RunReconcilerTest extends TestCase
 
     public function testReconcilingWithNoOrphansIsANoOp(): void
     {
-        self::assertSame([], (new RunReconciler())->markOrphansFailed());
+        self::assertSame([], new RunReconciler()->markOrphansFailed());
     }
 
     private function makeRun(string $status): int

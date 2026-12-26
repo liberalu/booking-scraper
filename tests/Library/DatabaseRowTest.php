@@ -39,7 +39,7 @@ final class DatabaseRowTest extends TestCase
     public function testNullableStringRejectsABoolean(): void
     {
         $this->expectException(UnexpectedValueException::class);
-        $this->expectExceptionMessage('Database column v must contain string or null.');
+        $this->expectExceptionMessageIsOrContains('Database column v must contain string or null.');
 
         $this->row(true)->nullableString('v');
     }

@@ -66,7 +66,7 @@ final readonly class IssueReadService
                 sortBy: $input->sortBy ?? '',
                 order: SortDirection::fromInput($input->order),
                 page: max(1, $input->page ?? 1),
-                perPage: max(1, min($input->perPage ?? self::DEFAULT_PER_PAGE, self::MAX_PER_PAGE)),
+                perPage: clamp($input->perPage ?? self::DEFAULT_PER_PAGE, 1, self::MAX_PER_PAGE),
             ),
             counts: $this->issues->countByState($filter),
             kind: $filter->kind,

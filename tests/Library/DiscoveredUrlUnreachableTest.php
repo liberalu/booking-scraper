@@ -170,7 +170,7 @@ final class DiscoveredUrlUnreachableTest extends TestCase
             'lifecycle_state' => 'new',
         ]);
 
-        $row = (new DiscoveredUrlService())->linkToShopBook($this->shopId, $url, $bookId);
+        $row = new DiscoveredUrlService()->linkToShopBook($this->shopId, $url, $bookId);
 
         self::assertNotNull($row->last_checked_at);
         self::assertSame(200, $row->last_http_status);

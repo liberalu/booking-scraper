@@ -71,6 +71,14 @@ final class SchemaNormalizeTest extends TestCase
         self::assertSame('CREATE TABLE public.t (id integer);', $this->normalize($dump));
     }
 
+    public function testTheServersColumnStampsAreDroppedButRealOptionsStay(): void
+    {
+        $stamp = "ALTER TABLE ONLY public.t ALTER COLUMN id SET (pg_attver=26710560);\n";
+        $option = 'ALTER TABLE ONLY public.t ALTER COLUMN id SET (n_distinct=5);';
+
+        self::assertSame($option, $this->normalize($stamp . $stamp . $option));
+    }
+
     public function testADumpThatCannotBeNormalisedIsAnError(): void
     {
         $limit = ini_set('pcre.backtrack_limit', '1');
@@ -79,7 +87,7 @@ final class SchemaNormalizeTest extends TestCase
         self::assertIsString($jit);
 
         try {
-            $this->expectExceptionMessage('Could not normalise the schema dump: Backtrack limit exhausted');
+            $this->expectExceptionMessageIsOrContains('Could not normalise the schema dump: Backtrack limit exhausted');
             SchemaDump::normalize(self::AS_EMITTED);
         } finally {
             ini_set('pcre.backtrack_limit', $limit);

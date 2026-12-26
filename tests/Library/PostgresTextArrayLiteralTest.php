@@ -42,7 +42,7 @@ final class PostgresTextArrayLiteralTest extends TestCase
     #[DataProvider('storedValues')]
     public function testSetEncodesForPostgres(array|string|null $value, ?string $expected): void
     {
-        self::assertSame($expected, (new PostgresTextArray())->set(new ShopBook(), 'categories', $value, []));
+        self::assertSame($expected, new PostgresTextArray()->set(new ShopBook(), 'categories', $value, []));
     }
 
     /**

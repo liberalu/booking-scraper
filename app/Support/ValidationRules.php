@@ -144,7 +144,7 @@ final class ValidationRules
 
         $folded = self::foldAscii(implode(' | ', $categories));
 
-        return array_any(self::NON_BOOK_CATEGORY_KEYWORDS, fn ($keyword): bool => str_contains($folded, $keyword));
+        return array_any(self::NON_BOOK_CATEGORY_KEYWORDS, fn (string $keyword): bool => str_contains($folded, $keyword));
     }
 
     public static function titleIndicatesNonBook(?string $title): bool
@@ -187,7 +187,7 @@ final class ValidationRules
     {
         $characters = preg_split('//u', self::LT_DIACRITICS, -1, PREG_SPLIT_NO_EMPTY);
 
-        return array_any($characters !== false ? $characters : [], fn ($char): bool => str_contains($word, $char));
+        return array_any($characters !== false ? $characters : [], fn (string $char): bool => str_contains($word, $char));
     }
 
     /**

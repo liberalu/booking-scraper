@@ -57,7 +57,7 @@ final class AppServiceProviderTest extends TestCase
             'app.env' => $environment,
         ]);
 
-        (new AppServiceProvider($this->app))->boot();
+        new AppServiceProvider($this->app)->boot();
 
         self::assertSame($strict, Model::preventsLazyLoading());
     }

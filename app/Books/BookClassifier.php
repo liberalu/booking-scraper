@@ -183,7 +183,7 @@ final class BookClassifier
         }
         $normalized = self::normalizeText($title);
 
-        return array_any(self::GAME_OR_TOY_PATTERNS, fn ($pattern): bool => preg_match($pattern, $normalized) === 1);
+        return array_any(self::GAME_OR_TOY_PATTERNS, fn (string $pattern): bool => preg_match($pattern, $normalized) === 1);
     }
 
     /**

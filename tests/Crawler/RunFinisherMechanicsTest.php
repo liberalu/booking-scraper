@@ -60,7 +60,7 @@ final class RunFinisherMechanicsTest extends TestCase
         $stuck = $this->failure($runId, 'https://finisher.test/b', 'stuck_in_processing');
         $gone = $this->failure($runId, 'https://finisher.test/c', 'http_404');
 
-        (new RunFinisherRepository())->finish($runId, 'completed');
+        new RunFinisherRepository()->finish($runId, 'completed');
 
         self::assertSame('resolved', DB::table('scrape_failures')->where('id', $aborted)->value('lifecycle_state'));
         self::assertSame('resolved', DB::table('scrape_failures')->where('id', $stuck)->value('lifecycle_state'));

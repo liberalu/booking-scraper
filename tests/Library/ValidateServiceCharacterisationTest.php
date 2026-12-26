@@ -43,7 +43,7 @@ final class ValidateServiceCharacterisationTest extends TestCase
 
             $database = Database::manager();
             $books = new ValidationRepository(new ValidationIssueRepository($database), $database);
-            (new ValidateService($books, new ValidationChecks($books)))->run($shopId, $runId);
+            new ValidateService($books, new ValidationChecks($books))->run($shopId, $runId);
 
             self::assertSame($expected, $this->findings($shopId));
         } finally {

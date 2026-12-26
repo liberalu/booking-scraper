@@ -146,7 +146,7 @@ final class DatabaseTest extends TestCase
     public function testRejectsADsnWithoutAHost(string $dsn): void
     {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage("Unparseable database URL: {$dsn}");
+        $this->expectExceptionMessageIsOrContains("Unparseable database URL: {$dsn}");
         Database::connectionConfig($dsn);
     }
 

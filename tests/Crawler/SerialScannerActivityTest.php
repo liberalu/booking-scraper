@@ -64,10 +64,10 @@ final class SerialScannerActivityTest extends TestCase
         $crawler = new CrawlerContext();
         $crawler->bindWatchdog($watchdog);
 
-        $tally = (new SerialScanner(
+        $tally = new SerialScanner(
             Config::forShop('humanitas', $this->configDir),
             $crawler,
-        ))->run(['https://www.humanitas.lt/produktas/a-book']);
+        )->run(['https://www.humanitas.lt/produktas/a-book']);
 
         self::assertSame(1, $tally['failed'], 'the fetch was expected to fail');
         self::assertFileExists(
@@ -96,10 +96,10 @@ final class SerialScannerActivityTest extends TestCase
         $crawler = new CrawlerContext();
         $crawler->bindWatchdog($watchdog);
 
-        $tally = (new SerialScanner(
+        $tally = new SerialScanner(
             Config::forShop('humanitas', $this->configDir),
             $crawler,
-        ))->run([
+        )->run([
             'https://www.humanitas.lt/produktas/one',
             'https://www.humanitas.lt/produktas/two',
             'https://www.humanitas.lt/produktas/three',

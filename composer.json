@@ -4,18 +4,68 @@
     "type": "project",
     "description": "Book-scraper: the Laravel application. Holds the domain library, the roach-php crawler and the dashboard API in one project.",
     "license": "MIT",
+    "repositories": [
+        {
+            "type": "package",
+            "package": {
+                "name": "roach-php/core",
+                "version": "v3.2.1",
+                "source": {
+                    "type": "git",
+                    "url": "https://github.com/roach-php/core.git",
+                    "reference": "2bd659d99c9ddfeff27042e3baa725ba350ca882"
+                },
+                "dist": {
+                    "type": "zip",
+                    "url": "https://api.github.com/repos/roach-php/core/zipball/2bd659d99c9ddfeff27042e3baa725ba350ca882",
+                    "reference": "2bd659d99c9ddfeff27042e3baa725ba350ca882",
+                    "shasum": ""
+                },
+                "require": {
+                    "guzzlehttp/guzzle": "^7.8.0",
+                    "jakeasmith/http_build_url": "^1.0.1",
+                    "league/container": "^4.2",
+                    "monolog/monolog": "^3.5",
+                    "nyholm/psr7": "^1.8.1",
+                    "nyholm/psr7-server": "^1.1",
+                    "php": ">=8.2",
+                    "psr/container": "^2.0.2",
+                    "psy/psysh": "^0.11.22 || ^0.12.0",
+                    "spatie/robots-txt": "^2.0.3",
+                    "symfony/console": "^7.0 || ^8.0",
+                    "symfony/css-selector": "^7.0 || ^8.0",
+                    "symfony/dom-crawler": "^7.0 || ^8.0",
+                    "symfony/event-dispatcher": "^7.0 || ^8.0",
+                    "symfony/options-resolver": "^7.0 || ^8.0"
+                },
+                "bin": [
+                    "roach"
+                ],
+                "type": "library",
+                "autoload": {
+                    "psr-4": {
+                        "RoachPHP\\": "src/"
+                    }
+                },
+                "license": [
+                    "MIT"
+                ],
+                "description": "A complete web scraping toolkit for PHP"
+            }
+        }
+    ],
     "require": {
         "ext-dom": "*",
         "ext-pdo_pgsql": "*",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "league/html-to-markdown": "^5.1",
-        "php": "~8.3.0 || ~8.4.0",
+        "php": "^8.6",
         "php-collective/toml": "^0.1.5",
         "psr/log": "^3.0",
-        "roach-php/core": "^3.0",
-        "symfony/css-selector": "^7.4 || ^8.1",
-        "symfony/dom-crawler": "^7.4 || ^8.1",
+        "roach-php/core": "3.2.1",
+        "symfony/css-selector": "^8.2",
+        "symfony/dom-crawler": "^8.2",
         "vlucas/phpdotenv": "^5.6"
     },
     "require-dev": {
@@ -32,7 +82,7 @@
         "phpstan/phpstan-mockery": "^2.0",
         "phpstan/phpstan-phpunit": "^2.1",
         "phpstan/phpstan-strict-rules": "^2.1",
-        "phpunit/phpunit": "^12.5.12",
+        "phpunit/phpunit": "^13.5",
         "rector/rector": "^2.8",
         "slevomat/coding-standard": "^8.31",
         "spaze/phpstan-disallowed-calls": "^4.15",

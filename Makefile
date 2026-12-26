@@ -1,4 +1,4 @@
-PHP := /opt/homebrew/opt/php@8.4/bin/php
+PHP := /opt/homebrew/opt/php@8.6/bin/php
 COMPOSER := $(PHP) $(shell which composer)
 unexport COMPOSER
 

@@ -223,7 +223,7 @@ final class CanonicalBookUpsertServiceTest extends TestCase
             'title' => 'Savininkas',
             'libis_code' => 'TEST-LIBIS-2',
         ]);
-        (new CanonicalBookRepository())->assignIsbn($ownerId, $owned, 'unknown');
+        new CanonicalBookRepository()->assignIsbn($ownerId, $owned, 'unknown');
         $shopBookId = $this->linkedShopBook($ownerId, $owned);
 
         self::assertSame($firstId, $this->upsert([
@@ -283,7 +283,7 @@ final class CanonicalBookUpsertServiceTest extends TestCase
         ]);
         $shopBookId = $this->linkedShopBook($firstId, self::OTHER_ISBN);
 
-        (new CanonicalBookRepository())->assignIsbn($this->upsert([
+        new CanonicalBookRepository()->assignIsbn($this->upsert([
             'libis_code' => 'TEST-LIBIS-2',
         ]), self::ISBN, 'unknown');
 
@@ -390,7 +390,7 @@ final class CanonicalBookUpsertServiceTest extends TestCase
      */
     private function upsert(array $item): int
     {
-        return (new CanonicalBookUpsertService())->upsert($item + [
+        return new CanonicalBookUpsertService()->upsert($item + [
             'title' => 'Knyga',
             'data_source' => 'shop_inferred',
         ]);

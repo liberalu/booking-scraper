@@ -117,15 +117,15 @@ differential.
 
 ## Setup
 
-roach-php supports PHP ≤ 8.4, so pin the runtime (Homebrew's default is
-8.5, which composer will refuse):
+The project needs PHP 8.6. The last roach-php release allows only 8.4, so
+`composer.json` declares it in `repositories` with wider limits:
 
 ```bash
-brew install php@8.4 composer
+brew install php composer
 ```
 
 ```bash
-PATH="/opt/homebrew/opt/php@8.4/bin:$PATH" composer install
+composer install
 ```
 
 ## Tests

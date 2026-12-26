@@ -61,7 +61,7 @@ final class ShopBookRelationsRepositoryTest extends TestCase
     public function testAttributeValuesAreStoredAsText(mixed $value, ?string $expected): void
     {
 
-        (new ShopBookRelationsRepository())->syncAttributes($this->bookId, [
+        new ShopBookRelationsRepository()->syncAttributes($this->bookId, [
             'key' => $value,
         ]);
 

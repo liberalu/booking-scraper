@@ -25,9 +25,11 @@ Multi-shop Lithuanian book price scraper built with **roach-php** (crawler) and
 
 ## Key Commands
 
-The PHP 8.4 binary is pinned in `Makefile` (`roach-php` caps at 8.4 and
-Homebrew's default `php` is 8.5). Outside make, use
-`/opt/homebrew/opt/php@8.4/bin/php`.
+The PHP 8.6 binary is pinned in `Makefile`. Outside make, use
+`/opt/homebrew/opt/php@8.6/bin/php`. The last `roach-php` release (3.2.1) allows
+only PHP 8.4 and Symfony 7, so `composer.json` declares that same archive in
+`repositories` with wider limits. Delete that entry once
+[roach-php/core#296](https://github.com/roach-php/core/pull/296) is released.
 
 ```bash
 make install                                  # install the single Composer project
@@ -99,7 +101,7 @@ curl -s 'http://localhost:12345/-/ready'                             # Alloy rea
 > The separate Compose runner uses Chromium with Xvfb and defaults to dry-run.
 > Run the full catalog with `docker compose run --build --rm --no-deps patogupirkti-runner --dry-run`.
 > Its sandbox uses the [Docker 29.8.2 seccomp defaults](https://github.com/moby/moby/blob/docker-v29.8.2/vendor/github.com/moby/profiles/seccomp/default.json)
-> with the [Playwright 1.60 user-namespace rule](https://github.com/microsoft/playwright/blob/v1.60.0/utils/docker/seccomp_profile.json).
+> with the [Playwright 1.66 user-namespace rule](https://github.com/microsoft/playwright/blob/v1.66.1/utils/docker/seccomp_profile.json).
 >
 > There is deliberately no crawler service: a crawl is a child process of
 > whoever asked for it, so restarting a container kills the crawls it started —
@@ -320,7 +322,7 @@ ON CONFLICT (shop_id, key) DO UPDATE SET value=EXCLUDED.value, type=EXCLUDED.typ
 - `prices` table is append-only (one row per scrape per shop_book)
 - `books` table is for canonical records (shop-independent) — populated by match phase
 - Per-shop settings in `config/shops/<shop>.toml`, loaded at spider init time
-- React source is canonical at `public/static/hifi`; `npm run build` writes production assets to ignored `public/build/hifi`. The source was a symlink into the Python tree while both stacks existed, so the differential compared the API alone.
+- React source is canonical at `public/static/hifi`; `npm run build` writes production assets to ignored `public/build/hifi` with esbuild. Without a build the dashboard answers 503: React 19 has no browser build to load the sources with. The source was a symlink into the Python tree while both stacks existed, so the differential compared the API alone.
 
 ### Database
 
@@ -485,7 +487,7 @@ of the run being left `running` for the reaper to find.
 
 ## Code Conventions
 
-- PHP 8.4 (roach-php caps there), `declare(strict_types=1)` in every file
+- PHP 8.6, `declare(strict_types=1)` in every file
 - `make lint` runs syntax checks, PHPStan/Larastan, ECS (the only PHP formatter; Pint is gone) and Rector dry-run. The rule sets follow ordaze-backend.
 - PHPStan runs `app/` and `tests/` at max with strict, deprecation, and disallowed-call rules (`dd`, `dump`, `env()` outside `config/`). No baseline and no ignores: untyped values (rows, decoded JSON) are narrowed once, by `App\Repositories\DatabaseRow` in the app and `Tests\Support\Typed` in the tests.
 - `tests/Architecture/ArchitectureTest.php` holds the layer rules (phpat) and runs inside PHPStan, not PHPUnit. When one fails, move the code.

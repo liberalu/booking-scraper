@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Override;
 
 /**
  * @property int $id
@@ -55,6 +56,7 @@ final class DiscoveredUrl extends Model
 
     public const array TIMESTAMP_DEFAULTS = ['first_seen_at', 'last_seen_at'];
 
+    #[Override]
     protected $attributes = [
         'fail_count' => 0,
         'url_type' => UrlType::Unknown->value,

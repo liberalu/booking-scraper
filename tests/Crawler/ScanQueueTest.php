@@ -118,7 +118,7 @@ final class ScanQueueTest extends TestCase
             'urls' => $urls,
         ]);
 
-        (new ActivityExtension($context))->onRequestSending(new RequestSending($spider->getInitialRequests()[0]));
+        new ActivityExtension($context)->onRequestSending(new RequestSending($spider->getInitialRequests()[0]));
 
         $statuses = DB::table('scrape_url_items')->where('run_id', $this->runId)->pluck('status', 'url')->all();
         self::assertEquals([
@@ -264,7 +264,7 @@ final class ScanQueueTest extends TestCase
         foreach ($spider->parse(new Response(new PsrResponse(404, [], ''), $request)) as $result) {
             $item = $result->value();
             self::assertInstanceOf(ItemInterface::class, $item);
-            (new PersistItemProcessor($context))->processItem($item);
+            new PersistItemProcessor($context)->processItem($item);
         }
 
         self::assertSame('failed', DB::table('scrape_url_items')->where('run_id', $this->runId)->value('status'));
@@ -329,7 +329,7 @@ final class ScanQueueTest extends TestCase
         foreach ($spider->parse(new Response(new PsrResponse(200, [], $body), $request)) as $result) {
             $item = $result->value();
             self::assertInstanceOf(ItemInterface::class, $item);
-            (new PersistItemProcessor($context))->processItem($item);
+            new PersistItemProcessor($context)->processItem($item);
         }
 
         return $context;

@@ -32,7 +32,7 @@ return RectorConfig::configure()
         typeDeclarationDocblocks: true,
         privatization: true,
     )
-    ->withPhpSets(php84: true)
+    ->withPhpSets(php86: true)
     ->withComposerBased(phpunit: true, laravel: true)
     ->withSets([
         PHPUnitSetList::PHPUNIT_CODE_QUALITY,

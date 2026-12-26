@@ -35,7 +35,7 @@ final class UrlQueryRequest extends ApiFormRequest
 
         return new UrlQueryInput(
             page: max(1, $this->integer('page', 1)),
-            perPage: max(1, min($this->integer('per_page', 30), 200)),
+            perPage: clamp($this->integer('per_page', 30), 1, 200),
             sortBy: $this->filled('sort_by')
                 ? $this->string('sort_by')->toString()
                 : 'discovered',

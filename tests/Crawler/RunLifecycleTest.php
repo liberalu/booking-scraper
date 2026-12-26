@@ -78,10 +78,10 @@ final class RunLifecycleTest extends TestCase
         $lifecycle = new RunLifecycle($this->shopId, 'scan');
         $lifecycle->start(1);
 
-        self::assertSame(1, $this->advisoryLocks((new ScanLock())->key()));
+        self::assertSame(1, $this->advisoryLocks(new ScanLock()->key()));
 
         $lifecycle->finish();
-        self::assertSame(0, $this->advisoryLocks((new ScanLock())->key()));
+        self::assertSame(0, $this->advisoryLocks(new ScanLock()->key()));
     }
 
     private function advisoryLocks(int $key): int

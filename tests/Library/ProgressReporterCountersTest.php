@@ -87,7 +87,7 @@ final class ProgressReporterCountersTest extends TestCase
 
     public function testCountersMissingFromATallyAreStoredAsZero(): void
     {
-        (new ProgressReporterRepository())->write($this->runId, 4, []);
+        new ProgressReporterRepository()->write($this->runId, 4, []);
 
         self::assertSame([4, 0, 0, 0], array_values($this->counters()));
     }

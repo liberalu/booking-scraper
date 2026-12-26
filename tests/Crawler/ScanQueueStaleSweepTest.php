@@ -50,7 +50,7 @@ final class ScanQueueStaleSweepTest extends TestCase
         $this->product('https://sweep.test/delisted', seenDaysAgo: 40, active: false);
         $this->url('https://sweep.test/never-scanned', 'unknown');
 
-        $urls = (new CrawlerQueueRepository())->scanUrls($this->shopId, 'delta', 100);
+        $urls = new CrawlerQueueRepository()->scanUrls($this->shopId, 'delta', 100);
 
         sort($urls);
         self::assertSame(['https://sweep.test/never-scanned', 'https://sweep.test/stale'], $urls);
@@ -61,7 +61,7 @@ final class ScanQueueStaleSweepTest extends TestCase
         $this->product('https://sweep.test/fresh', seenDaysAgo: 2);
         $this->product('https://sweep.test/stale', seenDaysAgo: 20);
 
-        self::assertCount(2, (new CrawlerQueueRepository())->scanUrls($this->shopId, 'full', 100));
+        self::assertCount(2, new CrawlerQueueRepository()->scanUrls($this->shopId, 'full', 100));
     }
 
     private function product(string $url, int $seenDaysAgo, bool $active = true): void

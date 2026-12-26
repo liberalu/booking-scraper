@@ -8,7 +8,6 @@ use App\Crawler\Scheduling\SubSecondClock;
 use App\Crawler\Scheduling\SubSecondRequestScheduler;
 use App\Repositories\CrawlerRetryRepository;
 use DateTimeImmutable;
-use DateTimeInterface;
 use DateTimeZone;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Exception\ConnectException;
@@ -41,6 +40,8 @@ use Throwable;
 
 final readonly class RoachContainer implements ContainerInterface
 {
+    private const string HTTP_DATE = 'D, d M Y H:i:s \G\M\T';
+
     private LeagueContainer $container;
     private SubSecondRequestScheduler $scheduler;
 
@@ -57,7 +58,7 @@ final readonly class RoachContainer implements ContainerInterface
         private CrawlerContext $crawler = new CrawlerContext(),
         private array $almalitteraSignature = [],
     ) {
-        $this->container = (new LeagueContainer())->delegate(new ReflectionContainer());
+        $this->container = new LeagueContainer()->delegate(new ReflectionContainer());
         $this->scheduler = new SubSecondRequestScheduler(new SubSecondClock());
         $this->scheduler->setDelaySeconds($this->requestDelaySeconds);
 
@@ -144,7 +145,7 @@ final readonly class RoachContainer implements ContainerInterface
         $level = $this->logLevel(is_string($configuredLevel) ? $configuredLevel : 'warning');
         $this->container->addShared(
             LoggerInterface::class,
-            static fn (): LoggerInterface => (new Logger('book-scraper'))
+            static fn (): LoggerInterface => new Logger('book-scraper')
                 ->pushHandler(new StreamHandler('php://stdout', $level)),
         );
         $this->container->addShared(EventDispatcher::class, EventDispatcher::class);
@@ -189,8 +190,8 @@ final readonly class RoachContainer implements ContainerInterface
             return max($backoff, $seconds * 1000);
         }
 
-        $date = DateTimeImmutable::createFromFormat(DateTimeInterface::RFC7231, $retryAfter, new DateTimeZone('GMT'));
-        if ($date !== false && $date->format(DateTimeInterface::RFC7231) === $retryAfter) {
+        $date = DateTimeImmutable::createFromFormat(self::HTTP_DATE, $retryAfter, new DateTimeZone('GMT'));
+        if ($date !== false && $date->format(self::HTTP_DATE) === $retryAfter) {
             return max($backoff, ($date->getTimestamp() - time()) * 1000);
         }
 

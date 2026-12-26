@@ -78,7 +78,7 @@ final class Parser implements DiscoveryParser, ProductParser
                 'in_stock' => ($variant['inStock'] ?? null) === true,
                 'sku' => self::text($item['code'] ?? null),
                 'image_url' => self::listingImage($item['images'] ?? null),
-                'type' => self::BOOK_TYPES[$variantType] ?? self::NON_BOOK,
+                'type' => self::BOOK_TYPES[$variantType ?? ''] ?? self::NON_BOOK,
                 // The binding of a paper book is known only to its product page.
                 'format' => $variantType === self::VARIANT_PHYSICAL ? null : self::format($variantType, null),
                 'categories' => self::names($item['productTaxons'] ?? null),
@@ -149,7 +149,7 @@ final class Parser implements DiscoveryParser, ProductParser
             'is_book_product' => $isBook,
             'book_score' => $classification['score'],
             'book_score_reasons' => $classification['reasons'],
-            'type' => $isBook ? self::BOOK_TYPES[$variantType] ?? 'book' : self::NON_BOOK,
+            'type' => $isBook ? self::BOOK_TYPES[$variantType ?? ''] ?? 'book' : self::NON_BOOK,
         ]);
     }
 

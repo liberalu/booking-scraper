@@ -34,7 +34,7 @@ final class MatchServiceCharacterisationTest extends TestCase
 
             $maxBook = Typed::int(DB::table('books')->max('id') ?? 0);
 
-            (new MatchService(new MatchingRepository()))
+            new MatchService(new MatchingRepository())
                 ->run(SyntheticShop::SHOP, false);
 
             self::assertSame($expected, $this->linkage($maxBook));

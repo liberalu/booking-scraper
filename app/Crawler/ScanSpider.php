@@ -11,6 +11,7 @@ use App\Support\Config;
 use App\Support\CrawlerUrlPolicy;
 use App\Support\ParserRegistry;
 use Generator;
+use Override;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\UriInterface;
@@ -33,6 +34,7 @@ final class ScanSpider extends BasicSpider
     private const string DEFAULT_SHOP = 'vaga';
     private const int MAX_REDIRECTS = 5;
 
+    #[Override]
     public array $itemProcessors = [PersistItemProcessor::class];
 
     /**
@@ -40,8 +42,10 @@ final class ScanSpider extends BasicSpider
      * parse(), so a product page that vanished was never recorded and its book
      * stayed active for good. parse() sees every status instead.
      */
+    #[Override]
     public array $downloaderMiddleware = [RequestDeduplicationMiddleware::class];
 
+    #[Override]
     public array $extensions = [
         LoggerExtension::class,
         StatsCollectorExtension::class,
@@ -65,7 +69,7 @@ final class ScanSpider extends BasicSpider
 
         $item = $status >= 400
             ? $this->reject($request, $url, $status)
-            : (new ProductPage($this->shop(), $this->baseUrl(), $this->crawler))
+            : new ProductPage($this->shop(), $this->baseUrl(), $this->crawler)
                 ->judge($url, self::queuedUrl($request), $status, $response->getBody());
         if ($item === null) {
             return;

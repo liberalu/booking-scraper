@@ -93,22 +93,22 @@ final class RunAdoptionTest extends TestCase
         $runId = $this->stalledRun();
 
         foreach ([5, 12, 30] as $snapshot) {
-            (new RunFailsafe())->recordEvent($runId, RunEvent::RESTARTED, [
+            new RunFailsafe()->recordEvent($runId, RunEvent::RESTARTED, [
                 'reason' => 'stall_timeout',
                 'urls_processed_snapshot' => $snapshot,
             ]);
             RunLifecycle::adopt($runId);
         }
 
-        self::assertSame(3, (new ResumePolicy(0))->chainDepth($runId));
-        self::assertFalse((new ResumePolicy(3))->evaluate($runId)['allowed']);
+        self::assertSame(3, new ResumePolicy(0)->chainDepth($runId));
+        self::assertFalse(new ResumePolicy(3)->evaluate($runId)['allowed']);
     }
 
     public function testAStalledRunIsDiscoverableForAdoption(): void
     {
         $runId = $this->stalledRun();
 
-        self::assertSame($runId, (new ResumePolicy(0))->findResumable($this->shopId, 'scan')?->id);
+        self::assertSame($runId, new ResumePolicy(0)->findResumable($this->shopId, 'scan')?->id);
     }
 
     public function testAnOperatorCanResolveTheExactRunSelected(): void
@@ -118,13 +118,13 @@ final class RunAdoptionTest extends TestCase
 
         self::assertSame(
             $older,
-            (new ResumePolicy(0))->findResumableById($older, $this->shopId, 'scan')?->id,
+            new ResumePolicy(0)->findResumableById($older, $this->shopId, 'scan')?->id,
         );
         self::assertSame(
             $newer,
-            (new ResumePolicy(0))->findResumableById($newer, $this->shopId, 'scan')?->id,
+            new ResumePolicy(0)->findResumableById($newer, $this->shopId, 'scan')?->id,
         );
-        self::assertNull((new ResumePolicy(0))->findResumableById($older, $this->shopId, 'validate'));
+        self::assertNull(new ResumePolicy(0)->findResumableById($older, $this->shopId, 'validate'));
     }
 
     public function testAnAdoptedRunIsNoLongerOfferedForAdoption(): void
@@ -133,7 +133,7 @@ final class RunAdoptionTest extends TestCase
         $runId = $this->stalledRun();
         RunLifecycle::adopt($runId);
 
-        $found = (new ResumePolicy(0))->findResumable($this->shopId, 'scan');
+        $found = new ResumePolicy(0)->findResumable($this->shopId, 'scan');
         self::assertSame($runId, $found?->id);
         self::assertSame('running', $found->status);
         self::assertFalse($found->resumableAfterFailure);
@@ -219,7 +219,7 @@ final class RunAdoptionTest extends TestCase
 
         self::assertSame($runId, RunLifecycle::adopt($runId, lockWaitSeconds: 10)->id());
 
-        (new ScanLock())->release($this->shopId);
+        new ScanLock()->release($this->shopId);
     }
 
     private function dsn(): string

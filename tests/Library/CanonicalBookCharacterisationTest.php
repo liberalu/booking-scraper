@@ -50,7 +50,7 @@ final class CanonicalBookCharacterisationTest extends TestCase
                 );
                 $parsed['source_url'] = $record['url'];
 
-                (new CanonicalBookUpsertService())->upsert($parsed);
+                new CanonicalBookUpsertService()->upsert($parsed);
             }
 
             self::assertEquals($golden['expected'], $this->snapshot($urls));
@@ -78,7 +78,7 @@ final class CanonicalBookCharacterisationTest extends TestCase
                         (string) file_get_contents(self::FIXTURES . '/' . $record['fixture']),
                     )->fields;
                     $parsed['source_url'] = $record['url'];
-                    (new CanonicalBookUpsertService())->upsert($parsed);
+                    new CanonicalBookUpsertService()->upsert($parsed);
                 }
             }
 

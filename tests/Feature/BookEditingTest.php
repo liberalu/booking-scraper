@@ -119,7 +119,7 @@ final class BookEditingTest extends TestCase
 
     private function book(string $code, string $isbn): int
     {
-        return (new CanonicalBookUpsertService())->upsert([
+        return new CanonicalBookUpsertService()->upsert([
             'title' => 'Giria',
             'libis_code' => $code,
             'isbns' => [$isbn],
@@ -140,7 +140,7 @@ final class BookEditingTest extends TestCase
     {
         $shopId = Typed::int(DB::table('shops')->orderBy('id')->value('id'));
 
-        return (new ShopBookUpsertService())->upsert($shopId, self::URL, 'Giria', [
+        return new ShopBookUpsertService()->upsert($shopId, self::URL, 'Giria', [
             'isbn' => $isbn,
         ])->shopBook->id;
     }

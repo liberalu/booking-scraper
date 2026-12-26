@@ -46,7 +46,7 @@ final class FixtureDatabase
             $admin->exec('create database ' . self::name());
         }
 
-        (new Migrator(Migrator::connect($dsn), Migrator::defaultDir()))->apply();
+        new Migrator(Migrator::connect($dsn), Migrator::defaultDir())->apply();
 
         SyntheticShop::build(self::connection($dsn));
 

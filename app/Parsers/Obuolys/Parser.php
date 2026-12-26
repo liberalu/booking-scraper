@@ -147,10 +147,10 @@ final class Parser implements DiscoveryParser, ProductParser, ScanUrlRewriter, S
             'isbn' => Isbn::firstIn($barcode . ' ' . $sku),
             'publisher' => self::text($item['vendor'] ?? null),
             'in_stock' => array_any($variants, static fn (array $variant): bool => ($variant['available'] ?? false) === true),
-            'type' => self::BOOK_TYPES[$productType] ?? self::NON_BOOK,
+            'type' => self::BOOK_TYPES[$productType ?? ''] ?? self::NON_BOOK,
             'format' => $productType === self::PAPER
                 ? CoverType::toFormat($cover)
-                : self::DIGITAL_FORMATS[$productType] ?? null,
+                : self::DIGITAL_FORMATS[$productType ?? ''] ?? null,
             'categories' => self::tagged($tags, self::TAG_GENRE),
             'properties' => $narrators === [] ? null : [
                 'narrator' => implode(', ', $narrators),

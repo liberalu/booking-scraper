@@ -42,7 +42,7 @@ final class ResumePolicyTest extends TestCase
 
     public function testAFreshRunMayRestart(): void
     {
-        $verdict = (new ResumePolicy(3))->evaluate($this->makeRun());
+        $verdict = new ResumePolicy(3)->evaluate($this->makeRun());
 
         self::assertTrue($verdict['allowed']);
         self::assertSame(1, $verdict['attempt']);
@@ -56,7 +56,7 @@ final class ResumePolicyTest extends TestCase
             $this->restart($runId, $snapshot);
         }
 
-        $verdict = (new ResumePolicy(3))->evaluate($runId);
+        $verdict = new ResumePolicy(3)->evaluate($runId);
 
         self::assertFalse($verdict['allowed']);
         self::assertStringContainsString('cap reached', $verdict['reason']);
@@ -68,7 +68,7 @@ final class ResumePolicyTest extends TestCase
         $this->restart($runId, 100);
         $this->restart($runId, 250);
 
-        $verdict = (new ResumePolicy(10))->evaluate($runId);
+        $verdict = new ResumePolicy(10)->evaluate($runId);
 
         self::assertTrue($verdict['allowed']);
         self::assertSame(3, $verdict['attempt']);
@@ -76,7 +76,7 @@ final class ResumePolicyTest extends TestCase
 
     public function testDisabledWhenMaxAttemptsIsZero(): void
     {
-        self::assertFalse((new ResumePolicy(0))->evaluate($this->makeRun())['allowed']);
+        self::assertFalse(new ResumePolicy(0)->evaluate($this->makeRun())['allowed']);
     }
 
     public function testTwoZeroProgressRestartsBreakTheCircuit(): void
@@ -87,7 +87,7 @@ final class ResumePolicyTest extends TestCase
         $this->restart($runId, 0);
         $this->restart($runId, 0);
 
-        $verdict = (new ResumePolicy(10))->evaluate($runId);
+        $verdict = new ResumePolicy(10)->evaluate($runId);
 
         self::assertFalse($verdict['allowed'], 'a structural bug must not burn the budget');
         self::assertStringContainsString('structural', $verdict['reason']);
@@ -101,7 +101,7 @@ final class ResumePolicyTest extends TestCase
         $this->restart($runId, 5);
         $this->restart($runId, 5);
 
-        $verdict = (new ResumePolicy(10))->evaluate($runId);
+        $verdict = new ResumePolicy(10)->evaluate($runId);
 
         self::assertFalse($verdict['allowed']);
         self::assertStringNotContainsString('cap reached', $verdict['reason']);
@@ -113,8 +113,8 @@ final class ResumePolicyTest extends TestCase
         $this->restart($runId, 7);
         $this->restart($runId, 7);
 
-        self::assertSame(1, (new ResumePolicy(0))->consecutiveZeroProgress($runId));
-        self::assertTrue((new ResumePolicy(10))->evaluate($runId)['allowed']);
+        self::assertSame(1, new ResumePolicy(0)->consecutiveZeroProgress($runId));
+        self::assertTrue(new ResumePolicy(10)->evaluate($runId)['allowed']);
     }
 
     public function testAMissingSnapshotDoesNotCountAsZeroProgress(): void
@@ -124,7 +124,7 @@ final class ResumePolicyTest extends TestCase
         $this->restart($runId, null);
         $this->restart($runId, null);
 
-        self::assertSame(0, (new ResumePolicy(0))->consecutiveZeroProgress($runId));
+        self::assertSame(0, new ResumePolicy(0)->consecutiveZeroProgress($runId));
     }
 
     public function testAFailedResumableRunWithPendingWorkIsAdopted(): void
@@ -132,7 +132,7 @@ final class ResumePolicyTest extends TestCase
         $runId = $this->makeRun('failed', resumable: true);
         $this->queueItem($runId, 'pending');
 
-        $found = (new ResumePolicy(0))->findResumable($this->shopId, 'scan');
+        $found = new ResumePolicy(0)->findResumable($this->shopId, 'scan');
 
         self::assertNotNull($found);
         self::assertSame($runId, $found->id);
@@ -143,7 +143,7 @@ final class ResumePolicyTest extends TestCase
         $runId = $this->makeRun('failed', resumable: false);
         $this->queueItem($runId, 'pending');
 
-        self::assertNull((new ResumePolicy(0))->findResumable($this->shopId, 'scan'));
+        self::assertNull(new ResumePolicy(0)->findResumable($this->shopId, 'scan'));
     }
 
     public function testAHeartbeatTimeoutRequiresOperatorResume(): void
@@ -154,7 +154,7 @@ final class ResumePolicyTest extends TestCase
         ]);
         $this->queueItem($runId, 'pending');
 
-        self::assertNull((new ResumePolicy(0))->findResumable($this->shopId, 'scan'));
+        self::assertNull(new ResumePolicy(0)->findResumable($this->shopId, 'scan'));
     }
 
     public function testARunWithNoPendingWorkIsNotResumable(): void
@@ -162,7 +162,7 @@ final class ResumePolicyTest extends TestCase
         $runId = $this->makeRun('failed', resumable: true);
         $this->queueItem($runId, 'done');
 
-        self::assertNull((new ResumePolicy(0))->findResumable($this->shopId, 'scan'));
+        self::assertNull(new ResumePolicy(0)->findResumable($this->shopId, 'scan'));
     }
 
     public function testARunningRunOwnsItsQueue(): void
@@ -170,7 +170,7 @@ final class ResumePolicyTest extends TestCase
         $runId = $this->makeRun('running');
         $this->queueItem($runId, 'pending');
 
-        self::assertSame($runId, (new ResumePolicy(0))->findResumable($this->shopId, 'scan')?->id);
+        self::assertSame($runId, new ResumePolicy(0)->findResumable($this->shopId, 'scan')?->id);
     }
 
     public function testTheFailsafeNeverClobbersACompletedRun(): void
@@ -180,7 +180,7 @@ final class ResumePolicyTest extends TestCase
         $runId = $this->makeRun('completed');
 
         try {
-            $written = (new RunFailsafe())->finalize($runId, 'failed', 'stall_timeout', true, $this->dsn());
+            $written = new RunFailsafe()->finalize($runId, 'failed', 'stall_timeout', true, $this->dsn());
 
             self::assertFalse($written);
             self::assertSame(
@@ -199,7 +199,7 @@ final class ResumePolicyTest extends TestCase
         $runId = $this->makeRun('running');
 
         try {
-            $written = (new RunFailsafe())->finalize($runId, 'failed', 'stall_timeout', true, $this->dsn());
+            $written = new RunFailsafe()->finalize($runId, 'failed', 'stall_timeout', true, $this->dsn());
 
             $row = DB::table('scrape_runs')->where('id', $runId)->sole();
             self::assertTrue($written);
@@ -219,7 +219,7 @@ final class ResumePolicyTest extends TestCase
         $runId = $this->makeRun('running');
 
         try {
-            $written = (new RunFailsafe())->finalize(
+            $written = new RunFailsafe()->finalize(
                 $runId,
                 'failed',
                 'SQLSTATE[08006] connection refused',

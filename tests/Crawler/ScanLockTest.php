@@ -27,46 +27,46 @@ final class ScanLockTest extends TestCase
     protected function tearDown(): void
     {
 
-        while (DB::scalar('select pg_advisory_unlock(?, ?) as r', [4242, (new ScanLock())->key()])) {
+        while (DB::scalar('select pg_advisory_unlock(?, ?) as r', [4242, new ScanLock()->key()])) {
         }
     }
 
     public function testTheKeyIsStableForAPhase(): void
     {
 
-        self::assertGreaterThan(0, (new ScanLock())->key());
-        self::assertSame((new ScanLock())->key(), (new ScanLock())->key());
+        self::assertGreaterThan(0, new ScanLock()->key());
+        self::assertSame(new ScanLock()->key(), new ScanLock()->key());
     }
 
     public function testAllCrawlPhasesShareOneShopLockKey(): void
     {
 
-        self::assertSame((new ScanLock())->key(), (new ScanLock())->key());
+        self::assertSame(new ScanLock()->key(), new ScanLock()->key());
     }
 
     public function testTheKeyStaysInsidePostgresInt4(): void
     {
 
-        $key = (new ScanLock())->key();
+        $key = new ScanLock()->key();
         self::assertGreaterThanOrEqual(0, $key);
         self::assertLessThanOrEqual(0x7FFFFFFF, $key);
     }
 
     public function testAcquireThenReleaseRoundTrips(): void
     {
-        self::assertTrue((new ScanLock())->tryAcquireForSession(4242));
-        self::assertTrue((new ScanLock())->release(4242));
+        self::assertTrue(new ScanLock()->tryAcquireForSession(4242));
+        self::assertTrue(new ScanLock()->release(4242));
     }
 
     public function testReleasingALockWeNeverHeldReportsFalse(): void
     {
-        self::assertFalse((new ScanLock())->release(4242));
+        self::assertFalse(new ScanLock()->release(4242));
     }
 
     public function testASecondProcessIsRefused(): void
     {
 
-        self::assertTrue((new ScanLock())->tryAcquireForSession(4242));
+        self::assertTrue(new ScanLock()->tryAcquireForSession(4242));
 
         $script = sprintf(
             '<?php require %s; ' . Database::class . '::boot(%s); '
@@ -84,6 +84,6 @@ final class ScanLockTest extends TestCase
 
         self::assertStringContainsString('false', $output, 'a second process acquired the lock');
 
-        (new ScanLock())->release(4242);
+        new ScanLock()->release(4242);
     }
 }

@@ -47,7 +47,7 @@ final class IssueBufferTest extends TestCase
     public function testAnIssueIsReportedOnStderrAsItIsFound(): void
     {
         $written = StderrCapture::during(static function (): void {
-            (new IssueBuffer())->add(CrawlerIssueType::InvalidPrice, 'price', self::URL, 'n/a');
+            new IssueBuffer()->add(CrawlerIssueType::InvalidPrice, 'price', self::URL, 'n/a');
         });
 
         self::assertSame(

@@ -58,7 +58,7 @@ final class CrawlerRetryRepositoryTest extends TestCase
             'created_at' => Date::now('UTC'),
         ], 'id');
 
-        (new CrawlerRetryRepository())->record($runId, $url, 1, 503, null);
+        new CrawlerRetryRepository()->record($runId, $url, 1, 503, null);
 
         self::assertSame(
             1,

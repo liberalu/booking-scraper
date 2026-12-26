@@ -178,7 +178,7 @@ final class ScheduleRunsTest extends TestCase
             );
             $statement->execute([$shopId]);
 
-            self::assertFalse((new SchedulerRepository())->tryAcquireShop($shopId));
+            self::assertFalse(new SchedulerRepository()->tryAcquireShop($shopId));
         } finally {
             if ($connection instanceof PDO) {
                 $connection->exec('select pg_advisory_unlock_all()');

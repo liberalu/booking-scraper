@@ -116,7 +116,7 @@ final class DiscoveredUrlServiceTest extends TestCase
         $normalized = $this->openFailure(self::URL);
         $other = $this->openFailure(self::URL . 'bc');
 
-        self::assertSame(2, (new DiscoveredUrlRepository())->resolveOpenFailures($this->shopId, $raw));
+        self::assertSame(2, new DiscoveredUrlRepository()->resolveOpenFailures($this->shopId, $raw));
         self::assertSame('resolved', $this->failureState($asFetched));
         self::assertSame('resolved', $this->failureState($normalized));
         self::assertSame('new', $this->failureState($other));

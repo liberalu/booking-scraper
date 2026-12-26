@@ -41,6 +41,8 @@ Route::get('/shops/{shop}/not-listed', fn (string $shop): mixed => redirect(
 Route::get('/{any?}', function (): BinaryFileResponse {
     $built = public_path('build/hifi/index.html');
 
-    return Response::file(is_file($built) ? $built : public_path('static/hifi/index.html'));
+    abort_unless(is_file($built), HttpStatus::HTTP_SERVICE_UNAVAILABLE, 'Run "npm run build" to build the dashboard.');
+
+    return Response::file($built);
 })
     ->where('any', '^(?!api).*$');

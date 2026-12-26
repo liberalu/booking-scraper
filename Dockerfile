@@ -1,4 +1,4 @@
-FROM node@sha256:83f487e0a63425e5b4d146fb5e5be574bcbe1b7b843d3ebafdd95eaf7767a7e5 AS frontend
+FROM node@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS frontend
 
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
@@ -7,17 +7,16 @@ COPY public/static/hifi public/static/hifi
 COPY bin/build-frontend.mjs bin/build-frontend.mjs
 RUN npm run build
 
-FROM php@sha256:59fa733c9af643a122f8a9976119460e35ce76dd0a3f2b9c8f75af8e361a54e2 AS base
+FROM php@sha256:cc26e15a96c62e9851b836c8f4ebf275092f6c0ae7205b0b768dbb281396b7e7 AS base
 
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-        libpq-dev libxml2-dev libonig-dev unzip nginx curl tini; \
-    docker-php-ext-install -j"$(nproc)" pdo_pgsql mbstring pcntl dom; \
-    apt-get purge -y --auto-remove libxml2-dev libonig-dev; \
+        libpq-dev libonig-dev unzip nginx curl tini; \
+    docker-php-ext-install -j"$(nproc)" pdo_pgsql mbstring pcntl; \
     rm -rf /var/lib/apt/lists/*
 
-COPY --from=composer@sha256:743aebe48ca67097c36819040633ea77e44a561eca135e4fc84c002e63a1ba07 /usr/bin/composer /usr/bin/composer
+COPY --from=composer@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e /usr/bin/composer /usr/bin/composer
 
 ENV COMPOSER_ALLOW_SUPERUSER=1 \
     COMPOSER_NO_INTERACTION=1

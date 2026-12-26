@@ -129,6 +129,6 @@ final class MatchingRepository
      */
     private function connection(): ConnectionInterface
     {
-        return (new ShopBook())->getConnection();
+        return new ShopBook()->getConnection();
     }
 }

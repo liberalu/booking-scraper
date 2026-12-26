@@ -32,7 +32,7 @@ final class RunFailsafeRepositoryTest extends TestCase
         $admin = Migrator::connect(self::dsn('postgres'));
         $admin->exec('drop database if exists "' . self::$scratch . '" with (force)');
         $admin->exec('create database "' . self::$scratch . '"');
-        (new Migrator(self::scratch(), Migrator::defaultDir()))->apply();
+        new Migrator(self::scratch(), Migrator::defaultDir())->apply();
     }
 
     public static function tearDownAfterClass(): void
@@ -46,7 +46,7 @@ final class RunFailsafeRepositoryTest extends TestCase
     {
         $runId = $this->scratchRun('running');
 
-        self::assertTrue((new RunFailsafeRepository())->finalize(
+        self::assertTrue(new RunFailsafeRepository()->finalize(
             $runId,
             $status,
             'because',
@@ -81,8 +81,8 @@ final class RunFailsafeRepositoryTest extends TestCase
         $viaRepository = $this->scratchRun('running');
         $viaFailsafe = $this->scratchRun('running');
 
-        (new RunFailsafeRepository())->finalize($viaRepository, 'failed', 'x', dsn: self::dsn(self::$scratch));
-        (new RunFailsafe())->finalize($viaFailsafe, 'failed', 'x', dsn: self::dsn(self::$scratch));
+        new RunFailsafeRepository()->finalize($viaRepository, 'failed', 'x', dsn: self::dsn(self::$scratch));
+        new RunFailsafe()->finalize($viaFailsafe, 'failed', 'x', dsn: self::dsn(self::$scratch));
 
         self::assertFalse($this->storedRun($viaRepository)['resumable_after_failure']);
         self::assertFalse($this->storedRun($viaFailsafe)['resumable_after_failure']);
@@ -92,7 +92,7 @@ final class RunFailsafeRepositoryTest extends TestCase
     {
         $runId = $this->scratchRun('completed');
 
-        self::assertFalse((new RunFailsafeRepository())->finalize($runId, 'failed', 'late', dsn: self::dsn(self::$scratch)));
+        self::assertFalse(new RunFailsafeRepository()->finalize($runId, 'failed', 'late', dsn: self::dsn(self::$scratch)));
         self::assertSame('completed', $this->storedRun($runId)['status']);
         self::assertSame([], $this->events($runId));
     }
@@ -110,7 +110,7 @@ final class RunFailsafeRepositoryTest extends TestCase
         $pdo->exec('create trigger note_limit before update on scrape_runs for each row execute function note_limit()');
 
         try {
-            (new RunFailsafeRepository())->finalize($runId, 'failed', 'x', dsn: self::dsn(self::$scratch));
+            new RunFailsafeRepository()->finalize($runId, 'failed', 'x', dsn: self::dsn(self::$scratch));
             $limits = $pdo->prepare('select value from statement_limits');
             $limits->execute();
             self::assertSame(['5s'], $limits->fetchAll(PDO::FETCH_COLUMN));
@@ -138,7 +138,7 @@ final class RunFailsafeRepositoryTest extends TestCase
             $runId = DB::scalar(self::INSERT_RUN, [$shopId, 'running']);
             self::assertIsInt($runId);
 
-            (new RunFailsafeRepository())->recordEvent($runId, RunEvent::PAUSED, $payload, RunEvent::ACTOR_OPERATOR);
+            new RunFailsafeRepository()->recordEvent($runId, RunEvent::PAUSED, $payload, RunEvent::ACTOR_OPERATOR);
 
             self::assertEquals([(object) [
                 'event_type' => 'paused',

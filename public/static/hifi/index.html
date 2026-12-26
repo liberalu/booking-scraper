@@ -66,45 +66,25 @@
                 }
             )(window.fetch.bind(window));
         </script>
-        <script
-            src="https://unpkg.com/react@18.3.1/umd/react.development.js"
-            integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L"
-            crossorigin="anonymous"
-        ></script>
-        <script
-            src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"
-            integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm"
-            crossorigin="anonymous"
-        ></script>
-        <script
-            src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"
-            integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y"
-            crossorigin="anonymous"
-        ></script>
-        <script type="text/babel" src="/static/hifi/hf-tokens.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-icons.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-ui.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-shell.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-overview.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-runs.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-books.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-match.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-book.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-shopbooks.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-urls-shops.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-other.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-details.jsx"></script>
-        <script
-            type="text/babel"
-            src="/static/hifi/hf-more-details.jsx"
-        ></script>
-        <script type="text/babel" src="/static/hifi/hf-overlays.jsx"></script>
-        <script type="text/babel" src="/static/hifi/hf-issues.jsx"></script>
-        <script
-            type="text/babel"
-            src="/static/hifi/hf-issue-detail.jsx"
-        ></script>
-        <script type="text/babel">
+        <script src="/build/hifi/vendor/react.js"></script>
+        <script src="/build/hifi/hf-tokens.js"></script>
+        <script src="/build/hifi/hf-icons.js"></script>
+        <script src="/build/hifi/hf-ui.js"></script>
+        <script src="/build/hifi/hf-shell.js"></script>
+        <script src="/build/hifi/hf-overview.js"></script>
+        <script src="/build/hifi/hf-runs.js"></script>
+        <script src="/build/hifi/hf-books.js"></script>
+        <script src="/build/hifi/hf-match.js"></script>
+        <script src="/build/hifi/hf-book.js"></script>
+        <script src="/build/hifi/hf-shopbooks.js"></script>
+        <script src="/build/hifi/hf-urls-shops.js"></script>
+        <script src="/build/hifi/hf-other.js"></script>
+        <script src="/build/hifi/hf-details.js"></script>
+        <script src="/build/hifi/hf-more-details.js"></script>
+        <script src="/build/hifi/hf-overlays.js"></script>
+        <script src="/build/hifi/hf-issues.js"></script>
+        <script src="/build/hifi/hf-issue-detail.js"></script>
+        <script type="text/jsx">
             const DETAIL_BY_HEAD = {
                 runs: { page: "run-detail", param: "id" },
                 books: { page: "book-detail", param: "id" },

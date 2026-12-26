@@ -128,7 +128,7 @@ final class RunUrlReadRepository
         $items = [];
         foreach ($rows as $raw) {
             $row = DatabaseRow::from($raw);
-            $item = (new ScrapeUrlItem())->newFromBuilder($row->toArray());
+            $item = new ScrapeUrlItem()->newFromBuilder($row->toArray());
             $items[] = new RunUrlItem(
                 item: $item,
                 errorReason: $item->status === UrlItemStatus::Failed->value ? $row->nullableString('latest_error_reason') : null,

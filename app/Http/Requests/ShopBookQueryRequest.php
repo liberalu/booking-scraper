@@ -39,7 +39,7 @@ final class ShopBookQueryRequest extends ApiFormRequest
 
         return new ShopBookQueryInput(
             page: max(1, $this->integer('page', 1)),
-            perPage: max(1, min($this->integer('per_page', 30), 200)),
+            perPage: clamp($this->integer('per_page', 30), 1, 200),
             shop: $this->string('shop')->toString(),
             search: $this->string('search')->toString(),
             category: trim($this->string('category')->toString()),

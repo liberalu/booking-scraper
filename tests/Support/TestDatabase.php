@@ -46,7 +46,7 @@ final class TestDatabase
             $admin->exec('create database "' . $name . '"');
         }
 
-        (new Migrator(Migrator::connect($own), Migrator::defaultDir()))->apply();
+        new Migrator(Migrator::connect($own), Migrator::defaultDir())->apply();
 
         return $own;
     }

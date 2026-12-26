@@ -24,7 +24,7 @@ final class ScanSpiderContextTest extends TestCase
             'urls' => ['https://vaga.lt/a-book'],
         ]);
 
-        $requests = (new ReflectionClass($spider))->getMethod('initialRequests')->invoke($spider);
+        $requests = new ReflectionClass($spider)->getMethod('initialRequests')->invoke($spider);
 
         self::assertIsArray($requests);
         self::assertCount(1, $requests);
