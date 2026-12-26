@@ -160,10 +160,14 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
 
     /**
      * Many pages name the ISBN only as the SKU; other SKUs are the shop's own codes.
+     * A damaged copy has "-DF" or "df" after it.
      */
     private static function isbn(?string ...$candidates): ?string
     {
-        return array_find($candidates, Isbn::isValid(...));
+        return array_find(
+            array_map(static fn (?string $raw): string => preg_replace('/-?df$/iD', '', $raw ?? '') ?? '', $candidates),
+            Isbn::isValid(...),
+        );
     }
 
     private static function number(mixed $value): ?string

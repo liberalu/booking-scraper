@@ -118,6 +118,20 @@ final class TytoalbaParserTest extends TestCase
         self::assertSame("Jonas O'Brien, Ona", $data['author']);
     }
 
+    #[DataProvider('damagedCodes')]
+    public function testADamagedCopysCodeHoldsTheIsbn(string $sku): void
+    {
+        $page = '<h1>X (KNYGA SU DEFEKTAIS)</h1><script type="application/ld+json">{"@type":"Product","sku":"%s"}</script>';
+
+        self::assertSame('9786094667671', Parser::parseProductPage(sprintf($page, $sku))->fields['isbn']);
+    }
+
+    public static function damagedCodes(): Iterator
+    {
+        yield ['9786094667671-DF'];
+        yield ['9786094667671df'];
+    }
+
     public function testACopySharingTheShopsSkuIsItsOwnListing(): void
     {
         $page = '<h1>X</h1><script type="application/ld+json">{"@type":"Product","productID":"%s","sku":"9786094667671"}</script>';
