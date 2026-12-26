@@ -6,13 +6,12 @@ namespace App\Repositories;
 
 use App\DTO\UpsertResult;
 use App\Models\Price;
-use App\Repositories\Contracts\CrawlerPersistenceRepositoryInterface;
 use Closure;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
-final class CrawlerPersistenceRepository implements CrawlerPersistenceRepositoryInterface
+final class CrawlerPersistenceRepository
 {
     private const array TRACKED_FIELDS = [
         'price', 'description', 'image_url', 'author', 'isbn', 'publisher',

@@ -8,12 +8,11 @@ use App\Enums\RunPhase;
 use App\Enums\RunStatus;
 use App\Models\CronJob;
 use App\Models\ScrapeRun;
-use App\Repositories\Contracts\RunLifecycleRepositoryInterface;
 use App\Runs\RunEvent;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
-final readonly class RunLifecycleRepository implements RunLifecycleRepositoryInterface
+final readonly class RunLifecycleRepository
 {
     public function __construct(
         private RunFinisherRepository $finisher = new RunFinisherRepository(),

@@ -7,7 +7,7 @@ namespace App\Console\Commands;
 use App\Contracts\RunLauncher;
 use App\Enums\ScanMode;
 use App\Models\CronJob;
-use App\Repositories\Contracts\SchedulerRepositoryInterface;
+use App\Repositories\SchedulerRepository;
 use App\Support\CronSchedule;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -31,7 +31,7 @@ final class ScheduleRuns extends Command
     private array $firedAt = [];
 
     public function __construct(
-        private readonly SchedulerRepositoryInterface $schedules,
+        private readonly SchedulerRepository $schedules,
         private readonly RunLauncher $launcher,
     ) {
         parent::__construct();

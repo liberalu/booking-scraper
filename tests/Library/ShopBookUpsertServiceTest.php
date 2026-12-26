@@ -15,9 +15,11 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TestDatabase;
 
+#[Group('db')]
 final class ShopBookUpsertServiceTest extends TestCase
 {
     private static ?Capsule $capsule = null;

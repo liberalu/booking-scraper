@@ -6,7 +6,6 @@ namespace App\Crawler;
 
 use App\Enums\RunStatus;
 use App\Models\ScrapeRun;
-use App\Repositories\Contracts\RunLifecycleRepositoryInterface;
 use App\Repositories\CrawlerQueueRepository;
 use App\Repositories\RunLifecycleRepository;
 use App\Runs\RunReconciler;
@@ -35,7 +34,7 @@ final class RunLifecycle
     public function __construct(
         private readonly int $shopId,
         private readonly string $phase,
-        private readonly RunLifecycleRepositoryInterface $runs = new RunLifecycleRepository(),
+        private readonly RunLifecycleRepository $runs = new RunLifecycleRepository(),
         private readonly ScanLock $scanLock = new ScanLock(),
         private readonly float $lockWaitSeconds = 0.0,
     ) {

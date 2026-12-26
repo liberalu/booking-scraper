@@ -6,7 +6,6 @@ namespace App\Crawler;
 
 use App\DTO\UpsertResult;
 use App\Enums\CrawlerIssueType;
-use App\Repositories\Contracts\CrawlerPersistenceRepositoryInterface;
 use App\Repositories\CrawlerPersistenceRepository;
 use App\Repositories\ShopBookRepository;
 use App\Services\Books\ShopBookUpsertService;
@@ -26,7 +25,7 @@ final readonly class Persister
         private ShopBookUpsertService $upserts = new ShopBookUpsertService(),
         private ShopBookRepository $shopBooks = new ShopBookRepository(),
         private DiscoveredUrlService $urls = new DiscoveredUrlService(),
-        private CrawlerPersistenceRepositoryInterface $persistence = new CrawlerPersistenceRepository(),
+        private CrawlerPersistenceRepository $persistence = new CrawlerPersistenceRepository(),
         private ?array $attributeSchema = null,
         private IssueBuffer $issues = new IssueBuffer(),
     ) {

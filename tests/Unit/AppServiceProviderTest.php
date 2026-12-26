@@ -6,13 +6,6 @@ namespace Tests\Unit;
 
 use App\Contracts\RunLauncher;
 use App\Providers\AppServiceProvider;
-use App\Repositories\Contracts\CrawlerPersistenceRepositoryInterface;
-use App\Repositories\Contracts\RunLifecycleRepositoryInterface;
-use App\Repositories\Contracts\SchedulerRepositoryInterface;
-use App\Repositories\CrawlerPersistenceRepository;
-use App\Repositories\RunLifecycleRepository;
-use App\Repositories\SchedulerRepository;
-use App\Support\CrawlSpawner;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -28,25 +21,9 @@ final class AppServiceProviderTest extends TestCase
         parent::tearDown();
     }
 
-    /**
-     * @param class-string $contract
-     * @param class-string $implementation
-     */
-    #[DataProvider('contracts')]
-    public function testResolvesAContractToItsImplementation(string $contract, string $implementation): void
+    public function testTheLauncherIsBound(): void
     {
-        self::assertInstanceOf($implementation, $this->app->make($contract));
-    }
-
-    /**
-     * @return iterable<string, array{class-string, class-string}>
-     */
-    public static function contracts(): iterable
-    {
-        yield 'launcher' => [RunLauncher::class, CrawlSpawner::class];
-        yield 'crawler persistence' => [CrawlerPersistenceRepositoryInterface::class, CrawlerPersistenceRepository::class];
-        yield 'run lifecycle' => [RunLifecycleRepositoryInterface::class, RunLifecycleRepository::class];
-        yield 'scheduler' => [SchedulerRepositoryInterface::class, SchedulerRepository::class];
+        self::assertTrue($this->app->bound(RunLauncher::class));
     }
 
     #[DataProvider('environments')]

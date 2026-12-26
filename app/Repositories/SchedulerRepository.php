@@ -7,10 +7,9 @@ namespace App\Repositories;
 use App\Enums\RunPhase;
 use App\Enums\RunStatus;
 use App\Models\CronJob;
-use App\Repositories\Contracts\SchedulerRepositoryInterface;
 use Illuminate\Support\Facades\DB;
 
-final class SchedulerRepository implements SchedulerRepositoryInterface
+final class SchedulerRepository
 {
     private const int LOCK_NAMESPACE = 7351;
 

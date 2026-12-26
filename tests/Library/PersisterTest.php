@@ -16,11 +16,13 @@ use App\Support\Database;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Tests\Support\TestDatabase;
 use Tests\Support\Typed;
 
+#[Group('db')]
 final class PersisterTest extends TestCase
 {
     private static ?Capsule $capsule = null;
