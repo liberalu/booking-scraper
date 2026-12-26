@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Books\ShopBookCondition;
 use App\Casts\PostgresTextArray;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
@@ -44,8 +45,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, Author> $authors
  * @property-read Publisher|null $publisher
  * @property-read int|null $shop_books_count when loaded with loadCount()
- * @property-read numeric-string|null $shop_books_min_price when loaded with loadMin()
- * @property-read numeric-string|null $shop_books_max_price when loaded with loadMax()
+ * @property-read numeric-string|null $new_copies_min_price when loaded with loadMin()
+ * @property-read numeric-string|null $new_copies_max_price when loaded with loadMax()
  */
 #[Table(name: 'books')]
 #[WithoutTimestamps]
@@ -87,6 +88,16 @@ final class Book extends Model
     public function shopBooks(): HasMany
     {
         return $this->hasMany(ShopBook::class, 'book_id');
+    }
+
+    /**
+     * Without the damaged copies, whose price is not the book's.
+     *
+     * @return HasMany<ShopBook, $this>
+     */
+    public function newCopies(): HasMany
+    {
+        return $this->shopBooks()->where('condition', ShopBookCondition::New->value);
     }
 
     protected function casts(): array

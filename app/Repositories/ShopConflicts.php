@@ -15,7 +15,7 @@ final class ShopConflicts
      * the book page, so keep the two in step. The word keys are built only for
      * groups whose raw values differ, because the statistics read every book.
      */
-    public const string HAVING = 'count(distinct lower(title)) > 1'
+    public const string HAVING = "count(distinct lower(title)) filter (where condition = 'new') > 1"
         . ' or count(distinct year) > 1'
         . ' or (count(distinct lower(author)) > 1 and (' . self::AUTHOR_KEYS . ') > 1)'
         . ' or (count(distinct lower(publisher)) > 1 and (' . self::PUBLISHER_KEYS . ') > 1)';

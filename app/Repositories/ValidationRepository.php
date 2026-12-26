@@ -75,13 +75,17 @@ final readonly class ValidationRepository
     }
 
     /**
+     * A damaged copy next to the new one is not a duplicate.
+     *
      * @return LazyCollection<int, ShopBook>
      */
     public function sharingAnIsbn(int $shopId): LazyCollection
     {
         return $this->liveBooks($shopId)
             ->where('isbn', '!=', '')
-            ->whereExists($this->liveTwins($shopId)->whereColumn('twin.isbn', 'shop_books.isbn'))
+            ->whereExists($this->liveTwins($shopId)
+                ->whereColumn('twin.isbn', 'shop_books.isbn')
+                ->whereColumn('twin.condition', 'shop_books.condition'))
             ->select(['id', 'url', 'isbn'])
             ->cursor();
     }

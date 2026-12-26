@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Books\ShopBookCondition;
 use App\DTO\ReadModel\BookContributor;
 use App\DTO\ReadModel\DailyPrice;
 use App\Models\Book;
@@ -58,6 +59,8 @@ final class BookDetailReadRepository
     }
 
     /**
+     * Without damaged copies, whose price is not the book's.
+     *
      * @return list<DailyPrice> by shop, then by date
      */
     public function dailyPrices(Book $book, CarbonInterface $since): array
@@ -69,6 +72,7 @@ final class BookDetailReadRepository
             ->select('shops.name as shop')
             ->selectRaw("date_trunc('day', prices.scraped_at)::date as day, max(prices.price) as price")
             ->where('shop_books.book_id', $book->id)
+            ->where('shop_books.condition', ShopBookCondition::New->value)
             ->where('prices.scraped_at', '>=', $since)
             ->groupBy('shops.name', 'day')
             ->orderBy('shops.name')

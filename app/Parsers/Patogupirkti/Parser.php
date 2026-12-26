@@ -244,7 +244,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
         $isbnRaw = self::itempropText($html, 'isbn');
         if ($isbnRaw !== null) {
-            $normalized = Isbn::normalize($isbnRaw);
+            $normalized = self::bookIsbn($isbnRaw);
             if (Isbn::isValid($normalized)) {
                 $data['isbn'] = $normalized;
             }
@@ -286,7 +286,7 @@ final class Parser implements DiscoveryParser, ProductParser
         $data['pages'] ??= self::intOrNull($spec['Knygos puslapių skaičius'] ?? null);
 
         if ($data['isbn'] === null && ($spec['ISBN ar kodas'] ?? '') !== '') {
-            $normalized = Isbn::normalize($spec['ISBN ar kodas']);
+            $normalized = self::bookIsbn($spec['ISBN ar kodas']);
             if (Isbn::isValid($normalized)) {
                 $data['isbn'] = $normalized;
             }
@@ -324,6 +324,14 @@ final class Parser implements DiscoveryParser, ProductParser
         $data['type'] = BookClassifier::inferType($data);
 
         return new ParsedProduct($data);
+    }
+
+    /**
+     * A damaged copy has the book's ISBN with "-BR" after it.
+     */
+    private static function bookIsbn(string $raw): string
+    {
+        return preg_replace('/-?BR$/D', '', Isbn::normalize($raw)) ?? '';
     }
 
     private static function pageTitle(string $html): ?string

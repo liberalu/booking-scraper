@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Books\MatchStatus;
+use App\Books\ShopBookCondition;
 use App\Casts\PostgresTextArray;
 use App\Models\Concerns\HasSqlAlchemyDefaults;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -28,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $year
  * @property string|null $format
  * @property string $type
+ * @property string $condition
  * @property string|null $description
  * @property string|null $image_url
  * @property list<string>|null $categories
@@ -74,6 +76,7 @@ final class ShopBook extends Model
         'is_active' => true,
         'match_status' => MatchStatus::Unmatched->value,
         'type' => 'book',
+        'condition' => ShopBookCondition::New->value,
     ];
 
     /**

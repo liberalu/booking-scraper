@@ -16,7 +16,7 @@ Multi-shop Lithuanian book price scraper built with **roach-php** (crawler) and
 - **pegasas.lt** — Magento 2 PWA, scoped to Lithuanian-language categories: fiction, children, e-books, audiobooks and the clean children of non-fiction (list and reasons in `config/shops/pegasas.toml`). Until 2026-12-24 non-fiction was missing, so 1,253 books still on sale sat delisted. `graphql` strategy returns full metadata; `lupasearch` strategy is a fast supplementary index for daily price/stock rescans + new-arrivals detection (via `is_new`). Scan phase is a no-op (PWA pages have no parseable HTML — all data comes from discover).
 - **humanitas.lt** — WordPress + WooCommerce + WPML, ~81k-book catalogue (mostly imported German/English academic + Lithuanian originals). Cloudflare **Managed Challenge** on every URL — bypassed via the **FlareSolverr** sidecar (`app/Crawler/FlareSolverr.php`, opted in per-shop via the `[flaresolverr]` block in the TOML). Discovery uses the `categories` strategy paginated at `m575a2product_limit=1000` with `cntnt01page` (the 5000 server cap hangs FS Chromium on the 17 MB response); `parseProductPage` reads the `<div class="book-info">` block and gates non-LT books via `Leidinio kalba`. Cron: Sundays 02:00 discover → 04:00 scan. Coverage on calibration: 99.3% ISBN, 96.1% year, 92.7% format.
 - **baltoslankos.lt** — Sylius + Nuxt, ~2,650 titles (paper, e-books, audiobooks). `categories` reads the storefront's JSON API (100 per page, 27 requests: price, stock, author, format), scan adds ISBN, year, pages from the product page. The shop's own variant `type` decides what is a book. The API's `code` is an ISBN missing its last digit: a SKU, never an ISBN.
-- **tytoalba.lt** — the publisher's own shop on Verskis, ~790 titles, paper only. `sitemap` reads the single product sitemap (URLs only), scan takes everything from the product page. Damaged copies (`(KNYGA SU DEFEKTAIS)`, ~175) are separate listings and are stored without an ISBN, so a 1 € copy is not compared as the price of the book. The stored SKU is the page's `productID`: signed copies share the shop's own SKU with the regular edition.
+- **tytoalba.lt** — the publisher's own shop on Verskis, ~790 titles, paper only. `sitemap` reads the single product sitemap (URLs only), scan takes everything from the product page. Damaged copies (`(KNYGA SU DEFEKTAIS)`, ~175) are separate listings with the book's ISBN and `condition = used`. The stored SKU is the page's `productID`: signed copies share the shop's own SKU with the regular edition.
 - **mintis.eu** — PrestaShop, ~850 books. `sitemap` finds them, scan reads everything from the page's `data-product` JSON. Everything on sale counts as a book except DVDs, notebooks, calendars and card sets (`477…` codes): some books carry no ISBN or author. One page every 5 s; faster got the address blocked.
 - **jotema.lt** — CMS Made Simple, ~1,000 books. `categories` (12 per page) gives title and price, scan adds the ISBN. No price means no longer sold. The shop misprints some ISBNs as `987-…`; the parser repairs the prefix.
 - **kitosknygos.lt** — eZ Publish publisher catalogue without prices (it sells through knygynas.biz), so every book is out of stock with no price. Paginates by offset: `/(offset)/N`.
@@ -52,6 +52,7 @@ php artisan crawler:run discover --shop=humanitas --strategy=categories  # via F
 php artisan crawler:run discover --shop=patogupirkti --strategy=browser_categories --dry-run
 php artisan books:validate --shop=vaga                         # data-quality validator
 php artisan books:match --shop=vaga                            # steps 1 + 2
+php artisan books:hide-goods                                   # list films, music, calendars, games; --apply delists them
 php artisan books:match --shop=vaga --synthesis                # + step 3
 docker compose up -d flaresolverr                              # required for humanitas
 
@@ -317,6 +318,8 @@ ON CONFLICT (shop_id, key) DO UPDATE SET value=EXCLUDED.value, type=EXCLUDED.typ
 - `discovered_urls` table tracks all found URLs per shop (accumulate-only, never deleted)
 - `scrape_runs` table logs each run's phase/status for crash detection and resume
 - `shop_books` table stores full product metadata (title, author, ISBN, publisher, year, pages, etc.) — one row per book-as-it-appears-in-a-shop
+- `shop_books.condition` is `used` for damaged copies, read from the title (`ShopBookCondition`); a signed copy is `new`. A used copy is linked to its book but never counts towards the book's prices: read prices through `Book::newCopies()`
+- Only books, e-books and audiobooks are kept. `BookClassifier::isGoods()` rejects films, music, calendars and games; `books:hide-goods` delists the ones stored before a rule existed
 - `prices` table is append-only (one row per scrape per shop_book)
 - `books` table is for canonical records (shop-independent) — populated by match phase
 - Per-shop settings in `config/shops/<shop>.toml`, loaded at spider init time

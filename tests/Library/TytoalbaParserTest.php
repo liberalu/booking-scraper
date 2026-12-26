@@ -75,10 +75,10 @@ final class TytoalbaParserTest extends TestCase
             'isbn' => '9786094668562',
             'categories' => ['Knygos', 'Negrožinė', 'Psichologija, gyvenimo būdas, medicina'],
         ]];
-        yield 'damaged copy does not carry the ISBN of the book' => ['damaged_page.html', [
+        yield 'damaged copy carries the ISBN of the book' => ['damaged_page.html', [
             'title' => 'Trys tiesos apie Elsę (KNYGA SU DEFEKTAIS)',
             'price' => '4',
-            'isbn' => null,
+            'isbn' => '9786094664076',
             'type' => 'book',
         ]];
         yield 'upcoming book without an offer' => ['upcoming_page.html', [
@@ -127,16 +127,6 @@ final class TytoalbaParserTest extends TestCase
 
         self::assertSame($regular['isbn'], $signed['isbn']);
         self::assertNotSame($regular['sku'], $signed['sku']);
-    }
-
-    public function testRecognisesAMisspeltDamagedMark(): void
-    {
-        $data = Parser::parseProductPage(
-            '<h1>Man skauda (KNYG A SU DEFEKTAIS)</h1>'
-            . '<script type="application/ld+json">{"@type":"Product","sku":"9786094667671"}</script>',
-        )->fields;
-
-        self::assertNull($data['isbn']);
     }
 
     public function testAPageWithoutAProductIsNotABook(): void
