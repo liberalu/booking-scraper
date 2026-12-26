@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Crawler\FlareSolverrSettings;
 use App\Support\Config;
+use App\Support\FlareSolverrSettings;
 use PHPUnit\Framework\TestCase;
 
 final class ConfigTest extends TestCase

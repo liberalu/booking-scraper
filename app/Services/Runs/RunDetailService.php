@@ -7,11 +7,11 @@ namespace App\Services\Runs;
 use App\DTO\ReadModel\RunBookPage;
 use App\DTO\ReadModel\RunDetail;
 use App\DTO\Request\RunQueryInput;
+use App\Enums\RunBookChange;
+use App\Enums\RunStatus;
 use App\Exceptions\ActionFailed;
 use App\Models\ScrapeRun;
 use App\Repositories\RunDetailReadRepository;
-use App\Runs\RunBookChange;
-use App\Runs\RunStatus;
 
 final readonly class RunDetailService
 {

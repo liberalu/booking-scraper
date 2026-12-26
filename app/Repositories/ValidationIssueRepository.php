@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Issues\LifecycleState;
+use App\Enums\LifecycleState;
 use App\Support\UrlUtils;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;

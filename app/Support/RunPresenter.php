@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\RunPhase;
+use App\Enums\RunStatus;
+use App\Enums\ScanMode;
 use App\Models\ScrapeRun;
 use App\Models\ScrapeRunEvent;
-use App\Runs\RunPhase;
-use App\Runs\RunStatus;
-use App\Runs\ScanMode;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Date;
 

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Contracts;
 
 use App\DTO\SpawnedProcess;
+use App\Enums\ScanMode;
 use App\Runs\RunLaunchRequest;
-use App\Runs\ScanMode;
 
 interface RunLauncher
 {

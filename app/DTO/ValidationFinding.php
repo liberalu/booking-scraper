@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\DTO;
 
-use App\Issues\ValidatorIssueType;
+use App\Enums\ValidatorIssueType;
 use App\Models\ShopBook;
 
 final readonly class ValidationFinding

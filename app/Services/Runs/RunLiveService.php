@@ -7,13 +7,13 @@ namespace App\Services\Runs;
 use App\DTO\ReadModel\RunLive;
 use App\DTO\ReadModel\RunRate;
 use App\DTO\Request\RunQueryInput;
+use App\Enums\RunHealth;
+use App\Enums\RunStatus;
+use App\Enums\UrlItemStatus;
 use App\Models\ScrapeRun;
 use App\Models\ScrapeUrlItem;
 use App\Repositories\RunDetailReadRepository;
 use App\Repositories\RunLiveReadRepository;
-use App\Runs\RunHealth;
-use App\Runs\RunStatus;
-use App\Runs\UrlItemStatus;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Date;
 

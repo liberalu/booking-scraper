@@ -7,7 +7,8 @@ namespace App\Crawler;
 use App\Crawler\Discovery\DiscoverOptions;
 use App\Crawler\Discovery\ListingPage;
 use App\DTO\ParsedProduct;
-use App\Issues\CrawlerIssueType;
+use App\Enums\CrawlCounter;
+use App\Enums\CrawlerIssueType;
 use App\Support\Config;
 use RoachPHP\ItemPipeline\Item;
 

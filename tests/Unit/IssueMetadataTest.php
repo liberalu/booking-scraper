@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Issues\CrawlerIssueType;
-use App\Issues\ValidatorIssueType;
+use App\Enums\CrawlerIssueType;
+use App\Enums\ValidatorIssueType;
 use App\Support\IssueMetadata;
 use BackedEnum;
 use PHPUnit\Framework\Attributes\TestWith;

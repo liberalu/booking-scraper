@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\Books;
 
-use App\Books\DataSource;
 use App\DTO\ReadModel\BookDetail;
 use App\DTO\ReadModel\BookPriceHistory;
+use App\Enums\DataSource;
 use App\Models\Book;
 use App\Repositories\BookDetailReadRepository;
 use Illuminate\Support\Facades\Date;

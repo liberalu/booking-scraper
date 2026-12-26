@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\DTO\Request\IssueMutationInput;
-use App\Issues\LifecycleState;
+use App\Enums\LifecycleState;
 use Illuminate\Validation\Rule;
 
 final class IssueMutationRequest extends ApiFormRequest

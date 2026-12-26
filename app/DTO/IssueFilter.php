@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\DTO;
 
-use App\Issues\IssueKind;
-use App\Issues\IssueSeverity;
+use App\Enums\IssueKind;
+use App\Enums\IssueSeverity;
 
 /**
  * Which issues to list; null and '' leave a criterion out.

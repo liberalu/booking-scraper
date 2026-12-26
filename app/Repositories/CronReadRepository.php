@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\DTO\ReadModel\CronJobMetrics;
+use App\Enums\RunStatus;
 use App\Models\CronJob;
 use App\Models\ScrapeRun;
-use App\Runs\RunStatus;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;

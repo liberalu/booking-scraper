@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
-use App\Books\BookClassifier;
+use App\Support\BookClassifier;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Runs;
 
+use App\Enums\RunPhase;
+use App\Enums\ScanMode;
 use InvalidArgumentException;
 
 final readonly class RunLaunchRequest

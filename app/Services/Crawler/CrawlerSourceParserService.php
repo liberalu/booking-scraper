@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Crawler;
 
 use App\Parsers\DiscoveryParser;
+use App\Parsers\ParserRegistry;
 use App\Support\Config;
-use App\Support\ParserRegistry;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Support\Sleep;

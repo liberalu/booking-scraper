@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Discovery\UrlType;
 use App\DTO\ReadModel\ShopUrlBatch;
 use App\DTO\Request\LegacyFormInput;
+use App\Enums\UrlType;
 use App\Models\DiscoveredUrl;
 use App\Models\Shop;
 use Illuminate\Database\ConnectionInterface;

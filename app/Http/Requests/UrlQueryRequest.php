@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
-use App\Discovery\UrlType;
 use App\DTO\Request\UrlQueryInput;
+use App\Enums\UrlType;
 use Illuminate\Validation\Rule;
 
 final class UrlQueryRequest extends ApiFormRequest

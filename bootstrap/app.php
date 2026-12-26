@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Enums\FailureKind;
 use App\Exceptions\ActionFailed;
-use App\Exceptions\FailureKind;
 use App\Http\Middleware\DashboardBasicAuth;
 use App\Http\Middleware\SecurityHeaders;
 use App\Models\Book;

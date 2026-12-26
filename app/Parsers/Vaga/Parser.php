@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Parsers\Vaga;
 
-use App\Books\BookClassifier;
 use App\DTO\ParsedListing;
 use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
 use App\Parsers\StatesOriginalPrice;
+use App\Support\BookClassifier;
 use App\Support\CoverType;
 use DOMDocument;
 use DOMNode;

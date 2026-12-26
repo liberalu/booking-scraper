@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Enums\RunPhase;
+use App\Enums\RunStatus;
 use App\Models\CronJob;
 use App\Repositories\Contracts\SchedulerRepositoryInterface;
-use App\Runs\RunPhase;
-use App\Runs\RunStatus;
 use Illuminate\Support\Facades\DB;
 
 final class SchedulerRepository implements SchedulerRepositoryInterface

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Parsers\Almalittera;
 
-use App\Books\BookClassifier;
 use App\DTO\ParsedListing;
 use App\DTO\ParsedProduct;
 use App\Parsers\DiscoveryParser;
 use App\Parsers\ProductParser;
+use App\Support\BookClassifier;
 use App\Support\CoverType;
 
 final class Parser implements DiscoveryParser, ProductParser

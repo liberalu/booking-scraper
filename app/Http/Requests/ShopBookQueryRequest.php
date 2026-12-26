@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
-use App\Books\ShopBookType;
 use App\DTO\Request\ShopBookQueryInput;
+use App\Enums\ShopBookType;
 use Illuminate\Validation\Rule;
 
 final class ShopBookQueryRequest extends ApiFormRequest

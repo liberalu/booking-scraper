@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Crawler\Discovery;
 
 use App\Crawler\SpiderContext;
-use App\Discovery\DiscoveryStrategy;
+use App\Enums\DiscoveryStrategy;
 use App\Parsers\DiscoveryParser;
+use App\Parsers\ParserRegistry;
 use App\Parsers\ProductParser;
 use App\Support\Config;
-use App\Support\ParserRegistry;
 use RuntimeException;
 
 /**

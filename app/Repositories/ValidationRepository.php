@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Books\MatchStatus;
-use App\Books\ShopBookType;
-use App\Discovery\UrlType;
 use App\DTO\ValidationFinding;
+use App\Enums\MatchStatus;
+use App\Enums\ShopBookType;
+use App\Enums\UrlType;
 use App\Models\ShopBook;
 use Carbon\CarbonInterface;
 use Illuminate\Database\DatabaseManager;

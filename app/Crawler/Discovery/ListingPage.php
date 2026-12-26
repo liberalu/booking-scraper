@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Crawler\Discovery;
 
-use App\Books\BookClassifier;
 use App\Crawler\CrawlerContext;
 use App\Crawler\CrawlItem;
-use App\Discovery\UrlSource;
 use App\DTO\ParsedProduct;
-use App\Issues\CrawlerIssueType;
+use App\Enums\CrawlerIssueType;
+use App\Enums\UrlSource;
+use App\Support\BookClassifier;
 use Generator;
 use RoachPHP\Http\Response;
 use RoachPHP\Spider\ParseResult;

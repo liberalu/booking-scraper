@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-use App\Issues\IssueSeverity;
+use App\Enums\IssueSeverity;
 
 final class IssueMetadata
 {

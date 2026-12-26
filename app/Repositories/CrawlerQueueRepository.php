@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Discovery\UrlType;
-use App\Issues\LifecycleState;
-use App\Runs\ScanMode;
-use App\Runs\UrlItemStatus;
+use App\Enums\LifecycleState;
+use App\Enums\ScanMode;
+use App\Enums\UrlItemStatus;
+use App\Enums\UrlType;
 use App\Support\UrlUtils;
 use Generator;
 use Illuminate\Database\Query\Builder;

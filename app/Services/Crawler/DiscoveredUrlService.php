@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Crawler;
 
-use App\Discovery\UrlSource;
-use App\Discovery\UrlType;
+use App\Enums\UrlSource;
+use App\Enums\UrlType;
 use App\Models\DiscoveredUrl;
 use App\Repositories\DiscoveredUrlRepository;
 use App\Repositories\ShopBookRepository;

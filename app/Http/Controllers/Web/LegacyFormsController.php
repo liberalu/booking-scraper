@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Web;
 
-use App\DTO\LegacyActionKind;
+use App\Enums\FailureKind;
+use App\Enums\LegacyActionKind;
 use App\Exceptions\ActionFailed;
-use App\Exceptions\FailureKind;
 use App\Http\Requests\LegacyFormRequest;
 use App\Models\DiscoveredUrl;
 use App\Models\Shop;

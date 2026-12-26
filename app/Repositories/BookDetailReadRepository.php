@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Books\ShopBookCondition;
 use App\DTO\ReadModel\BookContributor;
 use App\DTO\ReadModel\DailyPrice;
+use App\Enums\ShopBookCondition;
 use App\Models\Book;
 use App\Models\ShopBook;
 use Carbon\CarbonInterface;

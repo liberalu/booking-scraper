@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
-use App\Issues\CrawlerIssueType;
+use App\Enums\CrawlCounter;
+use App\Enums\CrawlerIssueType;
+use App\Parsers\ParserRegistry;
 use App\Parsers\PricedByListing;
 use App\Parsers\ProductParser;
 use App\Support\Config;
-use App\Support\ParserRegistry;
 use App\Support\UrlUtils;
 
 /**

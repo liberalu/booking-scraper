@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\Books;
 
-use App\Books\DataSource;
 use App\DTO\CanonicalAuthor;
 use App\DTO\CanonicalRecord;
+use App\Enums\DataSource;
 use App\Models\Book;
 use App\Repositories\CanonicalBookRepository;
 use App\Support\Isbn;

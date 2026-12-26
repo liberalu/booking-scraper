@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\DTO\Request\CronMutationInput;
-use App\Runs\RunPhase;
+use App\Enums\RunPhase;
 use Illuminate\Validation\Rule;
 
 final class CronMutationRequest extends ApiFormRequest

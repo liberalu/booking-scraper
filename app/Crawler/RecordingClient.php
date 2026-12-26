@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
-use App\Issues\CrawlerIssueType;
+use App\Enums\CrawlCounter;
+use App\Enums\CrawlerIssueType;
 use GuzzleHttp\Exception\BadResponseException;
 use ReflectionClass;
 use RoachPHP\Http\ClientInterface;

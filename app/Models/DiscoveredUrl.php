@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Discovery\UrlType;
+use App\Enums\UrlType;
 use App\Models\Concerns\HasSqlAlchemyDefaults;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;

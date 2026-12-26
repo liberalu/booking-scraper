@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
+use App\Enums\CrawlCounter;
 use App\Models\DiscoveredUrl;
+use App\Parsers\ParserRegistry;
 use App\Parsers\ProductParser;
 use App\Parsers\ScanUrlRewriter;
 use App\Support\Config;
 use App\Support\CrawlerUrlPolicy;
-use App\Support\ParserRegistry;
 use Generator;
 use Override;
 use Psr\Http\Message\RequestInterface;

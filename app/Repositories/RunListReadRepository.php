@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Discovery\DiscoveryStrategy;
 use App\DTO\ReadModel\Page;
 use App\DTO\ReadModel\RunItemCounts;
 use App\DTO\ReadModel\RunKpis;
 use App\DTO\Request\RunQueryInput;
+use App\Enums\DiscoveryStrategy;
+use App\Enums\RunPhase;
+use App\Enums\RunStatus;
 use App\Models\ScrapeRun;
-use App\Runs\RunPhase;
-use App\Runs\RunStatus;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Date;

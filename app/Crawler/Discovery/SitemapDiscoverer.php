@@ -6,8 +6,8 @@ namespace App\Crawler\Discovery;
 
 use App\Crawler\CrawlerContext;
 use App\Crawler\CrawlItem;
-use App\Discovery\UrlSource;
-use App\Issues\CrawlerIssueType;
+use App\Enums\CrawlerIssueType;
+use App\Enums\UrlSource;
 use Generator;
 use RoachPHP\Http\Request;
 use RoachPHP\Http\Response;

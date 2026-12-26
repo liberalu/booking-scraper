@@ -10,10 +10,11 @@ use App\DTO\ReadModel\IssueDetail;
 use App\DTO\ReadModel\IssueGroup;
 use App\DTO\ReadModel\IssueList;
 use App\DTO\Request\IssueQueryInput;
-use App\Issues\IssueKind;
-use App\Issues\IssueSeverity;
-use App\Issues\LifecycleState;
-use App\Issues\ValidatorIssueType;
+use App\Enums\IssueKind;
+use App\Enums\IssueSeverity;
+use App\Enums\LifecycleState;
+use App\Enums\SortDirection;
+use App\Enums\ValidatorIssueType;
 use App\Models\Book;
 use App\Models\ShopBook;
 use App\Models\ValidationIssue;
@@ -21,7 +22,6 @@ use App\Repositories\IssueAggregateReadRepository;
 use App\Repositories\IssueDetailReadRepository;
 use App\Repositories\ShopRepository;
 use App\Repositories\UnifiedIssueReadRepository;
-use App\Support\SortDirection;
 use Illuminate\Support\Facades\Date;
 
 final readonly class IssueReadService

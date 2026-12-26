@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Issues\LifecycleState;
+use App\Enums\LifecycleState;
+use App\Enums\RunStatus;
+use App\Enums\UrlItemStatus;
 use App\Models\ValidationIssue;
 use App\Runs\FailureReason;
 use App\Runs\RunEvent;
-use App\Runs\RunStatus;
-use App\Runs\UrlItemStatus;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 

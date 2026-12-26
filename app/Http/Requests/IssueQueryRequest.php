@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\DTO\Request\IssueQueryInput;
-use App\Issues\IssueKind;
-use App\Issues\IssueSeverity;
-use App\Issues\LifecycleState;
+use App\Enums\IssueKind;
+use App\Enums\IssueSeverity;
+use App\Enums\LifecycleState;
 use Illuminate\Validation\Rule;
 
 final class IssueQueryRequest extends ApiFormRequest

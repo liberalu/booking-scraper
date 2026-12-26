@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\DTO\Result;
 
-use App\Runs\ScanMode;
+use App\Enums\ScanMode;
 
 final readonly class RunStarted
 {

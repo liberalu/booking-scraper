@@ -8,8 +8,8 @@ use App\DTO\ReadModel\Page;
 use App\DTO\ReadModel\UrlList;
 use App\DTO\ReadModel\UrlStats;
 use App\DTO\Request\UrlQueryInput;
+use App\Enums\SortDirection;
 use App\Models\DiscoveredUrl;
-use App\Support\SortDirection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
 

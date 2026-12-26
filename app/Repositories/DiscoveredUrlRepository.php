@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Discovery\UrlType;
-use App\Issues\LifecycleState;
+use App\Enums\LifecycleState;
+use App\Enums\UrlType;
 use App\Models\DiscoveredUrl;
 use App\Support\UrlUtils;
 use Illuminate\Support\Facades\Date;

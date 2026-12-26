@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\DTO\ReadModel;
 
-use App\Issues\IssueKind;
+use App\Enums\IssueKind;
 use App\Support\IssueMetadata;
 use App\Support\RunPresenter;
 use Carbon\CarbonInterface;

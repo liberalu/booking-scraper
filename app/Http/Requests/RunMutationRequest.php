@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\DTO\Request\RunMutationInput;
-use App\Runs\RunPhase;
-use App\Runs\ScanMode;
+use App\Enums\RunPhase;
+use App\Enums\ScanMode;
 use App\Support\Config;
 use App\Support\CrawlerUrlPolicy;
 use Closure;

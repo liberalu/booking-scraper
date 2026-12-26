@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Enums\RunStatus;
 use App\Models\ScrapeRun;
 use App\Models\ValidationIssue;
-use App\Runs\RunStatus;
 
 final class RepeatedFailureReadRepository
 {

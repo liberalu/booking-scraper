@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-use App\Discovery\UrlType;
+use App\Enums\UrlType;
 use App\Models\DiscoveredUrl;
 
 final class UrlPresenter

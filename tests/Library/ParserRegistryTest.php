@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
-use App\Support\ParserRegistry;
+use App\Parsers\ParserRegistry;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;

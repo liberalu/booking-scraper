@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
-use App\Discovery\UrlSource;
 use App\DTO\ParsedProduct;
+use App\Enums\ItemKind;
+use App\Enums\UrlSource;
 
 /**
  * The payloads spiders hand to PersistItemProcessor.

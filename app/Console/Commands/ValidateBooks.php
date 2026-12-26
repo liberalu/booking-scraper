@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Crawler\RunLifecycle;
+use App\Enums\RunStatus;
 use App\Repositories\ShopRepository;
-use App\Runs\RunStatus;
 use App\Services\MatchService;
 use App\Services\ValidateService;
 use App\Support\Database;

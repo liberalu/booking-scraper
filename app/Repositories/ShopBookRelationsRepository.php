@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Books\AuthorNames;
 use App\Models\ShopAuthor;
 use App\Models\ShopBookAttribute;
+use App\Support\AuthorNames;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 

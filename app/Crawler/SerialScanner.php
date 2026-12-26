@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\DTO\FetchedPage;
+use App\Enums\CrawlCounter;
 use App\Support\Config;
 use RoachPHP\ItemPipeline\Item;
 use Throwable;

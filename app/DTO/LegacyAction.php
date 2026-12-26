@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\DTO;
 
+use App\Enums\LegacyActionKind;
 use LogicException;
 
 final readonly class LegacyAction

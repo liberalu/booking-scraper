@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\DTO\ReadModel;
 
+use App\Enums\RunBookChange;
 use App\Models\ShopBook;
 use App\Models\ShopBookChange;
-use App\Runs\RunBookChange;
 use App\Support\BookPresenter;
 use App\Support\Queries;
 

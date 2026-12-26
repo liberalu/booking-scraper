@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace App\Crawler\Discovery;
 
 use App\Crawler\CrawlerContext;
-use App\Discovery\GraphQlUrls;
-use App\Issues\CrawlerIssueType;
+use App\Enums\CrawlerIssueType;
 use App\Parsers\PricedByListing;
 use App\Runs\RunEvent;
 use App\Runs\RunFailsafe;

@@ -122,7 +122,7 @@ curl -s 'http://localhost:12345/-/ready'                             # Alloy rea
 - **One Laravel application, rooted at the repository.** The crawler, the domain
   library and the dashboard were three composer projects wired together with
   path repositories until 2026-08-26; they are now `app/Crawler/`,
-  `app/{Models,DTO,Queries,Services,Repositories,Runs,Discovery,Parsers,Support}/`
+  `app/{Models,DTO,Enums,Queries,Services,Repositories,Runs,Parsers,Support}/`
   and `app/Http/` in one project.
 - **Crawler:** roach-php, synchronous (no event loop) — `app/Crawler/`
 - **DB:** PostgreSQL via Eloquent; the schema baseline is
@@ -288,7 +288,7 @@ The rules live in `ValidationChecks` (`app/Services/ValidationChecks.php`), the 
 
 Two regression guards keep this honest: a source-level check that each gate is written exactly once and that only `liveBooks()` starts a query (`tests/Library/ValidateServiceStructuralTest.php`), and an all-inactive-shop integration test asserting **no** validator fires on delisted rows (`tests/Library/ValidateServiceGatesTest.php`) — that one catches a new check that forgets the gate, which a grep cannot. Seven checks had drifted ungated until 2026-07-25 (`book_no_metadata`, `book_no_signals`, `price_zero`, `format_is_dimensions`, `non_book_has_isbn`, `orphan_no_url`, `url_aliases`).
 
-New issue types are cases of `ValidatorIssueType` (`app/Issues/ValidatorIssueType.php`), which also names the field each one is about, **and** need a severity and a description in `IssueMetadata` (`app/Support/IssueMetadata.php`); `IssueMetadataTest` fails without them. Never rename a value: `resolveGone()` would silently close the real backlog and open a bogus one.
+New issue types are cases of `ValidatorIssueType` (`app/Enums/ValidatorIssueType.php`), which also names the field each one is about, **and** need a severity and a description in `IssueMetadata` (`app/Support/IssueMetadata.php`); `IssueMetadataTest` fails without them. Never rename a value: `resolveGone()` would silently close the real backlog and open a bogus one.
 
 **The non-product auto-heal runs first.** `ValidateService::run()` calls `deactivateNonProducts()` before any check; it used to sit inside the classification check, after the duplicate checks, so a book it was about to delist still fired `isbn_duplicate` against its live twin (27 open findings on humanitas pointed at inactive books).
 

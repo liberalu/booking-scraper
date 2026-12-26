@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Discovery\DiscoveryStrategy;
-use App\Discovery\UrlSource;
 use App\DTO\ReadModel\Page;
 use App\DTO\ReadModel\RunUrlItem;
 use App\DTO\Request\RunQueryInput;
+use App\Enums\DiscoveryStrategy;
+use App\Enums\RunPhase;
+use App\Enums\SortDirection;
+use App\Enums\UrlItemStatus;
+use App\Enums\UrlSource;
 use App\Models\DiscoveredUrl;
 use App\Models\ScrapeRun;
 use App\Models\ScrapeUrlItem;
-use App\Runs\RunPhase;
-use App\Runs\UrlItemStatus;
-use App\Support\SortDirection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;

@@ -6,8 +6,8 @@ namespace Tests\Feature;
 
 use App\Contracts\RunLauncher;
 use App\DTO\SpawnedProcess;
+use App\Enums\ScanMode;
 use App\Runs\RunLaunchRequest;
-use App\Runs\ScanMode;
 use ArrayObject;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;

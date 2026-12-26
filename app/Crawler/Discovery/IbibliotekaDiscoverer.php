@@ -6,8 +6,7 @@ namespace App\Crawler\Discovery;
 
 use App\Crawler\CrawlerContext;
 use App\Crawler\CrawlItem;
-use App\Discovery\IbibliotekaApiUrls;
-use App\Discovery\UrlSource;
+use App\Enums\UrlSource;
 use App\Parsers\IbibliotekaSearchParser;
 use Generator;
 use RoachPHP\Http\Request;

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\DTO\Request\RunQueryInput;
-use App\Runs\RunStatus;
-use App\Runs\UrlItemStatus;
+use App\Enums\RunStatus;
+use App\Enums\UrlItemStatus;
 use Illuminate\Validation\Rule;
 
 final class RunQueryRequest extends ApiFormRequest

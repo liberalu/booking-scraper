@@ -6,9 +6,9 @@ namespace App\Support;
 
 use App\Contracts\RunLauncher;
 use App\DTO\SpawnedProcess;
+use App\Enums\RunPhase;
+use App\Enums\ScanMode;
 use App\Runs\RunLaunchRequest;
-use App\Runs\RunPhase;
-use App\Runs\ScanMode;
 use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;

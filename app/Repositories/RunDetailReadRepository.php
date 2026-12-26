@@ -7,12 +7,12 @@ namespace App\Repositories;
 use App\DTO\ReadModel\RunBookPage;
 use App\DTO\ReadModel\RunIssueCount;
 use App\DTO\ReadModel\RunItemCounts;
+use App\Enums\RunBookChange;
+use App\Enums\UrlItemStatus;
 use App\Models\ScrapeRun;
 use App\Models\ScrapeRunEvent;
 use App\Models\ShopBook;
 use App\Models\ValidationIssue;
-use App\Runs\RunBookChange;
-use App\Runs\UrlItemStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\DTO\ReadModel;
 
+use App\Enums\UrlItemStatus;
 use App\Models\DiscoveredUrl;
-use App\Runs\UrlItemStatus;
 use App\Support\RunPresenter;
 
 /**

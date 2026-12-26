@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
-use App\Books\BookClassifier;
 use App\Crawler\Discovery\DiscoverOptions;
 use App\DTO\ParsedProduct;
+use App\Support\BookClassifier;
 use App\Support\Config;
 use RuntimeException;
 use Symfony\Component\Process\Process;

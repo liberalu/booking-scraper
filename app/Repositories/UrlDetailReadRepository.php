@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\DTO\ReadModel\UrlDetail;
+use App\Enums\UrlItemStatus;
 use App\Models\DiscoveredUrl;
 use App\Models\ScrapeUrlItem;
-use App\Runs\UrlItemStatus;
 
 final class UrlDetailReadRepository
 {

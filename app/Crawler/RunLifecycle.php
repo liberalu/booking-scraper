@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
+use App\Enums\RunStatus;
 use App\Models\ScrapeRun;
 use App\Repositories\Contracts\RunLifecycleRepositoryInterface;
 use App\Repositories\CrawlerQueueRepository;
 use App\Repositories\RunLifecycleRepository;
 use App\Runs\RunReconciler;
-use App\Runs\RunStatus;
 use App\Runs\ScanLock;
 use Illuminate\Support\Sleep;
 use RuntimeException;

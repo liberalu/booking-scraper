@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
-use App\Discovery\GraphQlUrls;
-use App\Discovery\IbibliotekaApiUrls;
-use App\Discovery\LupaSearchUrls;
+use App\Crawler\Discovery\GraphQlUrls;
+use App\Crawler\Discovery\IbibliotekaApiUrls;
+use App\Crawler\Discovery\LupaSearchUrls;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Typed;
 

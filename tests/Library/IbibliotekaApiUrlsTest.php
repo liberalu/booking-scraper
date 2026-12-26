@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
-use App\Discovery\IbibliotekaApiUrls;
+use App\Crawler\Discovery\IbibliotekaApiUrls;
 use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

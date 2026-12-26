@@ -7,10 +7,10 @@ namespace App\Services\Runs;
 use App\DTO\Request\RunMutationInput;
 use App\DTO\Result\AcknowledgedFailures;
 use App\DTO\Result\RunState;
+use App\Enums\RunStatus;
 use App\Exceptions\ActionFailed;
 use App\Models\ScrapeRun;
 use App\Repositories\ScrapeRunRepository;
-use App\Runs\RunStatus;
 
 final readonly class RunMutationsService
 {

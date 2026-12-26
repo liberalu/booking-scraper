@@ -7,11 +7,11 @@ namespace App\Services\Runs;
 use App\DTO\ReadModel\Page;
 use App\DTO\ReadModel\RunUrlList;
 use App\DTO\Request\RunQueryInput;
+use App\Enums\RunPhase;
+use App\Enums\SortDirection;
+use App\Enums\UrlItemStatus;
 use App\Models\ScrapeRun;
 use App\Repositories\RunUrlReadRepository;
-use App\Runs\RunPhase;
-use App\Runs\UrlItemStatus;
-use App\Support\SortDirection;
 
 final readonly class RunUrlService
 {

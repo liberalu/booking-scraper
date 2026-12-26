@@ -8,13 +8,13 @@ use App\DTO\ReadModel\CatalogueTotals;
 use App\DTO\ReadModel\FieldCompleteness;
 use App\DTO\ReadModel\IssueTypeCount;
 use App\DTO\ReadModel\ShopStats;
-use App\Issues\LifecycleState;
+use App\Enums\LifecycleState;
+use App\Enums\RunStatus;
+use App\Enums\UrlItemStatus;
 use App\Models\Price;
 use App\Models\ScrapeRun;
 use App\Models\ShopBook;
 use App\Runs\RunEvent;
-use App\Runs\RunStatus;
-use App\Runs\UrlItemStatus;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 

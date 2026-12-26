@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Enums\RunStatus;
 use App\Runs\RunEvent;
-use App\Runs\RunStatus;
 use PDO;
 use RuntimeException;
 

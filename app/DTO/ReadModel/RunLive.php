@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\DTO\ReadModel;
 
+use App\Enums\RunHealth;
 use App\Models\ScrapeRun;
 use App\Models\ScrapeRunEvent;
 use App\Models\ScrapeUrlItem;
 use App\Repositories\RunReconcilerRepository;
-use App\Runs\RunHealth;
 use App\Support\RunPresenter;
 use Carbon\CarbonInterface;
 

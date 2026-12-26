@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Library;
 
 use App\Crawler\IssueBuffer;
-use App\Issues\CrawlerIssueType;
+use App\Enums\CrawlerIssueType;
 use App\Models\Shop;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;

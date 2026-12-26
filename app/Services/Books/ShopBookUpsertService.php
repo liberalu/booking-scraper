@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace App\Services\Books;
 
-use App\Books\AuthorNames;
-use App\Books\BookClassifier;
-use App\Books\MatchStatus;
-use App\Books\ShopBookCondition;
 use App\DTO\FieldChange;
 use App\DTO\ScrapedBook;
 use App\DTO\UpsertResult;
+use App\Enums\MatchStatus;
+use App\Enums\ShopBookCondition;
 use App\Models\ShopBook;
+use App\Parsers\ParserRegistry;
 use App\Parsers\StatesOriginalPrice;
 use App\Repositories\ShopBookRelationsRepository;
 use App\Repositories\ShopBookRepository;
-use App\Support\ParserRegistry;
+use App\Support\AuthorNames;
+use App\Support\BookClassifier;
 use App\Support\UrlUtils;
 use Illuminate\Support\Facades\Date;
 use Psr\Log\LoggerInterface;

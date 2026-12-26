@@ -12,7 +12,7 @@ use App\Crawler\Discovery\GraphQlDiscoverer;
 use App\Crawler\Discovery\IbibliotekaDiscoverer;
 use App\Crawler\Discovery\LupaSearchDiscoverer;
 use App\Crawler\Discovery\SitemapDiscoverer;
-use App\Discovery\DiscoveryStrategy;
+use App\Enums\DiscoveryStrategy;
 use Generator;
 use Override;
 use RoachPHP\Extensions\LoggerExtension;

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
-use App\Books\ShopBookType;
 use App\DTO\ParsedProduct;
 use App\DTO\ValidatedItem;
-use App\Issues\CrawlerIssueType;
+use App\Enums\CrawlerIssueType;
+use App\Enums\ShopBookType;
 use App\Support\Isbn;
 use App\Support\Markdown;
 

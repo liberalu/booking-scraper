@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Enums\ScanMode;
 use App\Models\CronJob;
-use App\Runs\ScanMode;
 use App\Support\CronSchedule;
 use DateTimeImmutable;
 use DateTimeZone;

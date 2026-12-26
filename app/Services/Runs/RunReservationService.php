@@ -7,14 +7,14 @@ namespace App\Services\Runs;
 use App\DTO\ReadModel\RetryReservation;
 use App\DTO\ReadModel\RunStateSnapshot;
 use App\DTO\Request\RunMutationInput;
+use App\Enums\RunPhase;
+use App\Enums\RunStatus;
 use App\Exceptions\ActionFailed;
 use App\Models\ScrapeRun;
 use App\Repositories\RunFailsafeRepository;
 use App\Repositories\RunReconcilerRepository;
 use App\Repositories\RunSpawnRepository;
 use App\Runs\RunEvent;
-use App\Runs\RunPhase;
-use App\Runs\RunStatus;
 
 /**
  * Which runs an operator may take up again, and what is written to one before its crawl is launched.

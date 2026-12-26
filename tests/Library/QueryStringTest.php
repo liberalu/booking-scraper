@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
-use App\Discovery\QueryString;
+use App\Crawler\Discovery\QueryString;
 use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

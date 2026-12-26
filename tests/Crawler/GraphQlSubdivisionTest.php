@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Crawler;
 
 use App\Crawler\DiscoverSpider;
-use App\Discovery\GraphQlUrls;
+use App\Crawler\Discovery\GraphQlUrls;
 use App\Support\Database;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;

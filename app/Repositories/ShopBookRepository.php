@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Books\MatchMethod;
-use App\Books\MatchStatus;
+use App\Enums\MatchMethod;
+use App\Enums\MatchStatus;
 use App\Models\BookIsbn;
 use App\Models\ShopBook;
 use App\Support\UrlUtils;

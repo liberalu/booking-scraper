@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-use App\Crawler\FlareSolverrSettings;
 use PhpCollective\Toml\Toml;
 use RuntimeException;
 

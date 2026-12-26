@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
-use App\Books\ShopBookCondition;
 use App\DTO\Request\BookQueryInput;
+use App\Enums\ShopBookCondition;
 use App\Models\Book;
 use App\Models\BookIsbn;
 use App\Models\Shop;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\DTO\UpsertResult;
-use App\Issues\CrawlerIssueType;
+use App\Enums\CrawlerIssueType;
 use App\Repositories\Contracts\CrawlerPersistenceRepositoryInterface;
 use App\Repositories\CrawlerPersistenceRepository;
 use App\Repositories\ShopBookRepository;

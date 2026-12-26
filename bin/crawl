@@ -21,9 +21,9 @@ use App\Support\CrawlSpawner;
 use App\Crawler\BrowserCategoryDiscoverer;
 use App\Crawler\CrawlerContext;
 use App\Crawler\PostPhase;
-use App\Discovery\GraphQlUrls;
-use App\Discovery\IbibliotekaApiUrls;
-use App\Discovery\LupaSearchUrls;
+use App\Crawler\Discovery\GraphQlUrls;
+use App\Crawler\Discovery\IbibliotekaApiUrls;
+use App\Crawler\Discovery\LupaSearchUrls;
 use App\Runs\ProgressReporter;
 use App\Crawler\Persister;
 use App\Crawler\RoachContainer;
@@ -183,7 +183,7 @@ function recordDiscoverCloseIssues(
     $filtered = $crawler->filteredCount();
     if ($filtered > 0) {
         $crawler->issues()->add(
-            App\Issues\CrawlerIssueType::UrlPatternFiltered,
+            App\Enums\CrawlerIssueType::UrlPatternFiltered,
             'url',
             '',
             "{$filtered} URLs excluded by pattern"
@@ -191,7 +191,7 @@ function recordDiscoverCloseIssues(
     }
     if ($urlsYielded === 0 && $urlsBefore > 0) {
         $crawler->issues()->add(
-            App\Issues\CrawlerIssueType::DiscoverZeroYield,
+            App\Enums\CrawlerIssueType::DiscoverZeroYield,
             'run',
             $baseUrl,
             "phase=discover_{$strategy}, shop had {$urlsBefore} URLs pre-run"
@@ -320,11 +320,11 @@ if (!in_array($command, ['scan', 'discover'], true)) {
 }
 
 $shopName = $opts['shop'] ?? 'vaga';
-if (!App\Support\ParserRegistry::has($shopName)) {
+if (!App\Parsers\ParserRegistry::has($shopName)) {
     fail(sprintf(
         "no parser for shop '%s' — known shops: %s",
         $shopName,
-        implode(', ', App\Support\ParserRegistry::shops())
+        implode(', ', App\Parsers\ParserRegistry::shops())
     ));
 }
 
@@ -370,7 +370,7 @@ if ($dryRun && $command === 'discover') {
     if ($strategy !== 'categories' || !$config->hasStrategy($strategy) || $config->flaresolverr() !== null) {
         fail('discover --dry-run supports direct category discovery');
     }
-    $parser = App\Support\ParserRegistry::for($shopName);
+    $parser = App\Parsers\ParserRegistry::for($shopName);
     if (!is_subclass_of($parser, App\Parsers\DiscoveryParser::class)) {
         fail("shop '{$shopName}' does not implement category discovery");
     }
@@ -731,7 +731,7 @@ printf(
 
 
 if ($dryRun) {
-    $parser = App\Support\ParserRegistry::for($shopName);
+    $parser = App\Parsers\ParserRegistry::for($shopName);
     $flareSolverr = $config->flaresolverr()?->client();
     $client = $dryRunClient();
     $failed = 0;

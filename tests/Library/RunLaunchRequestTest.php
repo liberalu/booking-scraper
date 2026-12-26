@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\Enums\RunPhase;
 use App\Runs\RunLaunchRequest;
-use App\Runs\RunPhase;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

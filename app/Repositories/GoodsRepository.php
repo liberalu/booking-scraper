@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Books\BookClassifier;
-use App\Books\ShopBookType;
-use App\Discovery\UrlType;
+use App\Enums\ShopBookType;
+use App\Enums\UrlType;
 use App\Models\DiscoveredUrl;
 use App\Models\ShopBook;
+use App\Support\BookClassifier;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
-use App\Discovery\UrlSource;
+use App\Enums\CrawlCounter;
+use App\Enums\ItemKind;
+use App\Enums\UrlSource;
 use LogicException;
 use RoachPHP\ItemPipeline\ItemInterface;
 use RoachPHP\ItemPipeline\Processors\ItemProcessorInterface;

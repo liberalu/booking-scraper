@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Enums\RunPhase;
+use App\Enums\ScanMode;
 use App\Runs\RunLaunchRequest;
-use App\Runs\RunPhase;
-use App\Runs\ScanMode;
 use App\Support\CrawlSpawner;
 use App\Support\Database;
 use InvalidArgumentException;

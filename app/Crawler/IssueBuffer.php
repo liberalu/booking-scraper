@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Crawler;
 
-use App\Issues\CrawlerIssueType;
+use App\Enums\CrawlerIssueType;
 use App\Repositories\ValidationIssueRepository;
 use App\Support\Database;
 use Throwable;

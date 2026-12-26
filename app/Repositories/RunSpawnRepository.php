@@ -6,11 +6,11 @@ namespace App\Repositories;
 
 use App\DTO\ReadModel\RunStateSnapshot;
 use App\DTO\Request\RunMutationInput;
+use App\Enums\RunPhase;
+use App\Enums\RunStatus;
+use App\Enums\UrlItemStatus;
 use App\Models\ScrapeRun;
 use App\Models\Shop;
-use App\Runs\RunPhase;
-use App\Runs\RunStatus;
-use App\Runs\UrlItemStatus;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Date;

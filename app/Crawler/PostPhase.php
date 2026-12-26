@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\Contracts\RunLauncher;
+use App\Enums\RunPhase;
+use App\Enums\ScanMode;
 use App\Models\CronJob;
 use App\Repositories\PostPhaseRepository;
 use App\Runs\RunEvent;
 use App\Runs\RunFailsafe;
-use App\Runs\RunPhase;
-use App\Runs\ScanMode;
 use App\Services\MatchService;
 use App\Support\CronSchedule;
 use Throwable;

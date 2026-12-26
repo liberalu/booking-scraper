@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Books\DataSource;
 use App\DTO\ReadModel\BookStatistics;
+use App\Enums\DataSource;
 use App\Models\Book;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Books\DataSource;
-use App\Books\MatchMethod;
-use App\Books\MatchStatus;
-use App\Books\ShopBookCondition;
+use App\Enums\DataSource;
+use App\Enums\MatchMethod;
+use App\Enums\MatchStatus;
+use App\Enums\ShopBookCondition;
 use App\Models\Book;
 use App\Models\BookIsbn;
 use App\Models\Publisher;

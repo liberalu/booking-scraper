@@ -11,14 +11,14 @@ use App\DTO\Result\RerunStarted;
 use App\DTO\Result\RunContinued;
 use App\DTO\Result\RunRetried;
 use App\DTO\Result\RunStarted;
+use App\Enums\RunPhase;
+use App\Enums\RunStatus;
+use App\Enums\ScanMode;
 use App\Exceptions\ActionFailed;
 use App\Models\ScrapeRun;
 use App\Models\Shop;
 use App\Repositories\RunSpawnRepository;
 use App\Runs\RunLaunchRequest;
-use App\Runs\RunPhase;
-use App\Runs\RunStatus;
-use App\Runs\ScanMode;
 use App\Support\Config;
 use Throwable;
 

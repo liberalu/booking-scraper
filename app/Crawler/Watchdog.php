@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\Contracts\RunLauncher;
+use App\Enums\RunPhase;
+use App\Enums\RunStatus;
 use App\Repositories\WatchdogRepository;
 use App\Runs\RunFailsafe;
 use App\Runs\RunLaunchRequest;
-use App\Runs\RunPhase;
-use App\Runs\RunStatus;
 use App\Support\CrawlSpawner;
 use Illuminate\Support\Sleep;
 use Throwable;

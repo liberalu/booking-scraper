@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\DTO\ReadModel\ResumableRun;
+use App\Enums\RunStatus;
+use App\Enums\UrlItemStatus;
 use App\Runs\RunEvent;
-use App\Runs\RunStatus;
-use App\Runs\UrlItemStatus;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 

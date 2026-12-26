@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\DTO\ReadModel;
 
-use App\Issues\LifecycleState;
+use App\Enums\LifecycleState;
 
 final readonly class IssueStateCounts
 {

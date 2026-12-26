@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Discovery\UrlType;
 use App\DTO\ValidationFinding;
-use App\Issues\ValidatorIssueType;
+use App\Enums\UrlType;
+use App\Enums\ValidatorIssueType;
 use App\Models\BookIsbn;
 use App\Models\DiscoveredUrl;
 use App\Models\ShopBook;

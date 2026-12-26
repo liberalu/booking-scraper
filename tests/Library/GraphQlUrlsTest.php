@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
-use App\Discovery\GraphQlUrls;
+use App\Crawler\Discovery\GraphQlUrls;
 use Iterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

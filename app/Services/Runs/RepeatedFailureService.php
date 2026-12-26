@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Services\Runs;
 
 use App\DTO\ReadModel\RepeatedFailure;
+use App\Enums\RunStatus;
 use App\Models\ScrapeRun;
 use App\Repositories\RepeatedFailureReadRepository;
-use App\Runs\RunStatus;
 
 final readonly class RepeatedFailureService
 {

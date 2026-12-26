@@ -6,8 +6,8 @@ namespace Tests\Support;
 
 use App\Contracts\RunLauncher;
 use App\DTO\SpawnedProcess;
+use App\Enums\ScanMode;
 use App\Runs\RunLaunchRequest;
-use App\Runs\ScanMode;
 use LogicException;
 
 final readonly class RecordingLauncher implements RunLauncher

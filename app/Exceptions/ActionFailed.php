@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Exceptions;
 
+use App\Enums\FailureKind;
 use RuntimeException;
 
 final class ActionFailed extends RuntimeException

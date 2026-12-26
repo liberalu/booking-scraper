@@ -6,7 +6,7 @@ namespace App\Repositories;
 
 use App\DTO\ReadModel\IssueGroup;
 use App\DTO\ReadModel\IssueStateCounts;
-use App\Issues\LifecycleState;
+use App\Enums\LifecycleState;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 

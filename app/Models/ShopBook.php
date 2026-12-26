@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Books\MatchStatus;
-use App\Books\ShopBookCondition;
 use App\Casts\PostgresTextArray;
+use App\Enums\MatchStatus;
+use App\Enums\ShopBookCondition;
 use App\Models\Concerns\HasSqlAlchemyDefaults;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;

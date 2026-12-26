@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Discovery\UrlType;
 use App\DTO\ReadModel\Page;
 use App\DTO\ReadModel\ShopBookKpis;
 use App\DTO\Request\ShopBookQueryInput;
+use App\Enums\SortDirection;
+use App\Enums\UrlType;
 use App\Models\DiscoveredUrl;
 use App\Models\Price;
 use App\Models\ScrapeRun;
 use App\Models\ShopBook;
 use App\Models\ShopBookChange;
 use App\Models\ValidationIssue;
-use App\Support\SortDirection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Crawler\Discovery;
 
 use App\Crawler\CrawlerContext;
-use App\Discovery\LupaSearchUrls;
 use App\Parsers\LupaSearchParser;
 use Generator;
 use RoachPHP\Http\Request;
