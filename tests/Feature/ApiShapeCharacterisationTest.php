@@ -139,6 +139,8 @@ final class ApiShapeCharacterisationTest extends TestCase
         if ($endpoint === '/api/books/{book}' && $payload instanceof stdClass) {
             // Added after the shapes were frozen; BookDetailLibraryFieldsTest covers them.
             unset($payload->languages, $payload->edition, $payload->work_code, $payload->work_title);
+            // Likewise; ShopBookConditionTest covers it.
+            $this->dropField($payload->shops ?? null, 'condition');
         }
         if (str_starts_with($endpoint, '/api/prices') && $payload instanceof stdClass) {
             // Added after the shapes were frozen; DashboardListFieldsTest covers it.

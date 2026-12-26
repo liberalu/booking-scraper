@@ -29,8 +29,8 @@ final class BookListReadRepository
             ->get()
             // Not withCount(): that would also count for every book the offset skips.
             ->loadCount('shopBooks')
-            ->loadMin('shopBooks', 'price')
-            ->loadMax('shopBooks', 'price');
+            ->loadMin('newCopies', 'price')
+            ->loadMax('newCopies', 'price');
 
         return new Page(array_values($books->all()), $total, $input->page, $input->perPage);
     }

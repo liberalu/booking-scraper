@@ -7,6 +7,7 @@ namespace App\Services\Books;
 use App\Books\AuthorNames;
 use App\Books\BookClassifier;
 use App\Books\MatchStatus;
+use App\Books\ShopBookCondition;
 use App\DTO\FieldChange;
 use App\DTO\ScrapedBook;
 use App\DTO\UpsertResult;
@@ -187,6 +188,7 @@ final readonly class ShopBookUpsertService
 
     private function markSeen(ShopBook $shopBook, ScrapedBook $scraped, ?int $runId): void
     {
+        $shopBook->condition = ShopBookCondition::fromTitle($shopBook->title)->value;
         $shopBook->in_stock = $scraped->inStock;
         $shopBook->last_run_id = $runId;
         $shopBook->last_seen_at = Date::now('UTC');

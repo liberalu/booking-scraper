@@ -95,6 +95,7 @@ final readonly class BookDetail
             'publisher' => $listing->publisher,
             'format' => $listing->format,
             'match_method' => $listing->match_method,
+            'condition' => $listing->condition,
         ];
     }
 }

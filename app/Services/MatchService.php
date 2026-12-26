@@ -81,11 +81,13 @@ final class MatchService
     }
 
     /**
+     * New copies first ('new' sorts before 'used'), then the most trusted shop.
+     *
      * @param non-empty-list<ShopBook> $listings
      */
     private function mostTrusted(array $listings): ShopBook
     {
-        usort($listings, fn (ShopBook $a, ShopBook $b): int => $this->trustOf($b) <=> $this->trustOf($a));
+        usort($listings, fn (ShopBook $a, ShopBook $b): int => [$a->condition, $this->trustOf($b)] <=> [$b->condition, $this->trustOf($a)]);
 
         return $listings[0];
     }

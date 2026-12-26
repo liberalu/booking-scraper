@@ -30,6 +30,45 @@ final class BookClassifier
 
     private const string STATIONERY_CATEGORY = 'darbo knygos ir kalendoriai';
     private const string TAROT_CATEGORY = 'taro ir orakulo kortos';
+
+    /**
+     * Shelves of goods. Shops put a few books on them, so an ISBN outweighs the shelf unless the title names the goods too.
+     */
+    private const array GOODS_SHELVES = [
+        'kanceliarinės prekės mokyklai',
+        'sieniniai kalendoriai',
+        'darbo kalendoriai',
+        'stalo kalendoriai',
+        'stalo žaidimai',
+        'pop, rock ir kiti muzikos cd',
+        'folkloras cd',
+        'originalūs lietuvių kompozitorių kūriniai cd',
+        'dainuojamoji poezija cd',
+        'muzika vaikams cd',
+        'koncertai dvd',
+        'filmai vaikams dvd',
+        'dokumentiniai filmai (dvd)',
+        'vaidybiniai filmai (dvd)',
+        'vaidybiniai ir dokumentiniai filmai (dvd)',
+        'rusų kino klasika (dvd)',
+    ];
+
+    private const string GOODS_TITLE = '/žaidimas|kortelės|kortos|\bloto\b|domino|tarot|oracle|kalendorius|\((?:\d+\s*)?cd\)/u';
+    private const array SPOKEN_CD_SHELVES = [
+        'audioknygos',
+        'audio pasakos vaikams (cd)',
+        'informaciniai ir mokomieji cd',
+        'dalykinė literatūra',
+        'vadovėliai ir pratybos',
+    ];
+
+    /**
+     * "(DVD)" is the product itself; "(su DVD)" is a book with a disc.
+     */
+    private const string DVD_TITLE = '/\((?:\d+\s*)?dvd\)/u';
+
+    private const string CD_TITLE = '/\((?:\d+\s*)?cd\)/u';
+    private const string SPOKEN_CD_TITLE = '/audio\s?knyg|pasak|apsakym|skaito/u';
     private const string NOTEBOOK_TITLE = '/^\s*užraš(?:inė|ų knygel)/u';
     private const array AUDIO_FORMATS = ['audiobook', 'audio', 'audiobookas'];
     private const array EBOOK_FORMATS = ['ebook', 'e-book', 'eknyga', 'e-knyga', 'elektroninė knyga'];
@@ -67,7 +106,7 @@ final class BookClassifier
         $hasBookCategory = self::categoriesContainLabels($categories, self::BOOK_CATEGORY_LABELS);
         $isbn = $data['isbn'] ?? null;
         $validIsbn = Isbn::isValid(is_string($isbn) ? $isbn : null);
-        $isGoodsWithIsbn = self::isGoodsEvenWithIsbn($title, $categories);
+        $isGoodsWithIsbn = self::isGoods($data);
         $hasNonBookCategory = $isGoodsWithIsbn || self::categoriesContainKeywords(
             $categories,
             $validIsbn
@@ -152,6 +191,10 @@ final class BookClassifier
      */
     public static function inferType(array $data): string
     {
+        if (self::isGoods($data)) {
+            return 'non_book';
+        }
+
         $format = $data['format'] ?? null;
         $normalized = is_string($format) ? self::normalizeText($format) : '';
 
@@ -174,6 +217,38 @@ final class BookClassifier
         }
 
         return self::classify($data)['is_book_product'] ? 'book' : 'non_book';
+    }
+
+    /**
+     * Films, music, calendars, notebooks and games. Audiobooks on CD are not goods.
+     *
+     * @param array<string, mixed> $data
+     */
+    public static function isGoods(array $data): bool
+    {
+        $title = $data['title'] ?? null;
+        if (!is_string($title)) {
+            return false;
+        }
+        $categories = $data['categories'] ?? null;
+        $normalized = self::normalizeText($title);
+
+        $isbn = $data['isbn'] ?? null;
+        $hasIsbn = Isbn::isValid(is_string($isbn) ? $isbn : null);
+
+        if (self::isGoodsEvenWithIsbn($title, $categories) || preg_match(self::DVD_TITLE, $normalized) === 1) {
+            return true;
+        }
+
+        if (self::categoriesContainLabels($categories, self::GOODS_SHELVES)
+            && (!$hasIsbn || preg_match(self::GOODS_TITLE, $normalized) === 1)) {
+            return true;
+        }
+
+        return !$hasIsbn
+            && preg_match(self::CD_TITLE, $normalized) === 1
+            && !self::categoriesContainLabels($categories, self::SPOKEN_CD_SHELVES)
+            && preg_match(self::SPOKEN_CD_TITLE, $normalized) !== 1;
     }
 
     public static function titleLooksLikeGameOrToy(?string $title): bool

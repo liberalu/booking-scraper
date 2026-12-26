@@ -164,9 +164,12 @@ function HFBook({ nav, goto, params }) {
         shopYear: s.year,
         shopPublisher: s.publisher,
         shopFormat: s.format,
+        condition: s.condition,
     }));
+    // A damaged copy is not the price of the book.
+    const newCopies = shops.filter((s) => s.condition !== "used");
 
-    const prices = shops
+    const prices = newCopies
         .map((s) => s.price)
         .filter((p) => p != null && !isNaN(p));
     const hasPrices = prices.length > 0;
@@ -181,10 +184,10 @@ function HFBook({ nav, goto, params }) {
             ? (((highest - lowest) / highest) * 100).toFixed(1)
             : null;
     const lowestShop = hasPrices
-        ? shops.find((s) => s.price === lowest)?.shop
+        ? newCopies.find((s) => s.price === lowest)?.shop
         : null;
     const highestShop = hasPrices
-        ? shops.find((s) => s.price === highest)?.shop
+        ? newCopies.find((s) => s.price === highest)?.shop
         : null;
     const matched = shops.filter((s) => s.sbStatus !== "pending").length;
     const pending = shops.filter((s) => s.sbStatus === "pending").length;
@@ -500,7 +503,7 @@ function HFBook({ nav, goto, params }) {
             {tab === "prices" && (
                 <HFBookPrices
                     HF={HF}
-                    shops={shops}
+                    shops={newCopies}
                     lowest={lowest}
                     history={history}
                 />
@@ -513,6 +516,7 @@ function HFBook({ nav, goto, params }) {
 }
 
 function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
+    const isBest = (price, r) => price === lowest && r.condition !== "used";
     return (
         <HFCard
             title="Listings across shops"
@@ -580,7 +584,20 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                         key: "sbStatus",
                         label: "Listing",
                         w: "0.6fr",
-                        cell: (v) => <HFPill tone={sbTone[v]}>{v}</HFPill>,
+                        cell: (v, r) => (
+                            <span
+                                style={{
+                                    display: "flex",
+                                    flexWrap: "wrap",
+                                    gap: 4,
+                                }}
+                            >
+                                <HFPill tone={sbTone[v]}>{v}</HFPill>
+                                {r.condition === "used" && (
+                                    <HFPill tone="warn">used</HFPill>
+                                )}
+                            </span>
+                        ),
                     },
                     {
                         key: "price",
@@ -590,7 +607,7 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                         align: "right",
                         sortable: true,
                         sortVal: (r) => r.price ?? 999,
-                        cell: (v) =>
+                        cell: (v, r) =>
                             v == null ? (
                                 <span style={{ color: HF.ink3 }}>—</span>
                             ) : (
@@ -604,17 +621,17 @@ function HFBookListings({ HF, shops, goto, methodTone, sbTone, lowest }) {
                                 >
                                     <span
                                         style={{
-                                            color:
-                                                v === lowest
-                                                    ? HF.okInk
-                                                    : HF.ink,
-                                            fontWeight:
-                                                v === lowest ? 600 : 500,
+                                            color: isBest(v, r)
+                                                ? HF.okInk
+                                                : HF.ink,
+                                            fontWeight: isBest(v, r)
+                                                ? 600
+                                                : 500,
                                         }}
                                     >
                                         €{v.toFixed(2)}
                                     </span>
-                                    {v === lowest && (
+                                    {isBest(v, r) && (
                                         <span
                                             style={{
                                                 fontSize: 11,

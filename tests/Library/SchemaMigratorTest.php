@@ -135,6 +135,7 @@ final class SchemaMigratorTest extends TestCase
             '0003_query_indexes',
             '0004_postgres_observability',
             '0005_book_work_edition_languages',
+            '0006_shop_book_condition',
         ], $shipped);
     }
 

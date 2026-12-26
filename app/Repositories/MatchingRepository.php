@@ -7,6 +7,7 @@ namespace App\Repositories;
 use App\Books\DataSource;
 use App\Books\MatchMethod;
 use App\Books\MatchStatus;
+use App\Books\ShopBookCondition;
 use App\Models\Book;
 use App\Models\BookIsbn;
 use App\Models\Publisher;
@@ -107,7 +108,7 @@ final class MatchingRepository
         $now = Date::now('UTC');
         $bookId = Book::query()->insertGetId([
             'data_source' => DataSource::ShopInferred->value,
-            'title' => $listing->title,
+            'title' => ShopBookCondition::bookTitle($listing->title),
             'year' => $listing->year,
             'publisher_id' => $publisherId,
             'type' => $listing->type,

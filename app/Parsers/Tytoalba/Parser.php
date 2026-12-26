@@ -28,11 +28,6 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
     private const string BOOK_CATEGORY = 'Knygos';
 
     /**
-     * Only the title says so reliably: some damaged copies sit in regular categories.
-     */
-    private const string DAMAGED_TITLE = '/\([^)]*DEFEKT/iu';
-
-    /**
      * @return list<string>
      */
     public static function parseSitemapUrls(string $xml, ?callable $fetchChild = null): array
@@ -75,11 +70,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             'price' => self::number($offer['price'] ?? null),
             'price_original' => $oldPrice->count() > 0 ? self::number($oldPrice->attr('data-priceold')) : null,
             'in_stock' => str_ends_with(self::text($offer['availability'] ?? null) ?? '', '/InStock'),
-            // A damaged copy is its own listing, priced as low as 1 €: under the
-            // book's ISBN it would pass for the price of the book.
-            'isbn' => preg_match(self::DAMAGED_TITLE, $title ?? '') === 1
-                ? null
-                : self::isbn($attributes['ISBN'] ?? null, self::text($product['sku'] ?? null)),
+            'isbn' => self::isbn($attributes['ISBN'] ?? null, self::text($product['sku'] ?? null)),
             // Not the shop's own SKU: a signed copy often shares it with the regular
             // edition, and one SKU is stored as one listing.
             'sku' => self::text($product['productID'] ?? null),

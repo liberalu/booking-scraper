@@ -40,8 +40,8 @@ final readonly class BookListItem
             primaryIsbn: $book->isbns->first()?->isbn,
             authors: array_values($book->authors->map(static fn (Author $author): string => $author->name)->all()),
             shopCount: $book->shop_books_count ?? 0,
-            priceMin: self::price($book->shop_books_min_price),
-            priceMax: self::price($book->shop_books_max_price),
+            priceMin: self::price($book->new_copies_min_price),
+            priceMax: self::price($book->new_copies_max_price),
             hasConflicts: $hasConflicts,
         );
     }
