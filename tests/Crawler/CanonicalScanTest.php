@@ -100,6 +100,29 @@ final class CanonicalScanTest extends TestCase
         self::assertSame('Eragon (Eragonas)', $book->work_title);
     }
 
+    public function testTheWholeLibraryRecordIsKeptAndRefreshed(): void
+    {
+        $record = [
+            'title' => 'Jokių ribų',
+            'libis_code' => 'TEST-UNIMARC-1',
+            'original_title' => 'Zero limits',
+            'binding' => 'hardcover',
+        ];
+        $service = new CanonicalBookUpsertService();
+        $id = $service->upsert($record + [
+            'unimarc' => '001 sena',
+        ]);
+        $service->upsert($record + [
+            'unimarc' => '001 nauja',
+        ]);
+        $service->upsert($record);
+
+        $book = DB::table('books')->where('id', $id)->sole();
+        self::assertSame('Zero limits', $book->original_title);
+        self::assertSame('hardcover', $book->binding);
+        self::assertSame(['001 nauja'], DB::table('book_library_records')->where('book_id', $id)->pluck('unimarc')->all());
+    }
+
     public function testARecordUpgradesTheBookInferredFromAShopWithTheSameIsbn(): void
     {
         $inferred = DB::table('books')->insertGetId([

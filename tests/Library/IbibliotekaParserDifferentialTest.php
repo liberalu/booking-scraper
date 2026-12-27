@@ -478,7 +478,10 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         }
         if (is_array($actual)) {
             // Added after the goldens were frozen.
-            $actual = array_diff_key($actual, array_flip(['languages', 'edition', 'work_code', 'work_title', 'parent_libis_code', 'volume_citation']));
+            $actual = array_diff_key($actual, array_flip([
+                'languages', 'edition', 'work_code', 'work_title', 'original_title', 'binding', 'unimarc',
+                'parent_libis_code', 'volume_citation',
+            ]));
         }
 
         self::assertSame(self::sorted($golden), self::sorted($actual));

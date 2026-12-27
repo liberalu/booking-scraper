@@ -151,6 +151,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             ];
         }
 
+        $unimarc = Unimarc::from($raw['unimarcContentHtml'] ?? null);
         $languages = self::languageNames($raw['languages'] ?? null);
         $translatedFrom = self::languageNames($raw['translatedFromLanguages'] ?? null);
         // An untitled volume is only cited: "Author. Title of the work, T. 5".
@@ -183,7 +184,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             'volume_citation' => $title === null ? $citation : null,
             'title_full' => Value::nonEmptyString($raw['titleFull'] ?? null),
             'year' => $year,
-            'publisher' => Value::nonEmptyString($raw['publisher'] ?? null),
+            'publisher' => Value::nonEmptyString($raw['publisher'] ?? null) ?? $unimarc->producer(),
             'series' => Value::nonEmptyString($raw['seriesView'] ?? null),
             'release_place' => Value::nonEmptyString($raw['releasePlace'] ?? null),
             'type' => $bookType,
@@ -205,6 +206,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             'edition' => Value::nonEmptyString($raw['editionInfoView'] ?? null),
             'work_code' => $workCode,
             'work_title' => $workTitle,
+            'original_title' => $unimarc->originalTitle(),
+            'binding' => $unimarc->binding(),
+            'unimarc' => $unimarc->text,
             'isbns' => $isbns,
             'authors' => self::extractAuthors($raw),
         ]);

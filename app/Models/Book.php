@@ -41,6 +41,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $edition
  * @property string|null $work_code
  * @property string|null $work_title
+ * @property string|null $original_title
+ * @property string|null $binding
  * @property-read Collection<int, BookIsbn> $isbns
  * @property-read Collection<int, Author> $authors
  * @property-read Publisher|null $publisher

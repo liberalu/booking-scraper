@@ -18,6 +18,7 @@ final readonly class CanonicalRecord
         'description', 'cover_url', 'upcoming_release', 'udc_codes',
         'subjects', 'audience', 'libis_rating', 'libis_review_count',
         'source_url', 'languages', 'edition', 'work_code', 'work_title',
+        'original_title', 'binding',
     ];
     private const array LIST_COLUMNS = ['languages', 'translated_from', 'udc_codes', 'subjects'];
     private const string CITATION_BREAK = '. ';
@@ -40,6 +41,7 @@ final readonly class CanonicalRecord
         private ?string $volumeCitation,
         public ?string $publisher,
         public ?string $series,
+        public ?string $unimarc,
         public array $columns,
         public array $isbns,
         public array $authors,
@@ -61,6 +63,7 @@ final readonly class CanonicalRecord
             volumeCitation: self::text($item['volume_citation'] ?? null),
             publisher: self::text($item['publisher'] ?? null),
             series: self::text($item['series'] ?? null),
+            unimarc: self::text($item['unimarc'] ?? null),
             columns: self::columns($item),
             isbns: self::isbns($item['isbns'] ?? null),
             authors: array_values(array_filter(array_map(

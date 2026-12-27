@@ -61,6 +61,8 @@ final readonly class BookDetail
             'edition' => $this->book->edition,
             'work_code' => $this->book->work_code,
             'work_title' => $this->book->work_title,
+            'original_title' => $this->book->original_title,
+            'binding' => $this->book->binding,
             'isbns' => array_values($this->book->isbns->map(static fn (BookIsbn $isbn): array => [
                 'isbn' => $isbn->isbn,
                 'type' => $isbn->isbn_type,

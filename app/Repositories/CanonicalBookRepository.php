@@ -84,6 +84,16 @@ final class CanonicalBookRepository
         DB::table('books')->where('id', $id)->update($this->encoded($columns));
     }
 
+    public function keepLibraryRecord(int $bookId, string $unimarc): void
+    {
+        DB::table('book_library_records')->updateOrInsert([
+            'book_id' => $bookId,
+        ], [
+            'unimarc' => $unimarc,
+            'updated_at' => Date::now('UTC'),
+        ]);
+    }
+
     public function delete(int $id): void
     {
         Book::whereKey($id)->delete();

@@ -39,6 +39,8 @@ final class BookDetailLibraryFieldsTest extends TestCase
                 'edition' => '8-asis leid.',
                 'work_code' => 'LNB:DD+q;=BZ',
                 'work_title' => 'Eragon (Eragonas)',
+                'original_title' => 'Eragon',
+                'binding' => 'hardcover',
             ]);
 
             $detail = resolve(BookDetailService::class)->show(Book::query()->findOrFail($id))->toArray();
@@ -47,6 +49,8 @@ final class BookDetailLibraryFieldsTest extends TestCase
             self::assertSame('8-asis leid.', $detail['edition']);
             self::assertSame('LNB:DD+q;=BZ', $detail['work_code']);
             self::assertSame('Eragon (Eragonas)', $detail['work_title']);
+            self::assertSame('Eragon', $detail['original_title']);
+            self::assertSame('hardcover', $detail['binding']);
         } finally {
             DB::rollBack();
         }

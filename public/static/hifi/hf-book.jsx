@@ -79,6 +79,8 @@ function HFBook({ nav, goto, params }) {
         edition: data.edition,
         workCode: data.work_code,
         workTitle: data.work_title,
+        originalTitle: data.original_title,
+        hardcover: data.binding === "hardcover",
         duration: data.duration,
         binding: data.format,
         cover_url: data.cover_url,
@@ -1024,6 +1026,8 @@ function HFBookMetadata({ HF, book, shops }) {
 function HFLibraryRecordCard({ HF, book }) {
     const rows = [
         ["Work", book.workTitle, book.workCode],
+        ["Original title", book.originalTitle],
+        ["Binding", book.hardcover ? "Hardcover" : null],
         ["Edition", book.edition],
         ["Languages", book.languages.join(", ")],
         ["Translated from", book.translatedFrom.join(", ")],

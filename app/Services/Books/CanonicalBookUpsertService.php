@@ -65,6 +65,9 @@ final readonly class CanonicalBookUpsertService
             ]);
         }
 
+        if ($record->unimarc !== null) {
+            $this->books->keepLibraryRecord($bookId, $record->unimarc);
+        }
         foreach ($this->freeIsbns($bookId, $record->isbns) as $isbn => $type) {
             $this->books->assignIsbn($bookId, (string) $isbn, $type);
         }
