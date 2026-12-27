@@ -1,3 +1,5 @@
+const UNKNOWN_LANGUAGE = "not specified";
+
 function HFBooks({ nav, goto }) {
     const HF = getHF();
 
@@ -8,7 +10,7 @@ function HFBooks({ nav, goto }) {
         return {
             page: Math.max(1, parseInt(sp.get("page") || "1", 10) || 1),
             q: sp.get("q") || "",
-            enriched: sp.get("enriched") || "any",
+            language: sp.get("language") || "any",
             conflicts: sp.get("conflicts") || "any",
             isbn: sp.get("isbn") || "any",
             shops: sp.get("shops") || "any",
@@ -31,8 +33,8 @@ function HFBooks({ nav, goto }) {
     }, []);
 
     const [q, setQ] = React.useState(_initialParams.q);
-    const [enrichedFilter, setEnrichedFilter] = React.useState(
-        _initialParams.enriched,
+    const [languageFilter, setLanguageFilter] = React.useState(
+        _initialParams.language,
     );
     const [conflictsFilter, setConflictsFilter] = React.useState(
         _initialParams.conflicts,
@@ -40,6 +42,7 @@ function HFBooks({ nav, goto }) {
     const [isbnFilter, setIsbnFilter] = React.useState(_initialParams.isbn);
     const [shopsFilter, setShopsFilter] = React.useState(_initialParams.shops);
     const [yearFilter, setYearFilter] = React.useState(_initialParams.year);
+    const [availableLanguages, setAvailableLanguages] = React.useState([]);
     const [availableYears, setAvailableYears] = React.useState([]);
 
     React.useEffect(() => {
@@ -47,13 +50,17 @@ function HFBooks({ nav, goto }) {
             .then((r) => (r.ok ? r.json() : []))
             .then((ys) => setAvailableYears(ys))
             .catch(() => {});
+        fetch("/api/books/languages")
+            .then((r) => (r.ok ? r.json() : []))
+            .then((ls) => setAvailableLanguages(ls))
+            .catch(() => {});
     }, []);
 
     React.useEffect(() => {
         const sp = new URLSearchParams();
         if (page > 1) sp.set("page", String(page));
         if (q) sp.set("q", q);
-        if (enrichedFilter !== "any") sp.set("enriched", enrichedFilter);
+        if (languageFilter !== "any") sp.set("language", languageFilter);
         if (conflictsFilter !== "any") sp.set("conflicts", conflictsFilter);
         if (isbnFilter !== "any") sp.set("isbn", isbnFilter);
         if (shopsFilter !== "any") sp.set("shops", shopsFilter);
@@ -65,7 +72,7 @@ function HFBooks({ nav, goto }) {
     }, [
         page,
         q,
-        enrichedFilter,
+        languageFilter,
         conflictsFilter,
         isbnFilter,
         shopsFilter,
@@ -78,10 +85,10 @@ function HFBooks({ nav, goto }) {
         params.set("per_page", "50");
         params.set("page", String(page));
         if (q) params.set("search", q);
-        if (enrichedFilter === "enriched")
-            params.set("data_source", "ibiblioteka");
-        if (enrichedFilter === "not enriched")
-            params.set("data_source", "shop_inferred");
+        if (languageFilter === UNKNOWN_LANGUAGE)
+            params.set("has_language", "false");
+        else if (languageFilter !== "any")
+            params.set("language", languageFilter);
         if (shopsFilter === "0 shops") params.set("has_shops", "false");
         if (shopsFilter === "1+ shops") params.set("has_shops", "true");
         if (shopsFilter === "1 shop only") {
@@ -108,7 +115,7 @@ function HFBooks({ nav, goto }) {
             .catch(() => setLoading(false));
     }, [
         q,
-        enrichedFilter,
+        languageFilter,
         isbnFilter,
         shopsFilter,
         conflictsFilter,
@@ -119,10 +126,10 @@ function HFBooks({ nav, goto }) {
     const onExport = () => {
         const params = new URLSearchParams();
         if (q) params.set("search", q);
-        if (enrichedFilter === "enriched")
-            params.set("data_source", "ibiblioteka");
-        if (enrichedFilter === "not enriched")
-            params.set("data_source", "shop_inferred");
+        if (languageFilter === UNKNOWN_LANGUAGE)
+            params.set("has_language", "false");
+        else if (languageFilter !== "any")
+            params.set("language", languageFilter);
         if (shopsFilter === "0 shops") params.set("has_shops", "false");
         if (shopsFilter === "1+ shops") params.set("has_shops", "true");
         if (shopsFilter === "1 shop only") {
@@ -152,7 +159,6 @@ function HFBooks({ nav, goto }) {
         shops: b.shop_count || 0,
         priceMin: b.price_min,
         priceMax: b.price_max,
-        enriched: b.data_source !== "shop_inferred",
         conflicts: b.has_conflicts ? 1 : 0,
     }));
 
@@ -204,15 +210,6 @@ function HFBooks({ nav, goto }) {
                             : data.total.toLocaleString(),
                     },
                     {
-                        label: "Enriched (ISBN-DB)",
-                        value: stats ? stats.enriched.toLocaleString() : "—",
-                        delta: stats ? (
-                            <span style={{ color: HF.ink3 }}>
-                                {stats.enriched_pct}%
-                            </span>
-                        ) : null,
-                    },
-                    {
                         label: "Multi-shop",
                         value: stats ? stats.multi_shop.toLocaleString() : "—",
                         delta: stats ? (
@@ -262,7 +259,7 @@ function HFBooks({ nav, goto }) {
                 {(() => {
                     const activeCount = [
                         q !== "",
-                        enrichedFilter !== "any",
+                        languageFilter !== "any",
                         conflictsFilter !== "any",
                         isbnFilter !== "any",
                         shopsFilter !== "any",
@@ -270,7 +267,7 @@ function HFBooks({ nav, goto }) {
                     ].filter(Boolean).length;
                     const clearAll = () => {
                         setQ("");
-                        setEnrichedFilter("any");
+                        setLanguageFilter("any");
                         setConflictsFilter("any");
                         setIsbnFilter("any");
                         setShopsFilter("any");
@@ -345,11 +342,15 @@ function HFBooks({ nav, goto }) {
                                 allLabel="any"
                             />
                             <HFFilter
-                                label="Enriched"
-                                value={enrichedFilter}
-                                options={["any", "enriched", "not enriched"]}
+                                label="Language"
+                                value={languageFilter}
+                                options={[
+                                    "any",
+                                    UNKNOWN_LANGUAGE,
+                                    ...availableLanguages,
+                                ]}
                                 onChange={(v) => {
-                                    setEnrichedFilter(v);
+                                    setLanguageFilter(v);
                                     setPage(1);
                                 }}
                                 allLabel="any"
@@ -391,7 +392,7 @@ function HFBooks({ nav, goto }) {
                         sub="Try clearing filters, or adjusting the search."
                         onClear={() => {
                             setQ("");
-                            setEnrichedFilter("any");
+                            setLanguageFilter("any");
                             setConflictsFilter("any");
                             setIsbnFilter("any");
                             setShopsFilter("any");
@@ -454,27 +455,6 @@ function HFBooks({ nav, goto }) {
                                             >
                                                 {v}
                                             </span>
-                                            {r.enriched && (
-                                                <span
-                                                    title="Enriched from ISBN DB"
-                                                    style={{
-                                                        fontFamily: HF.mono,
-                                                        fontSize: 11,
-                                                        fontWeight: 600,
-                                                        letterSpacing: 0.4,
-                                                        color: HF.accentInk,
-                                                        background:
-                                                            HF.accentSoft,
-                                                        border: `1px solid ${HF.accentBorder}`,
-                                                        borderRadius: 3,
-                                                        padding: "0 5px",
-                                                        lineHeight: 1.5,
-                                                        flexShrink: 0,
-                                                    }}
-                                                >
-                                                    ISBN-DB
-                                                </span>
-                                            )}
                                         </span>
                                         <span
                                             style={{

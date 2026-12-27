@@ -41,6 +41,11 @@ final readonly class BooksController
         return new JsonResponse($this->query->years(), Response::HTTP_OK);
     }
 
+    public function languages(): JsonResponse
+    {
+        return new JsonResponse($this->query->languages(), Response::HTTP_OK);
+    }
+
     public function show(Book $book): JsonResponse
     {
         return new JsonResponse($this->query->show($book), Response::HTTP_OK);

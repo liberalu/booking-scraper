@@ -25,6 +25,8 @@ final class BookQueryRequest extends ApiFormRequest
             'data_source' => ['sometimes', 'nullable', 'string', 'max:100'],
             'search' => ['sometimes', 'nullable', 'string', 'max:500'],
             'format' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'language' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'has_language' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -50,6 +52,8 @@ final class BookQueryRequest extends ApiFormRequest
                 : null,
             search: trim($this->string('search')->toString()),
             format: $this->exists('format') ? $this->string('format')->toString() : null,
+            language: $this->filled('language') ? $this->string('language')->toString() : null,
+            hasLanguage: $this->exists('has_language') ? $this->boolean('has_language') : null,
         );
     }
 }

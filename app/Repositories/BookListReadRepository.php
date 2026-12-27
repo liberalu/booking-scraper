@@ -62,6 +62,12 @@ final class BookListReadRepository
         if ($input->year !== null) {
             $query->where('year', $input->year);
         }
+        if ($input->language !== null) {
+            $query->whereRaw('? = any(languages)', [$input->language]);
+        }
+        if ($input->hasLanguage !== null) {
+            $query->whereNull('languages', not: $input->hasLanguage);
+        }
         if ($input->hasIsbn !== null) {
             $query->has('isbns', $input->hasIsbn ? '>=' : '<');
         }

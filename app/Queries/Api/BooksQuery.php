@@ -46,6 +46,14 @@ final readonly class BooksQuery
     }
 
     /**
+     * @return list<string>
+     */
+    public function languages(): array
+    {
+        return $this->statistics->languages();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function show(Book $book): array

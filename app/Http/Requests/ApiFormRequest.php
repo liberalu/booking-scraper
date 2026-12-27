@@ -15,6 +15,7 @@ abstract class ApiFormRequest extends FormRequest
         'has_book',
         'has_conflicts',
         'has_isbn',
+        'has_language',
         'has_shops',
         'http_status_is_null',
         'include_acked',

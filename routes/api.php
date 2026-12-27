@@ -33,6 +33,7 @@ Route::get('/overview', OverviewController::class);
 
 Route::get('/books/stats', [BooksController::class, 'stats']);
 Route::get('/books/years', [BooksController::class, 'years']);
+Route::get('/books/languages', [BooksController::class, 'languages']);
 Route::get('/books/export', BookExportController::class);
 Route::get('/books', [BooksController::class, 'index']);
 Route::get('/books/{book}/prices', [BooksController::class, 'prices']);

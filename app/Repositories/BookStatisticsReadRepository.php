@@ -45,6 +45,24 @@ final class BookStatisticsReadRepository
     }
 
     /**
+     * @return list<string> the most common first
+     */
+    public function languages(): array
+    {
+        $languages = [];
+        foreach (DB::table('books')
+            ->selectRaw('unnest(languages) as name, count(*) as books')
+            ->groupBy('name')
+            ->orderByDesc('books')
+            ->orderBy('name')
+            ->get() as $row) {
+            $languages[] = DatabaseRow::from($row)->string('name');
+        }
+
+        return $languages;
+    }
+
+    /**
      * One row per book that a shop sells.
      */
     private function listedBooks(): Builder

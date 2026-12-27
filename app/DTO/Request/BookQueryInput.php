@@ -18,6 +18,8 @@ final readonly class BookQueryInput
         public ?string $dataSource,
         public string $search,
         public ?string $format,
+        public ?string $language = null,
+        public ?bool $hasLanguage = null,
     ) {
     }
 
@@ -35,6 +37,8 @@ final readonly class BookQueryInput
             dataSource: $this->dataSource,
             search: $this->search,
             format: $this->format,
+            language: $this->language,
+            hasLanguage: $this->hasLanguage,
         );
     }
 }
