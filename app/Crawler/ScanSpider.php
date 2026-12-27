@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Crawler;
 
 use App\Enums\CrawlCounter;
+use App\Enums\UrlSource;
 use App\Models\DiscoveredUrl;
 use App\Parsers\ParserRegistry;
 use App\Parsers\ProductParser;
@@ -82,6 +83,11 @@ final class ScanSpider extends BasicSpider
         }
 
         yield $this->item($item);
+
+        // For the next scan: this run's queue is already written.
+        foreach (CrawlItem::volumeUrls($item) as $volumeUrl) {
+            yield $this->item(CrawlItem::url($volumeUrl, UrlSource::Category));
+        }
     }
 
     /**

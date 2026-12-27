@@ -20,12 +20,15 @@ final readonly class CanonicalRecord
         'source_url', 'languages', 'edition', 'work_code', 'work_title',
     ];
     private const array LIST_COLUMNS = ['languages', 'translated_from', 'udc_codes', 'subjects'];
+    private const string CITATION_BREAK = '. ';
     private const string UNKNOWN_ISBN_TYPE = 'unknown';
     private const string ISBN10 = 'isbn10';
     private const string ISBN13 = 'isbn13';
 
     /**
      * @param ?string $dataSource null when the record does not say
+     * @param ?string $parentLibisCode the multi-volume work this record is a volume of
+     * @param ?string $volumeCitation "Author. Title of the work, T. 5", when the volume has no title of its own
      * @param array<string, mixed> $columns columns of `books` the record gives a value for
      * @param array<array-key, string> $isbns type by ISBN, each with its other form
      * @param list<CanonicalAuthor> $authors
@@ -33,6 +36,8 @@ final readonly class CanonicalRecord
     private function __construct(
         public ?string $dataSource,
         public ?string $libisCode,
+        public ?string $parentLibisCode,
+        private ?string $volumeCitation,
         public ?string $publisher,
         public ?string $series,
         public array $columns,
@@ -52,6 +57,8 @@ final readonly class CanonicalRecord
         return new self(
             dataSource: is_string($dataSource) ? $dataSource : null,
             libisCode: self::text($item['libis_code'] ?? null),
+            parentLibisCode: self::text($item['parent_libis_code'] ?? null),
+            volumeCitation: self::text($item['volume_citation'] ?? null),
             publisher: self::text($item['publisher'] ?? null),
             series: self::text($item['series'] ?? null),
             columns: self::columns($item),
@@ -66,6 +73,19 @@ final readonly class CanonicalRecord
     public function isFromLibrary(): bool
     {
         return $this->dataSource === DataSource::Ibiblioteka->value;
+    }
+
+    /**
+     * The volume's title within its work, without the author the citation starts with.
+     */
+    public function volumeTitle(string $workTitle): ?string
+    {
+        if ($this->volumeCitation === null) {
+            return null;
+        }
+        $at = strrpos(self::CITATION_BREAK . $this->volumeCitation, self::CITATION_BREAK . $workTitle . ',');
+
+        return $at === false ? null : substr($this->volumeCitation, $at);
     }
 
     /**

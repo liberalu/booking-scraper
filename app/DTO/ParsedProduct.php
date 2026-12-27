@@ -14,6 +14,11 @@ final readonly class ParsedProduct
      */
     public const string PRICE_LEFT_OUT = '_price_left_out';
 
+    /**
+     * The volumes of a multi-volume library record, each with a record of its own.
+     */
+    public const string VOLUME_URLS = '_part_urls';
+
     private const string CANONICAL_BOOK = 'book';
 
     /**

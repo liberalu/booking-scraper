@@ -11,7 +11,7 @@ use App\Repositories\DatabaseRow;
  */
 final readonly class CanonicalAuthor
 {
-    private const string DEFAULT_ROLE = 'author';
+    public const string AUTHOR = 'author';
 
     private function __construct(
         public string $name,
@@ -37,7 +37,7 @@ final readonly class CanonicalAuthor
             name: $name,
             normalizedName: trim(str_replace(',', '', mb_strtolower($name))),
             libisCode: self::text($entry['libis_code'] ?? null),
-            role: self::text($entry['role'] ?? null) ?? self::DEFAULT_ROLE,
+            role: self::text($entry['role'] ?? null) ?? self::AUTHOR,
             position: DatabaseRow::from([
                 'position' => $entry['position'] ?? 0,
             ])->int('position'),

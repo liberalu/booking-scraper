@@ -35,8 +35,13 @@ final readonly class CanonicalBookUpsertService
     private function save(CanonicalRecord $record): int
     {
         $bookId = $this->locate($record);
+        $work = $this->workOf($record);
         $publisherId = $record->publisher === null ? null : $this->books->publisherId($record->publisher);
         $columns = $record->columns;
+        $volumeTitle = $work instanceof Book ? $record->volumeTitle($work->title) : null;
+        if ($volumeTitle !== null) {
+            $columns['title'] = $volumeTitle;
+        }
         if ($record->series !== null) {
             $columns['series_id'] = $this->books->seriesId($record->series);
         }
@@ -58,11 +63,38 @@ final readonly class CanonicalBookUpsertService
         foreach ($this->freeIsbns($bookId, $record->isbns) as $isbn => $type) {
             $this->books->assignIsbn($bookId, (string) $isbn, $type);
         }
-        foreach ($record->authors as $author) {
-            $this->books->credit($bookId, $this->authorId($author), $author->role, $author->position);
-        }
+        $this->creditAuthors($bookId, $record->authors, $work);
 
         return $bookId;
+    }
+
+    private function workOf(CanonicalRecord $record): ?Book
+    {
+        $workId = $record->parentLibisCode === null ? null : $this->books->idByLibisCode($record->parentLibisCode);
+
+        return $workId === null ? null : $this->books->get($workId);
+    }
+
+    /**
+     * A volume's record names only who joined for that volume, so the authors of the work come first.
+     *
+     * @param list<CanonicalAuthor> $authors
+     */
+    private function creditAuthors(int $bookId, array $authors, ?Book $work): void
+    {
+        $workAuthorIds = $work instanceof Book ? $this->books->authorIds($work->id) : [];
+        foreach ($workAuthorIds as $position => $authorId) {
+            $this->books->credit($bookId, $authorId, CanonicalAuthor::AUTHOR, $position);
+        }
+        foreach ($authors as $author) {
+            $authorId = $this->authorId($author);
+            $isAuthor = $author->role === CanonicalAuthor::AUTHOR;
+            if ($isAuthor && in_array($authorId, $workAuthorIds, true)) {
+                continue;
+            }
+            $position = $isAuthor ? count($workAuthorIds) + $author->position : $author->position;
+            $this->books->credit($bookId, $authorId, $author->role, $position);
+        }
     }
 
     /**
@@ -74,6 +106,10 @@ final readonly class CanonicalBookUpsertService
             ? null
             : $this->books->idByIsbns(array_map(strval(...), array_keys($record->isbns)));
         $byCode = $record->libisCode === null ? null : $this->books->idByLibisCode($record->libisCode);
+        if ($byIsbn !== null && $record->parentLibisCode !== null && $this->books->get($byIsbn)->libis_code !== null) {
+            // A volume may list the ISBN of the whole work, which is another library record.
+            return $byCode;
+        }
 
         return $byIsbn !== null && $byCode !== null && $byIsbn !== $byCode
             ? $this->absorbBookWithoutCode($byIsbn, $byCode)

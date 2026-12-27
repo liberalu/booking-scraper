@@ -153,6 +153,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
 
         $languages = self::languageNames($raw['languages'] ?? null);
         $translatedFrom = self::languageNames($raw['translatedFromLanguages'] ?? null);
+        // An untitled volume is only cited: "Author. Title of the work, T. 5".
+        $title = Value::nonEmptyString($raw['title'] ?? null);
+        $citation = Value::nonEmptyString($raw['source'] ?? null);
         [$workCode, $workTitle] = self::work($raw['workAuthority'] ?? null);
 
         $audienceRaw = is_array($raw['audience'] ?? null) ? $raw['audience'] : [];
@@ -167,7 +170,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
 
         return new ParsedProduct([
             '_emit_as' => 'book',
-            '_part_urls' => self::partUrls($raw),
+            ParsedProduct::VOLUME_URLS => self::partUrls($raw),
             'is_book_product' => true,
             'book_score' => 5,
             'book_score_reasons' => [[
@@ -175,7 +178,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             ]],
             'data_source' => 'ibiblioteka',
             'libis_code' => Value::nonEmptyString($raw['code'] ?? null),
-            'title' => Value::nonEmptyString($raw['title'] ?? null),
+            'parent_libis_code' => Value::nonEmptyString($raw['sourceId'] ?? null),
+            'title' => $title ?? $citation,
+            'volume_citation' => $title === null ? $citation : null,
             'title_full' => Value::nonEmptyString($raw['titleFull'] ?? null),
             'year' => $year,
             'publisher' => Value::nonEmptyString($raw['publisher'] ?? null),
@@ -257,6 +262,8 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
     }
 
     /**
+     * By id, as the search does, so that a volume it also lists stays one URL.
+     *
      * @param  array<string, mixed>  $raw
      * @return list<string>
      */
@@ -269,9 +276,9 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
 
         $urls = [];
         foreach ($parts as $part) {
-            $code = is_array($part) ? Value::scalarString($part['code'] ?? null) : null;
-            if ($code !== null && $code !== '') {
-                $urls[] = self::COVER_BASE . self::DETAIL_PATH . $code;
+            $id = is_array($part) ? Value::scalarString($part['id'] ?? $part['code'] ?? null) : null;
+            if ($id !== null && $id !== '') {
+                $urls[] = self::COVER_BASE . self::DETAIL_PATH . $id;
             }
         }
 

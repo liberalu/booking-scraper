@@ -157,6 +157,21 @@ final class CanonicalBookRepository
         ]);
     }
 
+    /**
+     * @return list<int> in the order they are credited
+     */
+    public function authorIds(int $bookId): array
+    {
+        return array_values(DB::table('book_authors')
+            ->where('book_id', $bookId)
+            ->where('role', CanonicalAuthor::AUTHOR)
+            ->orderBy('position')
+            ->orderBy('author_id')
+            ->get(['author_id'])
+            ->map(static fn (mixed $row): int => DatabaseRow::from($row)->int('author_id'))
+            ->all());
+    }
+
     public function credit(int $bookId, int $authorId, string $role, int $position): void
     {
         DB::table('book_authors')->updateOrInsert([

@@ -65,6 +65,23 @@ final class ScanEmitTest extends TestCase
         self::assertNotEmpty(Typed::array($items[0]['parsed'])['title']);
     }
 
+    public function testAMultiVolumeLibraryRecordAlsoGivesItsVolumesUrls(): void
+    {
+        $base = 'https://ibiblioteka.lt/metis-api/bibliographic-records/public/';
+        $items = $this->parse('ibiblioteka', 'https://ibiblioteka.lt', $base . '104056', json_encode([
+            'title' => 'Lietuvių tautos istorija',
+            'multipart' => true,
+            'parts' => [[
+                'id' => '104057',
+            ], [
+                'id' => '2087731',
+            ]],
+        ], JSON_THROW_ON_ERROR));
+
+        self::assertSame(['canonical', 'url', 'url'], array_column($items, 'kind'));
+        self::assertSame([$base . '104056', $base . '104057', $base . '2087731'], array_column($items, 'url'));
+    }
+
     /**
      * @return list<array<string, mixed>>
      */

@@ -115,6 +115,30 @@ final class IbibliotekaParserFieldsTest extends TestCase
                 ],
             ],
         ];
+        yield 'volumes under the id the search uses' => [
+            [
+                'multipart' => true,
+                'parts' => [[
+                    'id' => '104057',
+                    'code' => 'C1B0000033152',
+                ]],
+            ],
+            '_part_urls',
+            ['https://ibiblioteka.lt/metis-api/bibliographic-records/public/104057'],
+        ];
+        yield 'untitled volume' => [[
+            'source' => 'Narbutas, Teodoras. Istorija, T. 5',
+        ], 'title', 'Narbutas, Teodoras. Istorija, T. 5'];
+        yield 'citation of an untitled volume' => [[
+            'source' => 'Narbutas, Teodoras. Istorija, T. 5',
+        ], 'volume_citation', 'Narbutas, Teodoras. Istorija, T. 5'];
+        yield 'titled volume' => [[
+            'title' => 'Vytauto valdymas',
+            'source' => 'Narbutas, Teodoras. Istorija, T. 6',
+        ], 'volume_citation', null];
+        yield 'the work a volume belongs to' => [[
+            'sourceId' => 'C1B0000033151',
+        ], 'parent_libis_code', 'C1B0000033151'];
         yield 'volumes without a code' => [
             [
                 'multipart' => true,

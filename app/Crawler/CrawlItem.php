@@ -52,6 +52,18 @@ final class CrawlItem
     }
 
     /**
+     * @param  Payload  $item
+     * @return list<string>
+     */
+    public static function volumeUrls(array $item): array
+    {
+        $parsed = $item['parsed'] ?? null;
+        $urls = is_array($parsed) ? $parsed[ParsedProduct::VOLUME_URLS] ?? null : null;
+
+        return is_array($urls) ? array_values(array_filter($urls, is_string(...))) : [];
+    }
+
+    /**
      * @return Payload
      */
     public static function nonProduct(string $url, ParsedProduct $parsed): array

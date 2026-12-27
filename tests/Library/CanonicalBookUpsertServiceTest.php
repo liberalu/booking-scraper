@@ -252,6 +252,91 @@ final class CanonicalBookUpsertServiceTest extends TestCase
         yield 'the other form' => ['0306406152', [self::OTHER_ISBN]];
     }
 
+    #[DataProvider('volumeCitations')]
+    public function testAVolumeTakesOverTheShopsBookAndCompletesItselfFromItsWork(
+        string $workTitle,
+        string $citation,
+        string $expected,
+    ): void {
+        $this->upsert([
+            'title' => $workTitle,
+            'data_source' => 'ibiblioteka',
+            'libis_code' => 'TEST-WORK',
+            'authors' => [[
+                'name' => 'Testinis, Teodoras',
+            ]],
+        ]);
+        $inferredId = $this->upsert([
+            'isbns' => [self::ISBN],
+        ]);
+
+        $volume = [
+            'title' => $citation,
+            'volume_citation' => $citation,
+            'data_source' => 'ibiblioteka',
+            'libis_code' => 'TEST-VOLUME-5',
+            'parent_libis_code' => 'TEST-WORK',
+            'isbns' => [self::ISBN],
+            'authors' => [[
+                'name' => 'Testinė, Reda',
+            ]],
+        ];
+        self::assertSame($inferredId, $this->upsert($volume));
+        self::assertSame($inferredId, $this->upsert($volume));
+
+        $book = $this->book($inferredId);
+        self::assertSame($expected, $book->string('title'));
+        self::assertSame('ibiblioteka', $book->string('data_source'));
+        self::assertSame('TEST-VOLUME-5', $book->string('libis_code'));
+        self::assertEqualsCanonicalizing(
+            [['Testinis, Teodoras', 0], ['Testinė, Reda', 1]],
+            array_map(static fn (array $author): array => [$author['name'], $author['position']], $this->authors($inferredId)),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function volumeCitations(): iterable
+    {
+        yield 'after the author' => ['Istorija', 'Istorija, Teodoras (1784–1864). Istorija, T. 5', 'Istorija, T. 5'];
+        yield 'without an author' => ['Lietuvos balsai', 'Lietuvos balsai, 2 diskas', 'Lietuvos balsai, 2 diskas'];
+        yield 'another title' => ['Kita', 'Testinis, T. Istorija, T. 5', 'Testinis, T. Istorija, T. 5'];
+    }
+
+    public function testAVolumeOfAnUnknownWorkKeepsItsCitationAsTheTitle(): void
+    {
+        $bookId = $this->upsert([
+            'title' => 'Testinis, T. Istorija, T. 5',
+            'volume_citation' => 'Testinis, T. Istorija, T. 5',
+            'libis_code' => 'TEST-VOLUME-5',
+            'parent_libis_code' => 'TEST-MISSING',
+        ]);
+
+        self::assertSame('Testinis, T. Istorija, T. 5', $this->book($bookId)->string('title'));
+    }
+
+    public function testAVolumeListingTheIsbnOfItsWholeWorkDoesNotOverwriteTheWork(): void
+    {
+        $workId = $this->upsert([
+            'title' => 'Istorija',
+            'libis_code' => 'TEST-WORK',
+            'isbns' => [self::ISBN],
+        ]);
+
+        $volumeId = $this->upsert([
+            'title' => 'Istorija, T. 1',
+            'libis_code' => 'TEST-VOLUME-1',
+            'parent_libis_code' => 'TEST-WORK',
+            'isbns' => [self::ISBN, self::OTHER_ISBN],
+        ]);
+
+        self::assertNotSame($workId, $volumeId);
+        self::assertSame('Istorija', $this->book($workId)->string('title'));
+        self::assertSame($workId, DB::table('book_isbns')->where('isbn', self::ISBN)->value('book_id'));
+        self::assertSame($volumeId, DB::table('book_isbns')->where('isbn', self::OTHER_ISBN)->value('book_id'));
+    }
+
     public function testAShopBookFollowsItsIsbnToAnotherCanonical(): void
     {
         $firstId = $this->upsert([
