@@ -75,6 +75,11 @@ final readonly class CanonicalRecord
         return $this->dataSource === DataSource::Ibiblioteka->value;
     }
 
+    public function isUntitledVolume(): bool
+    {
+        return $this->volumeCitation !== null;
+    }
+
     /**
      * The volume's title within its work, without the author the citation starts with.
      */

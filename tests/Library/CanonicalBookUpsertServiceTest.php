@@ -316,6 +316,29 @@ final class CanonicalBookUpsertServiceTest extends TestCase
         self::assertSame('Testinis, T. Istorija, T. 5', $this->book($bookId)->string('title'));
     }
 
+    public function testACitationDoesNotReplaceTheTitleALibraryVolumeAlreadyHas(): void
+    {
+        $this->upsert([
+            'title' => 'Istorija',
+            'libis_code' => 'TEST-WORK',
+        ]);
+        $volume = [
+            'data_source' => 'ibiblioteka',
+            'libis_code' => 'TEST-VOLUME-6',
+            'parent_libis_code' => 'TEST-WORK',
+        ];
+        $volumeId = $this->upsert($volume + [
+            'title' => 'Vytauto valdymas',
+        ]);
+
+        self::assertSame($volumeId, $this->upsert($volume + [
+            'title' => 'Istorija, T. 6',
+            'volume_citation' => 'Istorija, T. 6',
+        ]));
+
+        self::assertSame('Vytauto valdymas', $this->book($volumeId)->string('title'));
+    }
+
     public function testAVolumeListingTheIsbnOfItsWholeWorkDoesNotOverwriteTheWork(): void
     {
         $workId = $this->upsert([

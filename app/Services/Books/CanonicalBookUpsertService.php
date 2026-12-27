@@ -54,9 +54,14 @@ final readonly class CanonicalBookUpsertService
                 'upcoming_release' => false,
             ]);
         } else {
+            $current = $this->books->get($bookId);
+            if ($record->isUntitledVolume() && $current->data_source === DataSource::Ibiblioteka->value) {
+                // The API drops the title of a volume once the library marks it as not significant.
+                $columns['title'] = $current->title;
+            }
             $this->books->update($bookId, [
                 ...$columns,
-                ...$this->ownership($this->books->get($bookId), $record, $publisherId),
+                ...$this->ownership($current, $record, $publisherId),
             ]);
         }
 
