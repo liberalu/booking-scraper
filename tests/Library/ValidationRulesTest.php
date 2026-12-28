@@ -58,6 +58,8 @@ final class ValidationRulesTest extends TestCase
         yield 'word with a disambiguating digit' => ['kvepalai2', 'Kvepalai', false];
         yield 'query string without a value' => ['index.php?produktas', 'Kvepalų pasaulis', false];
         yield 'parameter without a query mark' => ['id=12', 'Kvepalų pasaulis', false];
+        yield 'product number instead of a slug' => ['000000000011002172', 'Amžinybė manęs nejaudina', false];
+        yield 'letters with diacritics dropped' => ['73-jros-zvaigzd.html', 'Jūros žvaigždė', false];
         yield 'slug without words' => ['---', 'Kvepalų pasaulis', false];
         yield 'title without latin words' => ['voina-i-mir', 'Война и мир', false];
         yield 'empty slug' => ['', 'Kvepalų pasaulis', false];

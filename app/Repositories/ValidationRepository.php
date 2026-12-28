@@ -6,6 +6,7 @@ namespace App\Repositories;
 
 use App\DTO\ValidationFinding;
 use App\Enums\MatchStatus;
+use App\Enums\ShopBookCondition;
 use App\Enums\ShopBookType;
 use App\Enums\UrlType;
 use App\Models\ShopBook;
@@ -75,17 +76,18 @@ final readonly class ValidationRepository
     }
 
     /**
-     * A damaged copy next to the new one is not a duplicate.
+     * Damaged and signed copies are listings of their own, not duplicates of the regular one.
      *
      * @return LazyCollection<int, ShopBook>
      */
     public function sharingAnIsbn(int $shopId): LazyCollection
     {
         return $this->liveBooks($shopId)
+            ->where('condition', ShopBookCondition::New->value)
             ->where('isbn', '!=', '')
             ->whereExists($this->liveTwins($shopId)
                 ->whereColumn('twin.isbn', 'shop_books.isbn')
-                ->whereColumn('twin.condition', 'shop_books.condition'))
+                ->whereRaw("(twin.title ilike '%autograf%') = (shop_books.title ilike '%autograf%')"))
             ->select(['id', 'url', 'isbn'])
             ->cursor();
     }
@@ -98,6 +100,7 @@ final readonly class ValidationRepository
     public function sharingTitleAndAuthor(int $shopId): LazyCollection
     {
         return $this->liveBooks($shopId)
+            ->where('condition', ShopBookCondition::New->value)
             ->whereExists($this->liveTwins($shopId)
                 ->whereRaw('lower(twin.title) = lower(shop_books.title)')
                 ->whereRaw('lower(twin.author) = lower(shop_books.author)')
@@ -288,12 +291,14 @@ final readonly class ValidationRepository
     }
 
     /**
-     * Other live books of the shop, to compare a book with.
+     * Other undamaged live books of the shop, to compare a book with.
      *
      * @return Builder<ShopBook>
      */
     private function liveTwins(int $shopId): Builder
     {
-        return $this->liveBooks($shopId, 'twin')->whereColumn('twin.id', '!=', 'shop_books.id');
+        return $this->liveBooks($shopId, 'twin')
+            ->whereColumn('twin.id', '!=', 'shop_books.id')
+            ->where('twin.condition', ShopBookCondition::New->value);
     }
 }

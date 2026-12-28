@@ -138,9 +138,31 @@ final class ShopBookConditionTest extends TestCase
         self::assertCount(2, $this->validation()->sharingAnIsbn($this->shopId));
     }
 
-    private function listing(string $title, string $price): ShopBook
+    #[Group('db')]
+    public function testDamagedCopiesAreNotDuplicatesOfEachOther(): void
     {
-        return new ShopBookUpsertService()->upsert($this->shopId, 'https://condition.test/' . md5($title), $title, [
+        $this->listing('Dienoraštis (knyga su defektais)', '3.00', 'pirma');
+        $this->listing('Dienoraštis (knyga su defektais)', '7.00', 'antra');
+
+        self::assertCount(0, $this->validation()->sharingAnIsbn($this->shopId));
+        self::assertCount(0, $this->validation()->sharingTitleAndAuthor($this->shopId));
+    }
+
+    #[Group('db')]
+    public function testASignedCopyIsNotADuplicateOfTheRegularOne(): void
+    {
+        $this->listing('Dienoraštis (KNYGA SU AUTOGRAFU)', '12.00');
+        $this->listing('Dienoraštis', '12.00');
+        self::assertCount(0, $this->validation()->sharingAnIsbn($this->shopId));
+
+        $this->listing('Dienoraštis II (knyga su autografu)', '12.00');
+        self::assertCount(2, $this->validation()->sharingAnIsbn($this->shopId));
+    }
+
+    private function listing(string $title, string $price, string $slug = ''): ShopBook
+    {
+        return new ShopBookUpsertService()->upsert($this->shopId, 'https://condition.test/' . md5($title) . $slug, $title, [
+            'author' => 'Ona Onaitė',
             'isbn' => self::ISBN,
             'price' => $price,
             'in_stock' => true,

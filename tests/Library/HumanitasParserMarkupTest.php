@@ -171,6 +171,42 @@ final class HumanitasParserMarkupTest extends TestCase
         ], end($reasons));
     }
 
+    #[DataProvider('books')]
+    public function testWhatCountsAsABook(string $rows, bool $isBook): void
+    {
+        $fields = $this->withBookInfo($rows);
+
+        self::assertSame($isBook, $fields['is_book_product']);
+        if ($isBook) {
+            self::assertSame('book', $fields['type']);
+        }
+    }
+
+    /**
+     * @return Iterator<string, array{string, bool}>
+     */
+    public static function books(): Iterator
+    {
+        $isbn = '<b>ISBN:</b> 9786099570587 <br>';
+        $pages = '<b>Puslapių skaičius:</b> 252 <br>';
+
+        yield 'bilingual' => [$isbn . '<b>Leidinio kalba:</b> Lietuvių-anglų <br>', true];
+        yield 'foreign' => [$isbn . $pages . '<b>Leidinio kalba:</b> Anglų <br>', false];
+        yield 'serial without an ISBN or author' => ['<b>ISBN:</b> 261720219 <br>' . $pages . '<b>Leidinio kalba:</b> Lietuvių <br>', true];
+        yield 'game without pages' => ['<b>ISBN:</b> 4779050140610 <br><b>Leidinio kalba:</b> Lietuvių <br>', false];
+        yield 'foreign notebook' => [$pages . '<b>Leidinio kalba:</b> Anglų <br>', false];
+        yield 'pages in an unknown language' => [$pages, false];
+    }
+
+    public function testGoodsWithPagesAreNotABook(): void
+    {
+        $fields = Parser::parseProductPage(
+            '<meta property="og:title" content="Stalo žaidimas"><div class="book-info"><b>Puslapių skaičius:</b> 8 <br><b>Leidinio kalba:</b> Lietuvių <br></div>',
+        )->fields;
+
+        self::assertFalse($fields['is_book_product']);
+    }
+
     /**
      * @param array{string|null, string|null, bool} $expected
      */

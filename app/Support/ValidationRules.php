@@ -64,13 +64,17 @@ final class ValidationRules
 
     public static function shouldFlagSlugTitle(?string $slug, ?string $title): bool
     {
-        // A query-string route (OpenCart's index.php?route=…) carries no slug.
-        if ($slug === null || str_contains($slug, '?') || str_contains($slug, '=')) {
+        // A query-string route (OpenCart's index.php?route=…) carries no slug, nor does a bare product number.
+        if ($slug === null || str_contains($slug, '?') || str_contains($slug, '=') || ctype_digit($slug)) {
             return false;
         }
 
         $slugTokens = self::tokenize($slug);
-        $titleTokens = self::tokenize($title);
+        // mintis.eu drops the letters with diacritics: "Jūros" becomes "jros".
+        $titleTokens = [
+            ...self::tokenize($title),
+            ...self::tokenize(preg_replace('/[^\x00-\x7F]/', '', $title ?? '')),
+        ];
         if ($slugTokens === [] || $titleTokens === []) {
             return false;
         }
@@ -164,6 +168,11 @@ final class ValidationRules
 
         $canonSlug = self::productSlug($canonUrl);
         $aliasSlug = self::productSlug($aliasUrl);
+
+        // almalittera.lt serves one product number with and without its leading zeros.
+        if (ctype_digit($canonSlug) && ctype_digit($aliasSlug)) {
+            return ltrim($canonSlug, '0') !== ltrim($aliasSlug, '0');
+        }
 
         // Platform rewrites of one product: Magento keeps the numeric product id
         // when a URL key is renamed; PrestaShop appends a numeric disambiguator.

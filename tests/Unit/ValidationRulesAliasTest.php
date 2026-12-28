@@ -20,6 +20,10 @@ final class ValidationRulesAliasTest extends TestCase
         // PrestaShop appends a numeric disambiguator to a colliding slug.
         yield 'patogupirkti numeric disambiguator' => ['https://www.patogupirkti.lt/knyga/prime-time-4.html', 'https://www.patogupirkti.lt/knyga/prime-time-4-63594.html', false];
         yield 'really different products' => ['https://www.patogupirkti.lt/knyga/kvepalu-pasaulis.html', 'https://www.patogupirkti.lt/knyga/flirto-pradziamokslis.html', true];
+        yield 'product number with leading zeros' => ['https://almalittera.lt/products/000000000011002013', 'https://almalittera.lt/products/11002013', false];
+        yield 'leading zeros on the other URL' => ['https://almalittera.lt/products/11002013', 'https://almalittera.lt/products/000000000011002013', false];
+        yield 'numeric title with a disambiguator' => ['https://www.patogupirkti.lt/knyga/1984.html', 'https://www.patogupirkti.lt/knyga/1984-63594.html', false];
+        yield 'different product numbers' => ['https://almalittera.lt/products/000000000011002013', 'https://almalittera.lt/products/11002014', true];
         yield 'different ids are different products' => ['https://www.pegasas.lt/bebaimis-22763252', 'https://www.pegasas.lt/bebaimis-2701787', true];
     }
 

@@ -169,13 +169,22 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         }
 
         $classification = BookClassifier::classify($data);
-        $data['is_book_product'] = $classification['is_book_product'];
+        $language = $properties['language'] ?? null;
+        // Bilingual editions ("Lietuvių-anglų") are Lithuanian too.
+        $isLithuanian = $language !== null && str_starts_with($language, self::LANG_LITHUANIAN);
+        // Yearbooks and serials carry the shop's own code instead of an ISBN, and no author.
+        $isSerial = $isLithuanian
+            && $data['pages'] !== null
+            && !BookClassifier::isGoods($data)
+            && !BookClassifier::titleLooksLikeGameOrToy($data['title']);
+
+        $data['is_book_product'] = $classification['is_book_product'] || $isSerial;
         $data['book_score'] = $classification['score'];
         $data['book_score_reasons'] = $classification['reasons'];
-        $data['type'] = BookClassifier::inferType($data);
+        $type = BookClassifier::inferType($data);
+        $data['type'] = $isSerial && $type === 'non_book' ? 'book' : $type;
 
-        $language = $properties['language'] ?? null;
-        if ($language !== null && $language !== self::LANG_LITHUANIAN) {
+        if ($language !== null && !$isLithuanian) {
             $data['is_book_product'] = false;
             $data['book_score_reasons'][] = [
                 'key' => 'blocked_non_lt_language',
