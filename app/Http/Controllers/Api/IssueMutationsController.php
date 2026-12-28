@@ -25,6 +25,14 @@ final readonly class IssueMutationsController
         );
     }
 
+    public function failureLifecycle(IssueMutationRequest $request, int $failure): JsonResponse
+    {
+        return new JsonResponse(
+            $this->service->failureLifecycle($request->toDto(), $failure)->toArray(),
+            Response::HTTP_OK,
+        );
+    }
+
     public function snooze(IssueMutationRequest $request, ValidationIssue $issue): JsonResponse
     {
         return new JsonResponse(

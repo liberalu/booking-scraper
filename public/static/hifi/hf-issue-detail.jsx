@@ -2,7 +2,7 @@ function HFIssueDetail({ nav, goto, params }) {
     const HF = getHF();
 
     const issueId =
-        params?.id && /^\d+$/.test(String(params.id)) ? params.id : null;
+        params?.id && /^(F-)?\d+$/.test(String(params.id)) ? params.id : null;
     const [apiData, setApiData] = React.useState(null);
     const [apiLoading, setApiLoading] = React.useState(!!issueId);
     const [apiNotFound, setApiNotFound] = React.useState(false);
@@ -61,12 +61,16 @@ function HFIssueDetail({ nav, goto, params }) {
             .then((r) => r.json())
             .then((d) => {
                 const rows = Array.isArray(d) ? d : d.issues || d.items || [];
+                const keyOf = (row) =>
+                    row.kind === "scrape_failure"
+                        ? `F-${row.id}`
+                        : String(row.id);
                 const filtered = issueId
-                    ? rows.filter((row) => String(row.id) !== String(issueId))
+                    ? rows.filter((row) => keyOf(row) !== String(issueId))
                     : rows;
                 setOtherIssues(
                     filtered.slice(0, 5).map((row) => ({
-                        id: row.id,
+                        id: keyOf(row),
                         book: row.shop_book_title || "—",
                         issue: row.issue,
                         age: row.added_ago || "—",
@@ -107,7 +111,7 @@ function HFIssueDetail({ nav, goto, params }) {
             </div>
         );
 
-    const id = apiData ? `ISS-${apiData.id}` : params?.id || "ISS-266206";
+    const id = apiData ? `ISS-${issueId}` : params?.id || "ISS-266206";
     const type = apiData?.issue || params?.type || "missing_price";
     const sev = apiData?.severity || params?.sev || "critical";
     const lifecycle = apiData?.lifecycle_state || params?.lifecycle || "new";
@@ -484,7 +488,7 @@ function HFIssueDetail({ nav, goto, params }) {
                         <HFButton
                             onClick={async () => {
                                 const r = await fetch(
-                                    `/api/issues/${apiData?.id}/lifecycle?state=acknowledged`,
+                                    `/api/issues/${issueId}/lifecycle?state=acknowledged`,
                                     { method: "PATCH" },
                                 );
                                 if (r.ok)
@@ -508,7 +512,7 @@ function HFIssueDetail({ nav, goto, params }) {
                         <HFButton
                             onClick={async () => {
                                 const r = await fetch(
-                                    `/api/issues/${apiData?.id}/lifecycle?state=new`,
+                                    `/api/issues/${issueId}/lifecycle?state=new`,
                                     { method: "PATCH" },
                                 );
                                 if (r.ok)

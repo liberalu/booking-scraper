@@ -56,6 +56,7 @@ Route::get('/urls/{url}', UrlDetailController::class);
 Route::get('/issues/groups', [IssuesController::class, 'groups']);
 Route::get('/issues/trend', [IssuesController::class, 'trend']);
 Route::get('/issues', [IssuesController::class, 'index']);
+Route::get('/issues/F-{failure}', [IssuesController::class, 'showFailure'])->whereNumber('failure');
 Route::get('/issues/{issue}', [IssuesController::class, 'show']);
 Route::get('/prices', PricesController::class);
 Route::get('/cron', [CronController::class, 'index']);
@@ -84,6 +85,7 @@ Route::delete('/cron/{job}', [CronMutationsController::class, 'destroy']);
 Route::post('/issues/bulk-rescrape', [IssueMutationsController::class, 'bulkRescrape']);
 Route::post('/issues/bulk-acknowledge', [IssueMutationsController::class, 'bulkAcknowledge']);
 Route::post('/issues/bulk-unacknowledge', [IssueMutationsController::class, 'bulkUnacknowledge']);
+Route::patch('/issues/F-{failure}/lifecycle', [IssueMutationsController::class, 'failureLifecycle'])->whereNumber('failure');
 Route::patch('/issues/{issue}/lifecycle', [IssueMutationsController::class, 'lifecycle']);
 Route::patch('/issues/{issue}/snooze', [IssueMutationsController::class, 'snooze']);
 

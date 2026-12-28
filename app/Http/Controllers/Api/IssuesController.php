@@ -36,4 +36,9 @@ final readonly class IssuesController
     {
         return new JsonResponse($this->query->show($issue), Response::HTTP_OK);
     }
+
+    public function showFailure(int $failure): JsonResponse
+    {
+        return new JsonResponse($this->query->showFailure($failure), Response::HTTP_OK);
+    }
 }

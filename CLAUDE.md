@@ -99,6 +99,7 @@ curl -s 'http://localhost:12345/-/ready'                             # Alloy rea
 > `npm ci`. Run it on a machine with Chrome and a desktop session. `--dry-run`
 > reports the catalog without a database connection. `--max-pages=N` limits the
 > total number of category pages for a smaller check.
+> The stored price is the registered buyer's; the price without registration goes to `price_original`.
 > The separate Compose runner uses Chromium with Xvfb and defaults to dry-run.
 > Run the full catalog with `docker compose run --build --rm --no-deps patogupirkti-runner --dry-run`.
 > Its sandbox uses the [Docker 29.8.2 seccomp defaults](https://github.com/moby/moby/blob/docker-v29.8.2/vendor/github.com/moby/profiles/seccomp/default.json)

@@ -121,7 +121,7 @@ final class PatogupirktiParserTest extends TestCase
                 'price_original' => '12.99',
             ],
         ];
-        yield 'price without registration and warehouse stock' => [
+        yield 'registered price beside the price without registration' => [
             [
                 'price' => '15.78',
             ],
@@ -132,8 +132,9 @@ final class PatogupirktiParserTest extends TestCase
             . '<span class="currency-symbol notranslate">€</span></div></div></div>'
             . "<div class=\"instock stock-status font-10\">\nTurime sandėlyje\n</div>",
             [
-                'price' => '25.29',
-                'price_original' => null,
+                'price' => '15.78',
+                'price_original' => '25.29',
+                'price_without_registration' => '25.29',
                 'in_stock' => true,
                 'properties' => [
                     'magento_id' => '7',

@@ -53,4 +53,12 @@ final readonly class IssuesQuery
     {
         return $this->issues->show($issue)->toArray();
     }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function showFailure(int $failureId): array
+    {
+        return $this->issues->showFailure($failureId)->toArray();
+    }
 }

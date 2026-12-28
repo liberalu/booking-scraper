@@ -9,12 +9,14 @@ use App\DTO\ReadModel\IsbnDrift;
 use App\DTO\ReadModel\IssueDetail;
 use App\DTO\ReadModel\IssueGroup;
 use App\DTO\ReadModel\IssueList;
+use App\DTO\ReadModel\ListedIssue;
 use App\DTO\Request\IssueQueryInput;
 use App\Enums\IssueKind;
 use App\Enums\IssueSeverity;
 use App\Enums\LifecycleState;
 use App\Enums\SortDirection;
 use App\Enums\ValidatorIssueType;
+use App\Exceptions\ActionFailed;
 use App\Models\Book;
 use App\Models\ShopBook;
 use App\Models\ValidationIssue;
@@ -123,6 +125,13 @@ final readonly class IssueReadService
                 ? $this->isbnDrift($issue, $shopBook)
                 : null,
         );
+    }
+
+    public function showFailure(int $failureId): ListedIssue
+    {
+        return $this->issues->failure($failureId) ?? throw ActionFailed::notFound([
+            'detail' => 'Issue not found',
+        ]);
     }
 
     private function isbnDrift(ValidationIssue $issue, ShopBook $shopBook): ?IsbnDrift

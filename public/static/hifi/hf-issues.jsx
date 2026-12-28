@@ -358,7 +358,11 @@ function HFIssues({ nav, goto }) {
 
     const listRows = (listData.issues || []).map((issue) => {
         return {
-            id: String(issue.id),
+            // Failures and validation issues number their rows separately.
+            id:
+                issue.kind === "scrape_failure"
+                    ? `F-${issue.id}`
+                    : String(issue.id),
             type: issue.issue,
             sev: issue.severity,
             tone: sevTone[issue.severity],
@@ -587,7 +591,10 @@ function HFIssues({ nav, goto }) {
     };
 
     const bulkAcknowledge = () => {
-        const selectedRows = listRows.filter((r) => selected.has(r.id));
+        const failures = [...selected].filter((id) => id.startsWith("F-"));
+        const selectedRows = listRows.filter(
+            (r) => selected.has(r.id) && !failures.includes(r.id),
+        );
         const types = [
             ...new Set(selectedRows.map((r) => r.type).filter(Boolean)),
         ];
@@ -597,12 +604,22 @@ function HFIssues({ nav, goto }) {
         const body = {};
         if (types.length === 1) body.issue_type = types[0];
         if (shops.length === 1) body.shop = shops[0];
-        fetch("/api/issues/bulk-acknowledge", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-        })
-            .then((r) => r.json())
+        Promise.all([
+            ...failures.map((id) =>
+                fetch(`/api/issues/${id}/lifecycle?state=acknowledged`, {
+                    method: "PATCH",
+                }),
+            ),
+            ...(selectedRows.length > 0
+                ? [
+                      fetch("/api/issues/bulk-acknowledge", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify(body),
+                      }),
+                  ]
+                : []),
+        ])
             .then(() => {
                 setSelected(new Set());
                 fetch("/api/issues?per_page=1")
@@ -681,7 +698,7 @@ function HFIssues({ nav, goto }) {
     };
 
     const bulkResolve = () => {
-        const ids = [...selected].map(Number).filter(Boolean);
+        const ids = [...selected];
         if (!ids.length) return;
         Promise.all(
             ids.map((id) =>

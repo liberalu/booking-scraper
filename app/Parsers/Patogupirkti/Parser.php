@@ -29,6 +29,7 @@ final class Parser implements DiscoveryParser, ProductParser
     private const string NEW_PRICE = '/<div\s+class="new-price"[^>]*>(.*?)<\/div>/si';
     private const string OLD_PRICE = '/<strong[^>]*\bclass="[^"]*\bold-price\b[^"]*"[^>]*>(.*?)<\/strong>/si';
     private const string REGULAR_PRICE = '/<div\s+class="pp-price__regular"[^>]*>(.*?)<\/div>/si';
+    private const string REGISTERED_PRICE = '/<span\s+class="pp-price__main"[^>]*>(.*?)<\/span>/si';
     private const string SOLD_OUT = '/<div\s+class="price-wrapper"[^>]*>\s*<p\b[^>]*>\s*Išparduota\s*<\/p>/iu';
     private const string STOCK = '/<div\s+class="(instock|outstock)\s+stock-status\b[^"]*"[^>]*>(.*?)<\/div>/si';
     private const string IN_STOCK = '/(?:^|\/)InStock$/i';
@@ -140,8 +141,11 @@ final class Parser implements DiscoveryParser, ProductParser
 
             $regularPrice = self::priceWithoutRegistration($card);
             if ($regularPrice !== null) {
-                $price = $regularPrice;
-                $priceOriginal = null;
+                $registeredPrice = preg_match(self::REGISTERED_PRICE, $card, $registered) === 1
+                    ? self::normalizePrice(Html::singleLine(strip_tags($registered[1])))
+                    : null;
+                $price = $registeredPrice ?? $regularPrice;
+                $priceOriginal = $registeredPrice === null ? null : $regularPrice;
             }
 
             $properties = [

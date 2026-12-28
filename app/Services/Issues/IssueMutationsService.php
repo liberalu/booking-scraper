@@ -26,17 +26,23 @@ final readonly class IssueMutationsService
 
     public function lifecycle(IssueMutationInput $input, ValidationIssue $issue): IssueState
     {
-        $state = $input->state;
-        if (!in_array($state, self::LIFECYCLE_STATES, true)) {
-            throw ActionFailed::badRequest([
-                'detail' => "state must be one of {'" . implode("', '", self::LIFECYCLE_STATES) . "'}",
-            ]);
-        }
-
+        $state = $this->lifecycleState($input);
         $issueId = $issue->id;
         $this->issues->setLifecycle($issue, $state);
 
         return new IssueState($issueId, $state);
+    }
+
+    public function failureLifecycle(IssueMutationInput $input, int $failureId): IssueState
+    {
+        $state = $this->lifecycleState($input);
+        if (!$this->issues->setFailureLifecycle($failureId, $state)) {
+            throw ActionFailed::notFound([
+                'detail' => 'Issue not found',
+            ]);
+        }
+
+        return new IssueState($failureId, $state);
     }
 
     public function snooze(IssueMutationInput $input, ValidationIssue $issue): SnoozedIssue
@@ -79,6 +85,17 @@ final readonly class IssueMutationsService
         }
 
         return new RescrapeUrls($this->issues->productUrls($issueType, $this->requiredShopId($input->shop)));
+    }
+
+    private function lifecycleState(IssueMutationInput $input): string
+    {
+        if (!in_array($input->state, self::LIFECYCLE_STATES, true)) {
+            throw ActionFailed::badRequest([
+                'detail' => "state must be one of {'" . implode("', '", self::LIFECYCLE_STATES) . "'}",
+            ]);
+        }
+
+        return $input->state;
     }
 
     private function bulkMove(IssueMutationInput $input, LifecycleState $from, LifecycleState $to): int

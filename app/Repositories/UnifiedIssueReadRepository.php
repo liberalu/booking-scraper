@@ -60,6 +60,27 @@ final class UnifiedIssueReadRepository
     }
 
     /**
+     * Validation issues and scrape failures number their rows separately, so an id alone does not say which is meant.
+     */
+    public function failure(int $id): ?ListedIssue
+    {
+        $filter = new IssueFilter(
+            kind: IssueKind::ScrapeFailure,
+            state: '',
+            shopId: null,
+            issueType: '',
+            runId: null,
+            search: '',
+            severity: null,
+            urlType: null,
+            bookType: null,
+        );
+        $row = $this->scrapeFailures($filter, '')->where('sf.id', $id)->first();
+
+        return $row === null ? null : $this->issue(DatabaseRow::from($row));
+    }
+
+    /**
      * Counts what the filter matches in every state, ignoring the state it asks for.
      */
     public function countByState(IssueFilter $filter): IssueStateCounts

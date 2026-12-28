@@ -27,6 +27,17 @@ final readonly class IssueRepository
         ]);
     }
 
+    /**
+     * @return bool whether there is such a failure
+     */
+    public function setFailureLifecycle(int $failureId, string $state): bool
+    {
+        return $this->connection()->table('scrape_failures')->where('id', $failureId)->update([
+            'lifecycle_state' => $state,
+            'acknowledged_at' => $state === LifecycleState::Acknowledged->value ? Date::now('UTC') : null,
+        ]) > 0;
+    }
+
     public function snooze(ValidationIssue $issue, Carbon $until): void
     {
         $this->connection()->table('validation_issues')->where('id', $issue->getKey())->update([
