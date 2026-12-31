@@ -9,6 +9,7 @@ use App\DTO\CanonicalRecord;
 use App\Enums\DataSource;
 use App\Models\Book;
 use App\Repositories\CanonicalBookRepository;
+use App\Support\BookIdentity;
 use App\Support\Isbn;
 
 /**
@@ -130,8 +131,7 @@ final readonly class CanonicalBookUpsertService
             ? null
             : $this->books->idByIsbns(array_keys($record->isbns));
         $byCode = $record->libisCode === null ? null : $this->books->idByLibisCode($record->libisCode);
-        if ($byIsbn !== null && $record->parentLibisCode !== null && $this->books->get($byIsbn)->libis_code !== null) {
-            // A volume may list the ISBN of the whole work, which is another library record.
+        if ($byIsbn !== null && $this->isAnotherRecordsBook($this->books->get($byIsbn), $record)) {
             return $byCode;
         }
 
@@ -140,6 +140,29 @@ final readonly class CanonicalBookUpsertService
         }
 
         return $byIsbn === null ? $byCode : $this->absorbBookWithoutCode($byIsbn, $byCode);
+    }
+
+    /**
+     * A volume may list the ISBN of the whole work, and two books may carry one ISBN by mistake.
+     */
+    private function isAnotherRecordsBook(Book $owner, CanonicalRecord $record): bool
+    {
+        if ($owner->libis_code === null) {
+            return false;
+        }
+        if ($record->parentLibisCode !== null) {
+            return true;
+        }
+        $title = $record->columns['title'] ?? null;
+
+        return $record->libisCode !== null && $record->libisCode !== $owner->libis_code
+            && is_string($title)
+            && BookIdentity::areDifferentBooks(
+                $owner->title,
+                $this->books->peopleOf($owner->id),
+                $title,
+                array_map(static fn (CanonicalAuthor $author): string => $author->name, $record->authors),
+            );
     }
 
     /**

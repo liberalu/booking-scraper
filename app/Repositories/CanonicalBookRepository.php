@@ -198,6 +198,19 @@ final class CanonicalBookRepository
             ->map(static fn (mixed $row): int => DatabaseRow::from($row)->int('author_id'))];
     }
 
+    /**
+     * @return list<string> everyone credited, whatever the role
+     */
+    public function peopleOf(int $bookId): array
+    {
+        return array_values(DB::table('book_authors')
+            ->join('authors', 'authors.id', '=', 'book_authors.author_id')
+            ->where('book_id', $bookId)
+            ->get(['name'])
+            ->map(static fn (mixed $row): string => DatabaseRow::from($row)->string('name'))
+            ->all());
+    }
+
     public function credit(int $bookId, int $authorId, string $role, int $position): void
     {
         DB::table('book_authors')->updateOrInsert([

@@ -535,6 +535,77 @@ final class CanonicalBookUpsertServiceTest extends TestCase
         self::assertSame($volumeId, DB::table('book_isbns')->where('isbn', self::OTHER_ISBN)->value('book_id'));
     }
 
+    public function testAnotherBookUnderTheSameIsbnStaysApart(): void
+    {
+        $first = [
+            'title' => 'Grožis lyg žaizda',
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+            'authors' => [[
+                'name' => 'Kurniawan, Eka',
+            ]],
+        ];
+        $second = [
+            'title' => 'Užeina kartą arklys į barą',
+            'libis_code' => 'TEST-LIBIS-2',
+            'isbns' => [self::ISBN],
+            'authors' => [[
+                'name' => 'Grossman, David',
+            ]],
+        ];
+        $firstId = $this->upsert($first);
+        $secondId = $this->upsert($second);
+
+        self::assertNotSame($firstId, $secondId);
+        self::assertSame($firstId, $this->upsert($first));
+        self::assertSame($secondId, $this->upsert($second));
+        self::assertSame('Grožis lyg žaizda', $this->book($firstId)->string('title'));
+        self::assertSame(['Kurniawan, Eka'], array_column($this->authors($firstId), 'name'));
+        self::assertSame(['Grossman, David'], array_column($this->authors($secondId), 'name'));
+        self::assertSame($firstId, DB::table('book_isbns')->where('isbn', self::ISBN)->value('book_id'));
+    }
+
+    public function testARecordRewrittenByTheLibraryKeepsItsBook(): void
+    {
+        $bookId = $this->upsert([
+            'title' => 'Grožis lyg žaizda',
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+            'authors' => [[
+                'name' => 'Kurniawan, Eka',
+            ]],
+        ]);
+
+        self::assertSame($bookId, $this->upsert([
+            'title' => 'Užeina kartą arklys į barą',
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+            'authors' => [[
+                'name' => 'Grossman, David',
+            ]],
+        ]));
+    }
+
+    public function testAShopsRecordOfAnotherBookStillFollowsTheIsbn(): void
+    {
+        $bookId = $this->upsert([
+            'title' => 'Grožis lyg žaizda',
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+            'authors' => [[
+                'name' => 'Kurniawan, Eka',
+            ]],
+        ]);
+
+        self::assertSame($bookId, $this->upsert([
+            'title' => 'Visai kita knyga',
+            'isbns' => [self::ISBN],
+            'authors' => [[
+                'name' => 'Grossman, David',
+            ]],
+        ]));
+    }
+
     public function testAShopBookFollowsItsIsbnToAnotherCanonical(): void
     {
         $firstId = $this->upsert([
