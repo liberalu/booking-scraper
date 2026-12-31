@@ -368,6 +368,45 @@ final class IbibliotekaParserDifferentialTest extends TestCase
         self::assertSame(['lietuvių'], $parsed['translated_from']);
     }
 
+    public function testLanguagesTheApiLeavesOutComeFromTheRecord(): void
+    {
+        $line = static fn (string $code, string $value): array => [
+            [
+                'style' => 'unimarc-subfield',
+                'text' => $code,
+            ],
+            [
+                'style' => 'unimarc-text',
+                'text' => $value,
+            ],
+        ];
+        $item = Parser::parseProductPage(json_encode([
+            'title' => 'Mažasis kurmis',
+            'languages' => [[
+                'nameLt' => 'čekų',
+            ], [
+                'nameLt' => 'anglų',
+            ]],
+            'translatedFromLanguages' => null,
+            'unimarcContentHtml' => [
+                'htmlLines' => [[
+                    'htmlFragments' => [
+                        [
+                            'style' => 'unimarc-field',
+                            'text' => '101',
+                        ],
+                        ...$line('$a', 'cze'),
+                        ...$line('$a', 'slo'),
+                        ...$line('$c', 'dut'),
+                    ],
+                ]],
+            ],
+        ], JSON_THROW_ON_ERROR))->fields;
+
+        self::assertSame(['čekų', 'anglų', 'slovakų'], $item['languages'] ?? null);
+        self::assertSame(['olandų'], $item['translated_from'] ?? null);
+    }
+
     public function testEveryLanguageTheEditionAndTheWorkAreKept(): void
     {
         $parsed = Parser::parseProductPage(json_encode([

@@ -152,8 +152,11 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
         }
 
         $unimarc = Unimarc::from($raw['unimarcContentHtml'] ?? null);
-        $languages = self::languageNames($raw['languages'] ?? null);
-        $translatedFrom = self::languageNames($raw['translatedFromLanguages'] ?? null);
+        $languages = self::languageNames($raw['languages'] ?? null, $unimarc->unnamedLanguages());
+        $translatedFrom = self::languageNames(
+            $raw['translatedFromLanguages'] ?? null,
+            $unimarc->unnamedOriginalLanguages(),
+        );
         // An untitled volume is only cited: "Author. Title of the work, T. 5".
         $title = Value::nonEmptyString($raw['title'] ?? null);
         $citation = Value::nonEmptyString($raw['source'] ?? null);
@@ -230,9 +233,11 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
     /**
      * The API stopped sending `code` and gives only the names.
      *
+     * @param list<string> $unnamed
+     *
      * @return list<string>
      */
-    private static function languageNames(mixed $languages): array
+    private static function languageNames(mixed $languages, array $unnamed): array
     {
         $names = [];
         foreach (is_array($languages) ? $languages : [] as $language) {
@@ -244,7 +249,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             }
         }
 
-        return $names;
+        return array_values(array_unique([...$names, ...$unnamed]));
     }
 
     /**

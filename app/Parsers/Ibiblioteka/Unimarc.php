@@ -15,6 +15,7 @@ final readonly class Unimarc
     private const string STYLE_SUBFIELD = 'unimarc-subfield';
     private const string STYLE_TEXT = 'unimarc-text';
     private const string ISBN = '010';
+    private const string LANGUAGE = '101';
     private const string PUBLICATION = '210';
     private const array TITLE_NOTES = ['304', '305'];
     private const string UNIFORM_TITLE = '500';
@@ -22,6 +23,32 @@ final readonly class Unimarc
     private const string TRANSLATION = 'vertimas';
     private const string BOUND = '/^\(?įr\b/iu';
     private const string HARDCOVER = 'hardcover';
+
+    /**
+     * Withdrawn and mistyped codes. The API names every other language, and
+     * leaves these out without a word.
+     */
+    private const array UNNAMED_LANGUAGES = [
+        'cze' => 'čekų',
+        'dut' => 'olandų',
+        'slo' => 'slovakų',
+        'ger' => 'vokiečių',
+        'rum' => 'rumunų, moldavų',
+        'tar' => 'totorių',
+        'tuk' => 'turkmėnų',
+        'cmn' => 'kinų',
+        'cnr' => 'juodkalniečių',
+        'fur' => 'friulų',
+        'lit#' => 'lietuvių',
+        'lit##' => 'lietuvių',
+        'lit.' => 'lietuvių',
+        'Lit' => 'lietuvių',
+        'eng#' => 'anglų',
+        'eng##' => 'anglų',
+        'rus#' => 'rusų',
+        'deu#' => 'vokiečių',
+        'nor#' => 'norvegų',
+    ];
 
     /**
      * @param list<array{tag: string, subfields: list<array{code: string, value: string}>}> $fields
@@ -64,6 +91,26 @@ final readonly class Unimarc
         }
 
         return new self(Value::nonEmptyString(implode("\n", $lines)), $fields);
+    }
+
+    /**
+     * The languages of the book the API could not name.
+     *
+     * @return list<string>
+     */
+    public function unnamedLanguages(): array
+    {
+        return $this->languagesIn('a');
+    }
+
+    /**
+     * The languages it was translated from that the API could not name.
+     *
+     * @return list<string>
+     */
+    public function unnamedOriginalLanguages(): array
+    {
+        return $this->languagesIn('c');
     }
 
     /**
@@ -114,6 +161,22 @@ final readonly class Unimarc
         }
 
         return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function languagesIn(string $code): array
+    {
+        $names = [];
+        foreach (array_merge(...$this->fields(self::LANGUAGE)) as $subfield) {
+            $name = $subfield['code'] === $code ? self::UNNAMED_LANGUAGES[$subfield['value']] ?? null : null;
+            if ($name !== null) {
+                $names[] = $name;
+            }
+        }
+
+        return $names;
     }
 
     /**

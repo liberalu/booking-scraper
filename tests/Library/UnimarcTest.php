@@ -86,6 +86,15 @@ final class UnimarcTest extends TestCase
         self::assertSame($expected, $this->record($lines)->producer());
     }
 
+    public function testTheLanguagesTheApiCannotName(): void
+    {
+        $record = $this->record(['101|a=eng|a=cze|a=lit#|c=dut|c=rus', '101|a=slo', '102|a=cze']);
+
+        self::assertSame(['čekų', 'lietuvių', 'slovakų'], $record->unnamedLanguages());
+        self::assertSame(['olandų'], $record->unnamedOriginalLanguages());
+        self::assertSame([], $this->record([])->unnamedLanguages());
+    }
+
     public function testTheTextIsTheWholeRecordLineByLine(): void
     {
         self::assertSame(
