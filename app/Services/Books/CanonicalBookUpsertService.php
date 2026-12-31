@@ -86,11 +86,11 @@ final readonly class CanonicalBookUpsertService
 
     private function workOf(CanonicalRecord $record): ?Book
     {
-        if ($record->parentLibisCode === null) {
+        if ($record->workLibisCode === null) {
             return null;
         }
-        $workId = $this->books->idByLibisCode($record->parentLibisCode)
-            ?? $this->books->idByMergedLibisCode($record->parentLibisCode);
+        $workId = $this->books->idByLibisCode($record->workLibisCode)
+            ?? $this->books->idByMergedLibisCode($record->workLibisCode);
 
         return $workId === null ? null : $this->books->get($workId);
     }

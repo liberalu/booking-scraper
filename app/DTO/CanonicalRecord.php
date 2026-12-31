@@ -29,6 +29,7 @@ final readonly class CanonicalRecord
     /**
      * @param ?string $dataSource null when the record does not say
      * @param ?string $parentLibisCode the multi-volume work this record is a volume of
+     * @param ?string $workLibisCode the same, also when only the catalogue record names it
      * @param ?string $volumeCitation "Author. Title of the work, T. 5", when the volume has no title of its own
      * @param array<string, mixed> $columns columns of `books` the record gives a value for
      * @param array<array-key, string> $isbns type by ISBN, each with its other form
@@ -38,6 +39,7 @@ final readonly class CanonicalRecord
         public ?string $dataSource,
         public ?string $libisCode,
         public ?string $parentLibisCode,
+        public ?string $workLibisCode,
         private ?string $volumeCitation,
         public ?string $publisher,
         public ?string $series,
@@ -60,6 +62,7 @@ final readonly class CanonicalRecord
             dataSource: is_string($dataSource) ? $dataSource : null,
             libisCode: self::text($item['libis_code'] ?? null),
             parentLibisCode: self::text($item['parent_libis_code'] ?? null),
+            workLibisCode: self::text($item['parent_libis_code'] ?? $item['parent_record_code'] ?? null),
             volumeCitation: self::text($item['volume_citation'] ?? null),
             publisher: self::text($item['publisher'] ?? null),
             series: self::text($item['series'] ?? null),

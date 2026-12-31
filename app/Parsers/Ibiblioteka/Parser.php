@@ -183,6 +183,7 @@ final class Parser implements DiscoveryParser, IbibliotekaSearchParser, ProductP
             'data_source' => 'ibiblioteka',
             'libis_code' => Value::nonEmptyString($raw['code'] ?? null),
             'parent_libis_code' => Value::nonEmptyString($raw['sourceId'] ?? null),
+            'parent_record_code' => $unimarc->parentCode(),
             'title' => $title ?? $citation,
             'volume_citation' => $title === null ? $citation : null,
             'title_full' => Value::nonEmptyString($raw['titleFull'] ?? null),

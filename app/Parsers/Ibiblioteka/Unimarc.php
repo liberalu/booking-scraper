@@ -18,6 +18,8 @@ final readonly class Unimarc
     private const string LANGUAGE = '101';
     private const string PUBLICATION = '210';
     private const array TITLE_NOTES = ['304', '305'];
+    private const string PARENT = '461';
+    private const string PARENT_CODE = '1001';
     private const string UNIFORM_TITLE = '500';
     private const string ORIGINAL_TITLE = '/^(?:Versta iš|Orig(?:inalo|\.) antr(?:aštė|\.))\s*:\s*(.+)$/u';
     private const string TRANSLATION = 'vertimas';
@@ -72,7 +74,10 @@ final readonly class Unimarc
                 $value = Value::scalarString($fragment['text'] ?? null) ?? '';
                 $text .= $value;
                 $style = $fragment['style'] ?? null;
-                if ($style === self::STYLE_FIELD) {
+                if ($style === self::STYLE_FIELD && $tag !== '') {
+                    // A linked record's field sits inside $1: "$1" and "001" make the code "1001".
+                    $code .= $value;
+                } elseif ($style === self::STYLE_FIELD) {
                     $tag = $value;
                 } elseif ($style === self::STYLE_SUBFIELD) {
                     $code = ltrim($value, '$');
@@ -161,6 +166,14 @@ final readonly class Unimarc
         }
 
         return null;
+    }
+
+    /**
+     * The code of the multi-volume work this is a volume of, which the API sometimes leaves out.
+     */
+    public function parentCode(): ?string
+    {
+        return self::first(array_merge(...$this->fields(self::PARENT)), self::PARENT_CODE);
     }
 
     /**

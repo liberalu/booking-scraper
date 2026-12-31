@@ -86,6 +86,32 @@ final class UnimarcTest extends TestCase
         self::assertSame($expected, $this->record($lines)->producer());
     }
 
+    /**
+     * @param list<string> $lines
+     */
+    #[DataProvider('parentCodes')]
+    public function testParentCode(array $lines, ?string $expected): void
+    {
+        self::assertSame($expected, $this->record($lines)->parentCode());
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, ?string}>
+     */
+    public static function parentCodes(): iterable
+    {
+        yield 'a volume' => [['461|1>001=C1B0000033152|1>200=|v=T. 5'], 'C1B0000033152'];
+        yield 'after another field' => [['461|1>200=|v=T. 5|1>001=LNB00182F88'], 'LNB00182F88'];
+        yield 'only the volume number' => [['461|1>200=|v=001'], null];
+        yield 'a series' => [['410|1>001=C306C1610000046061'], null];
+        yield 'nothing' => [[], null];
+    }
+
+    public function testAFieldOfALinkedRecordIsNotTheBooksOwn(): void
+    {
+        self::assertNull($this->record(['461|1>210=|g=Spaustuvė|h=2020'])->producer());
+    }
+
     public function testTheLanguagesTheApiCannotName(): void
     {
         $record = $this->record(['101|a=eng|a=cze|a=lit#|c=dut|c=rus', '101|a=slo', '102|a=cze']);
@@ -108,7 +134,7 @@ final class UnimarcTest extends TestCase
     }
 
     /**
-     * @param list<string> $lines "tag|code=value|…"
+     * @param list<string> $lines "tag|code=value|code>tag of a linked record=value|…"
      */
     private function record(array $lines): Unimarc
     {
@@ -122,7 +148,11 @@ final class UnimarcTest extends TestCase
                 ];
                 foreach ($parts as $part) {
                     [$code, $value] = explode('=', $part, 2);
+                    [$code, $linkedTag] = [...explode('>', $code, 2), null];
                     $fragments[] = self::fragment('subfield', "\${$code}");
+                    if ($linkedTag !== null) {
+                        $fragments[] = self::fragment('field', $linkedTag);
+                    }
                     $fragments[] = self::fragment('text', $value);
                     $fragments[] = self::fragment('spacing', ' ');
                 }

@@ -519,7 +519,7 @@ final class IbibliotekaParserDifferentialTest extends TestCase
             // Added after the goldens were frozen.
             $actual = array_diff_key($actual, array_flip([
                 'languages', 'edition', 'work_code', 'work_title', 'original_title', 'binding', 'unimarc',
-                'parent_libis_code', 'volume_citation',
+                'parent_libis_code', 'parent_record_code', 'volume_citation',
             ]));
         }
 
