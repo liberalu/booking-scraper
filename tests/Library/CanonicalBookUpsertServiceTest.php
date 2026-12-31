@@ -252,6 +252,27 @@ final class CanonicalBookUpsertServiceTest extends TestCase
         yield 'the other form' => ['0306406152', [self::OTHER_ISBN]];
     }
 
+    public function testAnIsbnTakesAlongTheListingThatWritesItInTheOtherForm(): void
+    {
+        $libraryId = $this->upsert([
+            'libis_code' => 'TEST-LIBIS-1',
+        ]);
+        $inferredId = $this->upsert([
+            'data_source' => 'shop_inferred',
+        ]);
+        $books = new CanonicalBookRepository();
+        $books->assignIsbn($libraryId, '0306406152', 'isbn10');
+        $books->assignIsbn($inferredId, self::OTHER_ISBN, 'unknown');
+
+        $shopBookId = $this->linkedShopBook($inferredId, '0306406152');
+        $unrelatedId = $this->linkedShopBook($inferredId, self::ISBN);
+
+        $books->assignIsbn($libraryId, self::OTHER_ISBN, 'isbn13');
+
+        self::assertSame($libraryId, DB::table('shop_books')->where('id', $shopBookId)->value('book_id'));
+        self::assertSame($inferredId, DB::table('shop_books')->where('id', $unrelatedId)->value('book_id'));
+    }
+
     #[DataProvider('volumeCitations')]
     public function testAVolumeTakesOverTheShopsBookAndCompletesItselfFromItsWork(
         string $workTitle,
@@ -547,7 +568,7 @@ final class CanonicalBookUpsertServiceTest extends TestCase
 
         return ShopBook::forceCreate([
             'shop_id' => DB::table('shops')->where('name', 'canonical-book-test')->value('id'),
-            'url' => "https://canonical-book.test/{$bookId}",
+            'url' => "https://canonical-book.test/{$bookId}/{$isbn}",
             'title' => 'Knyga',
             'isbn' => $isbn,
             'book_id' => $bookId,

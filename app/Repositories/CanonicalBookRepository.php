@@ -10,6 +10,7 @@ use App\Models\Author;
 use App\Models\Book;
 use App\Models\BookIsbn;
 use App\Models\ShopBook;
+use App\Support\Isbn;
 use Closure;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -125,12 +126,15 @@ final class CanonicalBookRepository
 
     /**
      * An ISBN belongs to one book, so assigning it takes it from another, along with the listings
-     * linked through it: the matcher only links listings that have no book yet.
+     * linked through it, in either form: the matcher only links listings that have no book yet.
      */
     public function assignIsbn(int $bookId, string $isbn, string $type): void
     {
         ShopBook::whereIn('book_id', BookIsbn::where('isbn', $isbn)->where('book_id', '!=', $bookId)->select('book_id'))
-            ->whereRaw("replace(replace(isbn, '-', ''), ' ', '') = ?", [$isbn])
+            ->whereIn(
+                DB::raw("replace(replace(isbn, '-', ''), ' ', '')"),
+                [$isbn, Isbn::toIsbn10($isbn) ?? $isbn, Isbn::toIsbn13($isbn) ?? $isbn],
+            )
             ->update([
                 'book_id' => $bookId,
             ]);
