@@ -7,6 +7,7 @@ namespace App\Services;
 use App\DTO\MatchResult;
 use App\Models\ShopBook;
 use App\Repositories\MatchingRepository;
+use App\Support\AuthorNames;
 use App\Support\Config;
 use Throwable;
 
@@ -42,6 +43,7 @@ final class MatchService
             $synthesised = $this->synthesise();
             $booksLinked += $this->isbnMatch($shopName);
         }
+        $this->creditShopAuthors();
 
         return new MatchResult($booksLinked, $authorsLinked, $synthesised);
     }
@@ -78,6 +80,30 @@ final class MatchService
         }
 
         return $synthesised;
+    }
+
+    /**
+     * A book made from shop data takes its authors from the first listing that names any.
+     *
+     * @return int how many books got authors
+     */
+    public function creditShopAuthors(): int
+    {
+        $credited = 0;
+        foreach ($this->matching->shopAuthorsOfUncreditedBooks() as $bookId => $listings) {
+            foreach ($listings as $names) {
+                $people = array_merge(...array_map(AuthorNames::people(...), $names));
+                if ($people !== []) {
+                    $authorIds = array_unique(array_map($this->matching->authorId(...), $people));
+                    $this->matching->creditAuthors($bookId, $authorIds);
+                    $credited++;
+
+                    break;
+                }
+            }
+        }
+
+        return $credited;
     }
 
     /**

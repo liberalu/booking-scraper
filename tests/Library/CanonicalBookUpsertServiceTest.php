@@ -181,6 +181,47 @@ final class CanonicalBookUpsertServiceTest extends TestCase
         ], 'manual', null];
     }
 
+    /**
+     * @param list<array<string, string>> $authors
+     * @param list<string>                $expected
+     */
+    #[DataProvider('takeovers')]
+    public function testOnlyTheLibrarysAuthorsReplaceTheShopsOnes(string $current, string $source, array $authors, array $expected): void
+    {
+        $shopAuthor = [
+            'name' => 'Agata Kristi',
+        ];
+        $bookId = $this->upsert([
+            'data_source' => $current,
+            'isbns' => [self::ISBN],
+            'authors' => [$shopAuthor],
+        ]);
+
+        $this->upsert([
+            'data_source' => $source,
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+            'authors' => $authors,
+        ]);
+
+        self::assertSame($expected, array_column($this->authors($bookId), 'name'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, list<array<string, string>>, list<string>}>
+     */
+    public static function takeovers(): iterable
+    {
+        $christie = [
+            'name' => 'Bandytoja, Agatha',
+            'position' => '1',
+        ];
+        yield 'library names an author' => ['shop_inferred', 'ibiblioteka', [$christie], ['Bandytoja, Agatha']];
+        yield 'library names nobody' => ['shop_inferred', 'ibiblioteka', [], ['Agata Kristi']];
+        yield 'book is not from a shop' => ['manual', 'ibiblioteka', [$christie], ['Agata Kristi', 'Bandytoja, Agatha']];
+        yield 'record is from a shop' => ['shop_inferred', 'shop_inferred', [$christie], ['Agata Kristi', 'Bandytoja, Agatha']];
+    }
+
     public function testALibraryRecordTakesOverTheShopBooksCanonicalThatOwnsItsIsbn(): void
     {
         $libraryId = $this->upsert([

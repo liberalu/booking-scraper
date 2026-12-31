@@ -209,6 +209,11 @@ final class CanonicalBookRepository
         ]);
     }
 
+    public function removeCredits(int $bookId): void
+    {
+        DB::table('book_authors')->where('book_id', $bookId)->delete();
+    }
+
     private function findOrCreate(string $table, string $column, string $value): int
     {
         return $this->id(DB::table($table)->where($column, $value)->value('id'))

@@ -58,6 +58,7 @@ final readonly class PostPhase
                 $linked += $this->matcher->isbnMatch($shopName);
                 printf("post-phase: synthesised %d canonical(s)\n", $synthesised);
             }
+            printf("post-phase: credited authors on %d canonical(s)\n", $this->matcher->creditShopAuthors());
             printf("post-phase: ISBN-match linked %d shop_book(s)\n", $linked);
         } catch (Throwable $throwable) {
             fwrite(STDERR, "post-phase: ISBN-match failed: {$throwable->getMessage()}\n");

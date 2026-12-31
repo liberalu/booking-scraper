@@ -39,6 +39,41 @@ final class AuthorNamesTest extends TestCase
         yield 'comma without a space' => ['Tolkien,J.R.R.', ['Tolkien,J.R.R.']];
     }
 
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('peopleFields')]
+    public function testReadsThePeopleOutOfAnAuthorField(string $raw, array $expected): void
+    {
+        self::assertSame($expected, AuthorNames::people($raw));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function peopleFields(): iterable
+    {
+        yield 'one person' => [' Ona  Lukauskaitė-Poškienė ', ['Ona Lukauskaitė-Poškienė']];
+        yield 'apostrophe' => ["William S. O'Keefe", ["William S. O'Keefe"]];
+        yield 'list without spaces' => ['Friederike Jin,Lutz Rohrmann', ['Friederike Jin', 'Lutz Rohrmann']];
+        yield 'semicolons' => ['Friederike Jin;Lutz Rohrmann', ['Friederike Jin', 'Lutz Rohrmann']];
+        yield 'one per line' => ["Tadas Vidmantas\r\nDmitrijus Babičius", ['Tadas Vidmantas', 'Dmitrijus Babičius']];
+        yield 'surname first' => ['Eco,Umberto', ['Eco Umberto']];
+        yield 'surname first with a space' => ['Eco , Umberto', ['Eco Umberto']];
+        yield 'initial without a space' => ['C.S.Lewis', ['C. S. Lewis']];
+        yield 'original spelling' => ['Levas Tolstojus (Lev Tolstoj)', ['Levas Tolstojus']];
+        yield 'role in brackets' => ['Vida Girininkienė (vyr. red.)', []];
+        yield 'role in front' => ['Sud. Lina Beatričė Žukauskienė', []];
+        yield 'role with a colon' => ['Sudarė: Birutė Vyšniauskaitė', []];
+        yield 'compiler' => ['Sudarytoja Oksana Vasiliauskienė', []];
+        yield 'publisher' => ['S.Jokužio leidykla-spaustuvė', []];
+        yield 'format' => ['Elektroninė knyga', []];
+        yield 'one word' => ['Paperblanks', []];
+        yield 'digits' => ['B2 - C1 Levels', []];
+        yield 'lost letter' => ['Anne-Fran?oise Ducrot', []];
+        yield 'nothing' => ['', []];
+    }
+
     #[DataProvider('authorNames')]
     public function testNormalisesAnAuthorName(string $name, string $expected): void
     {

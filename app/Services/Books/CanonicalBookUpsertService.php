@@ -64,6 +64,10 @@ final readonly class CanonicalBookUpsertService
                 // The bare citation is no title: it stands in until the work is known.
                 $columns['title'] = $current->title;
             }
+            if ($current->data_source === DataSource::ShopInferred->value && $record->isFromLibrary() && $record->authors !== []) {
+                // The shop's spelling of an author would stay next to the library's.
+                $this->books->removeCredits($bookId);
+            }
             $this->books->update($bookId, [
                 ...$columns,
                 ...$this->ownership($current, $record, $publisherId),

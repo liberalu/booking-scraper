@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\DTO\CanonicalAuthor;
 use App\Enums\DataSource;
 use App\Enums\MatchMethod;
 use App\Enums\MatchStatus;
 use App\Enums\ShopBookCondition;
+use App\Models\Author;
 use App\Models\Book;
 use App\Models\BookIsbn;
 use App\Models\Publisher;
 use App\Models\ShopBook;
+use App\Support\AuthorNames;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\Date;
 
@@ -125,6 +128,73 @@ final class MatchingRepository
             'isbn' => $isbn,
             'isbn_type' => strlen($isbn) === self::ISBN13_LENGTH ? 'isbn13' : 'isbn10',
         ]);
+    }
+
+    /**
+     * @return array<int, array<int, list<string>>> by book without authors, then by listing
+     */
+    public function shopAuthorsOfUncreditedBooks(): array
+    {
+        $rows = $this->connection()->select(
+            'select sb.book_id, sb.id, sa.name
+               from books b
+               join shop_books sb on sb.book_id = b.id
+               join shop_book_authors sba on sba.shop_book_id = sb.id
+               join shop_authors sa on sa.id = sba.author_id
+              where b.data_source = ?
+                and not exists (select 1 from book_authors ba where ba.book_id = b.id)
+              order by sb.id, sba.position',
+            [DataSource::ShopInferred->value],
+        );
+        $names = [];
+        foreach ($rows as $raw) {
+            $row = DatabaseRow::from($raw);
+            $names[$row->int('book_id')][$row->int('id')][] = $row->string('name');
+        }
+
+        return $names;
+    }
+
+    /**
+     * The library writes "Surname, Name (1883–1956)" and normalises it without the comma, so a shop's
+     * "Name Surname" is looked up both ways round. The years count only when one person has the name.
+     */
+    public function authorId(string $name): int
+    {
+        $given = AuthorNames::normalize($name);
+        $words = explode(' ', $given);
+        $surnameFirst = implode(' ', [array_pop($words), ...$words]);
+
+        $exact = Author::whereIn('normalized_name', [$surnameFirst, $given])->orderBy('id')->first();
+        if ($exact !== null) {
+            return $exact->id;
+        }
+        $dated = Author::whereRaw(
+            'starts_with(normalized_name, ?) or starts_with(normalized_name, ?)',
+            ["{$surnameFirst} (", "{$given} ("],
+        )->get();
+
+        return $dated->count() === 1
+            ? $dated->firstOrFail()->id
+            : Author::query()->insertGetId([
+                'name' => $name,
+                'normalized_name' => $surnameFirst,
+            ]);
+    }
+
+    /**
+     * @param array<int, int> $authorIds by position
+     */
+    public function creditAuthors(int $bookId, array $authorIds): void
+    {
+        foreach ($authorIds as $position => $authorId) {
+            $this->connection()->table('book_authors')->insert([
+                'book_id' => $bookId,
+                'author_id' => $authorId,
+                'role' => CanonicalAuthor::AUTHOR,
+                'position' => $position,
+            ]);
+        }
     }
 
     /**

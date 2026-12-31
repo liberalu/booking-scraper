@@ -7,6 +7,7 @@ namespace Tests\Library;
 use App\Models\Shop;
 use App\Models\ShopBook;
 use App\Repositories\MatchingRepository;
+use App\Repositories\ShopBookRelationsRepository;
 use App\Services\MatchService;
 use App\Support\Database;
 use Illuminate\Support\Facades\DB;
@@ -141,6 +142,78 @@ final class MatchServiceTest extends TestCase
     }
 
     /**
+     * @param list<string> $known    canonical authors as the library writes them
+     * @param list<string> $shop     as the listing names them
+     * @param list<string> $expected
+     */
+    #[DataProvider('shopAuthors')]
+    public function testASynthesisedBookTakesTheAuthorsOfItsListing(array $known, array $shop, array $expected): void
+    {
+        foreach ($known as $name) {
+            DB::table('authors')->insert([
+                'name' => $name,
+                'normalized_name' => str_replace(',', '', mb_strtolower($name)),
+            ]);
+        }
+        $listing = $this->shopBook('9780804429573');
+        new ShopBookRelationsRepository()->syncAuthors($listing->id, $shop);
+
+        $this->matching->run(self::SHOP, true);
+
+        self::assertSame($expected, $this->credited($listing));
+        self::assertSame(0, $this->matching->creditShopAuthors());
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, list<string>, list<string>}>
+     */
+    public static function shopAuthors(): iterable
+    {
+        yield 'known to the library' => [['Bandytojas, Zigfridas'], ['Zigfridas Bandytojas'], ['Bandytojas, Zigfridas']];
+        yield 'surname first in the shop' => [['Bandytojas, Zigfridas'], ['Bandytojas Zigfridas'], ['Bandytojas, Zigfridas']];
+        yield 'two given names' => [['Bandytojas, Zigfridas Jonas'], ['Zigfridas Jonas Bandytojas'], ['Bandytojas, Zigfridas Jonas']];
+        yield 'with the years' => [['Bandytojas, Zigfridas (1883–1956)'], ['Zigfridas Bandytojas'], ['Bandytojas, Zigfridas (1883–1956)']];
+        yield 'two people of one name' => [
+            ['Bandytojas, Zigfridas (1883–1956)', 'Bandytojas, Zigfridas (1990–)'],
+            ['Zigfridas Bandytojas'],
+            ['Zigfridas Bandytojas'],
+        ];
+        yield 'unknown, in order' => [[], ['Zigfridas Bandytojas', 'Adelė Bandytoja'], ['Zigfridas Bandytojas', 'Adelė Bandytoja']];
+        yield 'the same person twice' => [[], ['Zigfridas Bandytojas', 'Bandytojas,Zigfridas'], ['Zigfridas Bandytojas']];
+        yield 'no person' => [[], ['Paperblanks'], []];
+    }
+
+    public function testTheFirstListingThatNamesAPersonGivesTheAuthors(): void
+    {
+        $relations = new ShopBookRelationsRepository();
+        $listing = $this->shopBook('9780804429573');
+        $relations->syncAuthors($listing->id, ['Paperblanks']);
+        foreach (['Zigfridas Bandytojas', 'Adelė Bandytoja'] as $author) {
+            $relations->syncAuthors($this->shopBook('9780804429573', [
+                'url' => "https://matching-test.test/{$author}",
+            ])->id, [$author]);
+        }
+
+        $relations->syncAuthors($this->shopBook('9780306406157')->id, ['Adelė Bandytoja']);
+        $this->matching->synthesise();
+        $this->matching->isbnMatch(self::SHOP);
+
+        self::assertSame(2, $this->matching->creditShopAuthors());
+        self::assertSame(['Zigfridas Bandytojas'], $this->credited($listing));
+    }
+
+    public function testABookThatIsNotMadeFromShopDataKeepsItsAuthors(): void
+    {
+        $this->canonical('9780306406157');
+        $listing = $this->shopBook('9780306406157');
+        new ShopBookRelationsRepository()->syncAuthors($listing->id, ['Zigfridas Bandytojas']);
+
+        $this->matching->run(self::SHOP, true);
+
+        self::assertSame([], $this->credited($listing));
+    }
+
+    /**
      * @return iterable<string, array{bool}>
      */
     public static function knownPublishers(): iterable
@@ -162,6 +235,20 @@ final class MatchServiceTest extends TestCase
         ]);
 
         return $bookId;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function credited(ShopBook $listing): array
+    {
+        return DB::table('book_authors')
+            ->join('authors', 'authors.id', '=', 'book_authors.author_id')
+            ->where('book_id', $listing->refresh()->book_id)
+            ->where('role', 'author')
+            ->orderBy('position')
+            ->pluck('name')
+            ->all();
     }
 
     /**
