@@ -71,7 +71,11 @@ final class Markdown
 
                 continue;
             }
-            $rendered = self::render($child);
+            $rendered = match (true) {
+                $child instanceof DOMText => self::text($child->nodeValue ?? ''),
+                $child instanceof DOMElement => self::render($child),
+                default => '',
+            };
             if ($rendered === '') {
                 continue;
             }
@@ -106,15 +110,8 @@ final class Markdown
         return str_ends_with($text, "\n\n");
     }
 
-    private static function render(DOMNode $node): string
+    private static function render(DOMElement $node): string
     {
-        if ($node instanceof DOMText) {
-            return self::text($node->nodeValue ?? '');
-        }
-        if (!$node instanceof DOMElement) {
-            return '';
-        }
-
         $tag = $node->nodeName;
 
         return match (true) {
