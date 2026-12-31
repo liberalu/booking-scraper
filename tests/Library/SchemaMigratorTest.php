@@ -137,6 +137,7 @@ final class SchemaMigratorTest extends TestCase
             '0005_book_work_edition_languages',
             '0006_shop_book_condition',
             '0007_book_original_title_binding_unimarc',
+            '0008_book_merged_libis_codes',
         ], $shipped);
     }
 

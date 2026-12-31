@@ -55,14 +55,22 @@ final readonly class CanonicalBookUpsertService
             ]);
         } else {
             $current = $this->books->get($bookId);
-            if ($record->isUntitledVolume() && $current->data_source === DataSource::Ibiblioteka->value) {
+            if (
+                $record->isUntitledVolume()
+                && $current->data_source === DataSource::Ibiblioteka->value
+                && $current->title !== ($record->columns['title'] ?? null)
+            ) {
                 // The API drops the title of a volume once the library marks it as not significant.
+                // The bare citation is no title: it stands in until the work is known.
                 $columns['title'] = $current->title;
             }
             $this->books->update($bookId, [
                 ...$columns,
                 ...$this->ownership($current, $record, $publisherId),
             ]);
+            if ($record->libisCode !== null && ($current->libis_code ?? $record->libisCode) !== $record->libisCode) {
+                $this->books->keepMergedLibisCode($bookId, $record->libisCode);
+            }
         }
 
         if ($record->unimarc !== null) {
@@ -78,7 +86,11 @@ final readonly class CanonicalBookUpsertService
 
     private function workOf(CanonicalRecord $record): ?Book
     {
-        $workId = $record->parentLibisCode === null ? null : $this->books->idByLibisCode($record->parentLibisCode);
+        if ($record->parentLibisCode === null) {
+            return null;
+        }
+        $workId = $this->books->idByLibisCode($record->parentLibisCode)
+            ?? $this->books->idByMergedLibisCode($record->parentLibisCode);
 
         return $workId === null ? null : $this->books->get($workId);
     }

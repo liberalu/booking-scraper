@@ -316,6 +316,40 @@ final class CanonicalBookUpsertServiceTest extends TestCase
         self::assertSame('Testinis, T. Istorija, T. 5', $this->book($bookId)->string('title'));
     }
 
+    public function testAVolumeFindsItsWorkAfterTheIsbnMergedTheWorkIntoAnotherEdition(): void
+    {
+        $citation = 'Testinis, T. Istorija, T. 5';
+        $volume = [
+            'title' => $citation,
+            'volume_citation' => $citation,
+            'data_source' => 'ibiblioteka',
+            'libis_code' => 'TEST-VOLUME-5',
+            'parent_libis_code' => 'TEST-WORK',
+        ];
+        $volumeId = $this->upsert($volume);
+        $editionId = $this->upsert([
+            'title' => 'Istorija',
+            'libis_code' => 'TEST-EDITION',
+            'isbns' => [self::ISBN],
+            'authors' => [[
+                'name' => 'Testinis, Teodoras',
+            ]],
+        ]);
+        foreach (['TEST-WORK', 'TEST-LATER-RECORD'] as $code) {
+            self::assertSame($editionId, $this->upsert([
+                'title' => 'Istorija',
+                'libis_code' => $code,
+                'isbns' => [self::ISBN],
+            ]));
+        }
+
+        self::assertSame($volumeId, $this->upsert($volume));
+
+        self::assertSame('Istorija, T. 5', $this->book($volumeId)->string('title'));
+        self::assertSame(['Testinis, Teodoras'], array_column($this->authors($volumeId), 'name'));
+        self::assertSame('TEST-EDITION', $this->book($editionId)->string('libis_code'));
+    }
+
     public function testACitationDoesNotReplaceTheTitleALibraryVolumeAlreadyHas(): void
     {
         $this->upsert([

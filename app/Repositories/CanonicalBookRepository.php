@@ -62,6 +62,20 @@ final class CanonicalBookRepository
         return $this->id(Book::where('libis_code', $code)->value('id'));
     }
 
+    public function idByMergedLibisCode(string $code): ?int
+    {
+        return $this->id(DB::table('book_merged_libis_codes')->where('libis_code', $code)->value('book_id'));
+    }
+
+    public function keepMergedLibisCode(int $bookId, string $code): void
+    {
+        DB::table('book_merged_libis_codes')->updateOrInsert([
+            'libis_code' => $code,
+        ], [
+            'book_id' => $bookId,
+        ]);
+    }
+
     /**
      * @param array<string, mixed> $columns
      */
