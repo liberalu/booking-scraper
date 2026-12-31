@@ -673,6 +673,22 @@ final class PegasasParserTest extends TestCase
         ], $this->firstReason($page));
     }
 
+    #[DataProvider('answersWithoutAProduct')]
+    public function testOnlyAnEmptyAnswerWithoutErrorsMeansThereIsNoSuchProduct(string $body, string $reason): void
+    {
+        self::assertSame($reason, $this->firstReason(Parser::parseProductPage($body)->fields)['key']);
+    }
+
+    /**
+     * @return Iterator<string, array{string, string}>
+     */
+    public static function answersWithoutAProduct(): Iterator
+    {
+        yield 'nothing found' => ['{"data":{"products":{"items":[]}}}', Parser::REASON_NO_SUCH_PRODUCT];
+        yield 'nothing found, with errors' => ['{"data":{"products":{"items":[]}},"errors":[{}]}', Parser::REASON_API_ERROR];
+        yield 'no answer' => ['{"data":{}}', Parser::REASON_API_ERROR];
+    }
+
     /**
      * @return array<string, mixed>
      */

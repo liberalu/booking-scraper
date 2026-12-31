@@ -122,7 +122,7 @@ final readonly class PostgresTextArray implements CastsAttributes
     }
 
     /**
-     * @param list<string> $items
+     * @param array<string> $items
      */
     public static function encode(array $items): string
     {

@@ -21,6 +21,14 @@
         Coalesce: {
             ignoreSourceCodeByRegex: ['.*preg_replace\\(.*\\) \\?\\? \\$dsn;'],
         },
+        // Reading a shop's trust from its file again gives the same number, only slower.
+        AssignCoalesce: {
+            ignoreSourceCodeByRegex: ['.*\\$this->trust\\[.*\\] \\?\\?= .*'],
+        },
+        // book_id is a foreign key, so the linked book is always there.
+        NullSafePropertyCall: {
+            ignoreSourceCodeByRegex: ['.*\\$book->book\\?->isbns.*'],
+        },
         // The size of an insert batch: any other size stores the same rows.
         IncrementInteger: {
             ignoreSourceCodeByRegex: ['.*array_chunk\\(\\$batch, 500\\).*'],

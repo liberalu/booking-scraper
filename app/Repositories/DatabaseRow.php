@@ -128,10 +128,7 @@ final readonly class DatabaseRow
         if ($value === null) {
             return null;
         }
-        if (is_int($value) || is_float($value)) {
-            return (float) $value;
-        }
-        if (is_string($value) && is_numeric($value)) {
+        if (is_numeric($value)) {
             return (float) $value;
         }
 

@@ -103,6 +103,11 @@ final class ValidateServiceFindingsTest extends TestCase
         yield 'no price history out of stock' => [[
             'in_stock' => false,
         ], false, []];
+        yield 'only an isbn' => [[
+            'isbn' => '9786090901595',
+            'author' => null,
+            'year' => null,
+        ], true, ['unmatched_has_isbn']];
         yield 'zero price in stock' => [[
             'price' => 0,
         ], true, ['price_zero']];
@@ -202,7 +207,7 @@ final class ValidateServiceFindingsTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, string, list<string>}>
+     * @return iterable<string, array{string|null, string|null, list<string>}>
      */
     public static function linkedIsbns(): iterable
     {
@@ -210,6 +215,8 @@ final class ValidateServiceFindingsTest extends TestCase
         yield 'isbn13 of the canonical isbn10' => ['9786090901595', '6090901591', []];
         yield 'isbn10 of the canonical isbn13' => ['6090901591', '9786090901595', []];
         yield 'another book' => ['9786090901595', '9785415025626', ['9786090901595 vs 9785415025626']];
+        yield 'a book without an isbn' => ['9786090901595', null, ['9786090901595 vs ']];
+        yield 'a listing without an isbn' => [null, '9786090901595', []];
     }
 
     /**
@@ -217,19 +224,21 @@ final class ValidateServiceFindingsTest extends TestCase
      */
     #[DataProvider('linkedIsbns')]
     public function testAMatchDriftsOnlyWhenTheIsbnsNameDifferentBooks(
-        string $shopIsbn,
-        string $canonicalIsbn,
+        ?string $shopIsbn,
+        ?string $canonicalIsbn,
         array $expected,
     ): void {
         $canonicalId = DB::table('books')->insertGetId([
             'data_source' => 'manual',
             'title' => 'Knyga',
         ], 'id');
-        DB::table('book_isbns')->where('isbn', $canonicalIsbn)->delete();
-        DB::table('book_isbns')->insert([
-            'book_id' => $canonicalId,
-            'isbn' => $canonicalIsbn,
-        ]);
+        if ($canonicalIsbn !== null) {
+            DB::table('book_isbns')->where('isbn', $canonicalIsbn)->delete();
+            DB::table('book_isbns')->insert([
+                'book_id' => $canonicalId,
+                'isbn' => $canonicalIsbn,
+            ]);
+        }
         $this->makeBook('knyga', [
             'isbn' => $shopIsbn,
             'match_status' => 'matched',

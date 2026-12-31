@@ -96,6 +96,23 @@ final class IsbnTest extends TestCase
         self::assertSame($expected, Isbn::toIsbn10($raw));
     }
 
+    #[DataProvider('operatorInput')]
+    public function testAcceptsOnlyWhatIsShapedLikeAnIsbn(string $raw, ?string $expected): void
+    {
+        self::assertSame($expected, Isbn::parse($raw));
+    }
+
+    /**
+     * @return iterable<string, array{string, string|null}>
+     */
+    public static function operatorInput(): iterable
+    {
+        yield 'isbn-13' => [' 978-609-090-159-5 ', '9786090901595'];
+        yield 'isbn-10' => ['080442957x', '080442957X'];
+        yield 'a digit too many in front' => ['19786090901595', null];
+        yield 'a digit too many at the end' => ['97860909015951', null];
+    }
+
     #[DataProvider('printedIsbns')]
     public function testFindsTheFirstValidIsbnInText(string $text, ?string $expected): void
     {

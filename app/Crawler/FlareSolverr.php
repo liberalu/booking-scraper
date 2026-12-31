@@ -8,31 +8,29 @@ use App\DTO\FetchedPage;
 use App\Support\FlareSolverrSettings;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
+use Illuminate\Support\Facades\Date;
 use RuntimeException;
 use Throwable;
 
 final class FlareSolverr
 {
-    private const float PRE_ROTATION_BUFFER_S = 90.0;
+    private const int PRE_ROTATION_BUFFER_S = 90;
+    private const int TIMEOUT_MARGIN_S = 30;
+    private const int CONNECT_TIMEOUT_S = 10;
+    private const int OK = 200;
     private const int BAD_GATEWAY = 502;
 
     private ?string $sessionId = null;
-    private float $sessionStartedAt = 0.0;
-    private readonly Client $client;
+    private int $sessionStartedAt = 0;
     private readonly int $sessionTtlSeconds;
 
     public function __construct(
         private readonly string $endpoint,
-        private readonly int $maxTimeoutMs = 120_000,
-        int $sessionTtlMinutes = 25,
-        ?Client $client = null,
+        private readonly int $maxTimeoutMs,
+        int $sessionTtlMinutes,
+        private readonly Client $client = new Client(),
     ) {
         $this->sessionTtlSeconds = $sessionTtlMinutes * 60;
-
-        $this->client = $client ?? new Client([
-            'timeout' => ($maxTimeoutMs / 1000) + 30,
-            'connect_timeout' => 10,
-        ]);
     }
 
     public static function fromSettings(FlareSolverrSettings $settings): self
@@ -55,14 +53,14 @@ final class FlareSolverr
         $solution = is_array($data['solution'] ?? null) ? $data['solution'] : [];
 
         return new FetchedPage(
-            $this->integer($solution['status'] ?? null, 200),
+            is_int($solution['status'] ?? null) ? $solution['status'] : self::OK,
             $this->unwrapJson($this->string($solution['response'] ?? null, '')),
         );
     }
 
     public function ensureSession(): string
     {
-        $now = microtime(true);
+        $now = Date::now()->getTimestamp();
 
         if ($this->sessionId !== null) {
             $age = $now - $this->sessionStartedAt;
@@ -106,12 +104,12 @@ final class FlareSolverr
      */
     private function unwrapJson(string $body): string
     {
-        return preg_match('~^<html><head>.{0,300}?</head><body><pre[^>]*>([{\[].*)</pre>(?:<div class="json-formatter-container"></div>)?</body></html>\s*$~sD', $body, $match) === 1
+        return preg_match('~^<html><head>.{0,300}?</head><body><pre[^>]*>([{\[].*)</pre>(?:<div class="json-formatter-container"></div>)?</body></html>\s*$~s', $body, $match) === 1
             ? html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8')
             : $body;
     }
 
-    private function createSession(float $now): string
+    private function createSession(int $now): string
     {
         $data = $this->call([
             'cmd' => 'sessions.create',
@@ -149,6 +147,8 @@ final class FlareSolverr
         try {
             $response = $this->client->post($this->endpoint, [
                 'json' => $body,
+                'timeout' => $this->maxTimeoutMs / 1000 + self::TIMEOUT_MARGIN_S,
+                'connect_timeout' => self::CONNECT_TIMEOUT_S,
             ]);
         } catch (GuzzleException $guzzleException) {
             throw new RuntimeException('FlareSolverr request failed: ' . $guzzleException->getMessage(), $guzzleException->getCode(), previous: $guzzleException);
@@ -172,17 +172,5 @@ final class FlareSolverr
     private function string(mixed $value, string $default): string
     {
         return is_string($value) ? $value : $default;
-    }
-
-    private function integer(mixed $value, int $default): int
-    {
-        if (is_int($value)) {
-            return $value;
-        }
-        if (is_string($value) && ctype_digit($value)) {
-            return (int) $value;
-        }
-
-        return $default;
     }
 }

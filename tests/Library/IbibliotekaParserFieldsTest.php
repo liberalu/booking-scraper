@@ -47,6 +47,29 @@ final class IbibliotekaParserFieldsTest extends TestCase
             'language',
             'lit',
         ];
+        yield 'publisher preferred to the producer' => [
+            [
+                'publisher' => 'Briedis',
+                'unimarcContentHtml' => [
+                    'htmlLines' => [[
+                        'htmlFragments' => array_map(static fn (array $fragment): array => [
+                            'style' => "unimarc-{$fragment[0]}",
+                            'text' => $fragment[1],
+                        ], [
+                            ['field', '210'],
+                            ['indicator', ' '],
+                            ['indicator', ' '],
+                            ['subfield', '$g'],
+                            ['text', 'Petro ofsetas'],
+                            ['subfield', '$h'],
+                            ['text', '2022'],
+                        ]),
+                    ]],
+                ],
+            ],
+            'publisher',
+            'Briedis',
+        ];
         yield 'numeric code' => [[
             'code' => 814700,
         ], 'libis_code', '814700'];

@@ -168,6 +168,34 @@ final class PatogupirktiParserTest extends TestCase
                 ],
             ],
         ];
+        yield 'stock label in capitals' => [
+            [],
+            '<div class="outstock stock-status">IŠSIŲSIME PER 3 d. d.</div>',
+            [
+                'properties' => [
+                    'magento_id' => '7',
+                    'availability_status' => 'ships_later',
+                    'availability_text' => 'IŠSIŲSIME PER 3 d. d.',
+                ],
+            ],
+        ];
+        yield 'out of stock without a promise' => [[], '<div class="outstock stock-status"></div>', [
+            'in_stock' => false,
+            'properties' => [
+                'magento_id' => '7',
+                'availability_status' => 'out_of_stock',
+            ],
+        ]];
+        yield 'a regular price that is not the one without registration' => [
+            [
+                'price' => '9.99',
+            ],
+            '<div class="pp-price__regular">Kaina knygyne 12,99 €</div>',
+            [
+                'price' => '9.99',
+                'price_original' => null,
+            ],
+        ];
         yield 'stock class in another case' => [[], '<div class="InStock stock-status"></div>', [
             'in_stock' => true,
         ]];
@@ -294,6 +322,20 @@ final class PatogupirktiParserTest extends TestCase
                 'availability_text' => 'Planuojame turėti: 2027-01-26',
             ],
         ], $products[1]);
+    }
+
+    public function testACardPrefersItsOwnTrackingAndThenTheFirstOnThePage(): void
+    {
+        $card = static fn (string $slug, string $own): string => '<div class="product">'
+            . "<a href=\"https://www.patogupirkti.lt/knyga/{$slug}.html\" onclick=\"trackProductClick(product_tracking_data_7)\"></a>{$own}</div>";
+
+        $products = Parser::parseCategoryPage(
+            '<script>var product_tracking_data_7 = {"name":"Pirmas"};</script>'
+            . $card('be-savo', '')
+            . $card('su-savo', '<script>var product_tracking_data_7 = {"name":"Savas"};</script>'),
+        )->toArray()['products'];
+
+        self::assertSame(['Pirmas', 'Savas'], array_column($products, 'title'));
     }
 
     public function testEnglishCategoryCardsReadTitlesWhenTrackingHasNoName(): void

@@ -66,11 +66,42 @@ final class ObuolysParserTest extends TestCase
         yield 'products without a handle' => ['{"products":["junk",{"title":"Knyga"}]}'];
     }
 
+    public function testAProductWithoutAHandleDoesNotEndTheListing(): void
+    {
+        $products = Parser::parseCategoryPage('{"products":[{"title":"Knyga"},{"handle":"kita"}]}')->toArray()['products'];
+
+        self::assertSame(['https://obuolys.lt/products/kita'], array_column($products, 'url'));
+    }
+
+    public function testTheIsbnMayBeTheSkuNextToAnotherBarcode(): void
+    {
+        $parsed = Parser::parseProductPage((string) json_encode([
+            'handle' => 'knyga',
+            'type' => 'Books',
+            'tags' => [7, 'zanras: Psichologija '],
+            'variants' => [[
+                'barcode' => '4771234567898',
+                'sku' => '9786095020192',
+            ], 'junk'],
+        ]))->fields;
+
+        $this->assertFields([
+            'isbn' => '9786095020192',
+            'categories' => ['Psichologija'],
+            'in_stock' => false,
+        ], $parsed);
+    }
+
     public function testScansTheAjaxProduct(): void
     {
         $url = 'https://obuolys.lt/products/knyga';
 
-        self::assertSame('https://obuolys.lt/products/knyga.js', Parser::rewriteScanUrl($url)['url']);
+        self::assertSame([
+            'url' => 'https://obuolys.lt/products/knyga.js',
+            'headers' => [
+                'Accept' => 'application/json',
+            ],
+        ], Parser::rewriteScanUrl($url));
 
         $parsed = Parser::parseProductPage((string) json_encode([
             'handle' => 'knyga',
@@ -117,12 +148,15 @@ final class ObuolysParserTest extends TestCase
 
     public function testAnUnreadableProductCountsAsAFailureNotAsANonBook(): void
     {
-        $reasons = Parser::parseProductPage('local_rate_limited')->fields['book_score_reasons'];
-
-        self::assertSame([[
-            'key' => Parser::REASON_API_ERROR,
-            'points' => 0,
-        ]], $reasons);
+        self::assertSame([
+            'title' => null,
+            'is_book_product' => false,
+            'book_score' => 0,
+            'book_score_reasons' => [[
+                'key' => Parser::REASON_API_ERROR,
+                'points' => 0,
+            ]],
+        ], Parser::parseProductPage('local_rate_limited')->fields);
     }
 
     public function testThereIsNoSitemapDiscovery(): void

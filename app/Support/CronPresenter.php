@@ -43,9 +43,9 @@ final class CronPresenter
         if (!$at instanceof Carbon) {
             return RunPresenter::NOTHING;
         }
-        $seconds = (int) $now->diffInSeconds($at, true);
+        $minutes = (int) $now->diffInMinutes($at);
 
-        return $seconds < 60 ? 'in < 1m' : 'in ' . self::duration($seconds - $seconds % 60);
+        return $minutes < 1 ? 'in < 1m' : 'in ' . self::duration($minutes * 60);
     }
 
     /**

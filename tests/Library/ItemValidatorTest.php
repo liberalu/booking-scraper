@@ -312,9 +312,10 @@ final class ItemValidatorTest extends TestCase
                 'serija' => null,
                 'leidimas' => 2,
                 'spalva' => true,
+                'dydis' => 'M',
             ],
         ], [
-            'allowed_keys' => ['viršelis', 'formatas', 'kalba', 'puslapiai', 'serija', 'leidimas'],
+            'allowed_keys' => ['viršelis', 'formatas', 'kalba', 'puslapiai', 'serija', 'leidimas', 'dydis'],
             'rules' => [
                 'viršelis' => [
                     'enum' => ['kieti', 'minkšti'],
@@ -333,6 +334,9 @@ final class ItemValidatorTest extends TestCase
                 ],
                 'leidimas' => [
                     'pattern' => '\d+',
+                ],
+                'dydis' => [
+                    'enum' => ['S', 1],
                 ],
             ],
         ]);

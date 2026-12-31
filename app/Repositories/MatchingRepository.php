@@ -68,20 +68,23 @@ final class MatchingRepository
      */
     public function isbnsWithoutCanonical(): array
     {
-        return array_map(
-            static fn (mixed $row): string => DatabaseRow::from($row)->string('isbn'),
-            array_values($this->connection()->select(
-                "with candidates as (
-                     select replace(replace(sb.isbn, '-', ''), ' ', '') as isbn
-                       from shop_books sb
-                      where sb.isbn is not null and sb.book_id is null
-                      group by 1
-                 )
-                 select c.isbn
-                   from candidates c
-                  where not exists (select 1 from book_isbns bi where bi.isbn = c.isbn)",
-            )),
+        $rows = $this->connection()->select(
+            "with candidates as (
+                 select replace(replace(sb.isbn, '-', ''), ' ', '') as isbn
+                   from shop_books sb
+                  where sb.isbn is not null and sb.book_id is null
+                  group by 1
+             )
+             select c.isbn
+               from candidates c
+              where not exists (select 1 from book_isbns bi where bi.isbn = c.isbn)",
         );
+        $isbns = [];
+        foreach ($rows as $row) {
+            $isbns[] = DatabaseRow::from($row)->string('isbn');
+        }
+
+        return $isbns;
     }
 
     /**
@@ -89,11 +92,10 @@ final class MatchingRepository
      */
     public function listingsWithIsbn(string $isbn): array
     {
-        return array_values(ShopBook::whereRaw("replace(replace(isbn, '-', ''), ' ', '') = ?", [$isbn])
+        return [...ShopBook::whereRaw("replace(replace(isbn, '-', ''), ' ', '') = ?", [$isbn])
             ->with('shop')
             ->orderBy('id')
-            ->get()
-            ->all());
+            ->get()];
     }
 
     public function publisherId(string $name): int

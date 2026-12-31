@@ -135,10 +135,10 @@ final class Parser implements DiscoveryParser, ProductParser, ScanUrlRewriter, S
      */
     private static function common(array $item, ?string $productType): array
     {
-        $variants = array_map(Value::items(...), array_values(Value::items($item['variants'] ?? null)));
+        $variants = array_map(Value::items(...), Value::items($item['variants'] ?? null));
         $sku = Value::trimmedString($variants[0]['sku'] ?? null);
         $barcode = Value::trimmedString($variants[0]['barcode'] ?? null);
-        $tags = array_values(array_filter(Value::items($item['tags'] ?? null), is_string(...)));
+        $tags = Value::stringList($item['tags'] ?? null);
         $narrators = self::tagged($tags, self::TAG_NARRATOR);
         $cover = array_find($tags, static fn (string $tag): bool => str_ends_with($tag, self::TAG_COVER));
 

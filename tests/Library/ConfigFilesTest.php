@@ -7,6 +7,7 @@ namespace Tests\Library;
 use App\Models\Shop;
 use App\Support\Config;
 use App\Support\Database;
+use App\Support\FlareSolverrSettings;
 use App\Support\ShopSettings;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -239,6 +240,72 @@ final class ConfigFilesTest extends TestCase
         yield 'no shop block' => [''];
         yield 'empty' => ["[shop]\nbase_url = \"\"\n"];
         yield 'not text' => ["[shop]\nbase_url = 7\n"];
+    }
+
+    /**
+     * @param array{int, int, float, bool} $expected
+     */
+    #[DataProvider('solverBlocks')]
+    public function testReadsTheFlareSolverrBlock(string $block, array $expected): void
+    {
+        $this->shopFile("[flaresolverr]\nendpoint = \"http://file/v1\"\n{$block}");
+
+        $settings = $this->flaresolverr('');
+
+        self::assertNotNull($settings);
+        self::assertSame('http://file/v1', $settings->endpoint);
+        self::assertSame($expected, [
+            $settings->maxTimeoutMs,
+            $settings->sessionTtlMinutes,
+            $settings->minDelaySeconds,
+            $settings->stopsOnRateLimit,
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{string, array{int, int, float, bool}}>
+     */
+    public static function solverBlocks(): iterable
+    {
+        yield 'only the endpoint' => ['', [120000, 25, 0.0, false]];
+        yield 'everything' => [
+            "max_timeout_ms = 25000\nsession_ttl_minutes = 5\nmin_delay = 1.5\nstop_on_rate_limit = true\n",
+            [25000, 5, 1.5, true],
+        ];
+        yield 'a whole delay' => ["min_delay = 3\n", [120000, 25, 3.0, false]];
+    }
+
+    public function testTheEnvironmentMovesTheFlareSolverrEndpoint(): void
+    {
+        self::assertNull($this->flaresolverr('http://environment/v1'), 'it does not switch FlareSolverr on');
+
+        $this->shopFile("[flaresolverr]\nendpoint = \"http://file/v1\"\n");
+
+        self::assertSame('http://environment/v1', $this->flaresolverr('http://environment/v1')?->endpoint);
+        self::assertSame('http://file/v1', $this->flaresolverr(null)?->endpoint);
+    }
+
+    public function testAnEmptyUrlPatternIsNoPattern(): void
+    {
+        self::assertNull(Config::forShop('corner', $this->dir)->urlIncludePattern());
+
+        $this->shopFile("[discover]\nurl_include_pattern = \"\"\n");
+        self::assertNull(Config::forShop('corner', $this->dir)->urlIncludePattern());
+
+        $this->shopFile("[discover]\nurl_include_pattern = \"^https\"\n");
+        self::assertSame('^https', Config::forShop('corner', $this->dir)->urlIncludePattern());
+    }
+
+    private function flaresolverr(?string $environmentEndpoint): ?FlareSolverrSettings
+    {
+        $before = getenv('FLARESOLVERR_ENDPOINT');
+        putenv($environmentEndpoint === null ? 'FLARESOLVERR_ENDPOINT' : "FLARESOLVERR_ENDPOINT={$environmentEndpoint}");
+
+        try {
+            return Config::forShop('corner', $this->dir)->flaresolverr();
+        } finally {
+            putenv($before === false ? 'FLARESOLVERR_ENDPOINT' : "FLARESOLVERR_ENDPOINT={$before}");
+        }
     }
 
     private function shopFile(string $toml): void

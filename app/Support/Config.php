@@ -118,7 +118,7 @@ final class Config
                 : $configuredEndpoint,
             maxTimeoutMs: $this->integer($block['max_timeout_ms'] ?? null, 120000),
             sessionTtlMinutes: $this->integer($block['session_ttl_minutes'] ?? null, 25),
-            minDelaySeconds: is_int($minDelay) || is_float($minDelay) ? (float) $minDelay : 0.0,
+            minDelaySeconds: is_int($minDelay) || is_float($minDelay) ? $minDelay : 0.0,
             stopsOnRateLimit: ($block['stop_on_rate_limit'] ?? null) === true,
         );
     }
@@ -263,14 +263,7 @@ final class Config
 
     private function integer(mixed $value, int $default): int
     {
-        if (is_int($value)) {
-            return $value;
-        }
-        if (is_string($value) && is_numeric($value)) {
-            return (int) $value;
-        }
-
-        return $default;
+        return is_int($value) ? $value : $default;
     }
 
     /**

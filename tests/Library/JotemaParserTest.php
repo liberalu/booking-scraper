@@ -103,6 +103,31 @@ final class JotemaParserTest extends TestCase
     {
         yield 'past the last page' => ['<html></html>'];
         yield 'card without a link' => ['<div class="block-books"><div class="item">x</div></div>'];
+        yield 'card with an empty link' => ['<div class="block-books"><div class="item"><a class="book-title">x</a></div></div>'];
+    }
+
+    public function testASingleLinkToTheNextPageGivesTheTotal(): void
+    {
+        self::assertSame(24, Parser::parseCategoryPage('<a href="/a?cntnt01page=2">2</a>')->toArray()['total']);
+    }
+
+    public function testACardWithoutALinkIsLeftOut(): void
+    {
+        $products = Parser::parseCategoryPage(
+            '<div class="block-books"><div class="item">x</div><div class="item"><a class="book-title" href="/a?p=2">A</a></div></div>',
+        )->toArray()['products'];
+
+        self::assertSame([0], array_keys($products));
+        self::assertSame('/a', $products[0]['url']);
+    }
+
+    public function testTheDescriptionHasNoSpaceAroundIt(): void
+    {
+        $parsed = Parser::parseProductPage(
+            '<div class="book_data"><div class="block-tabs"><div class="collapsable"> <p>Apie</p> </div></div></div>',
+        )->fields;
+
+        self::assertSame('<p>Apie</p>', $parsed['description']);
     }
 
     public function testAPageWithoutABookIsNotABook(): void

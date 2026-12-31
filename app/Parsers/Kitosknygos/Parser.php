@@ -37,7 +37,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
         return ParsedListing::of($links->each(static fn (Crawler $link): array => [
             'url' => self::BASE_URL . $link->attr('href'),
-            'title' => trim($link->text()),
+            'title' => $link->text(),
             'price' => null,
             'in_stock' => false,
         ]));

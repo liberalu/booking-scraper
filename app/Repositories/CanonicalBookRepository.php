@@ -34,7 +34,7 @@ final class CanonicalBookRepository
     }
 
     /**
-     * @param list<string> $isbns
+     * @param list<int|string> $isbns
      */
     public function idByIsbns(array $isbns): ?int
     {
@@ -45,17 +45,16 @@ final class CanonicalBookRepository
     }
 
     /**
-     * @param  list<string> $isbns
+     * @param  list<int|string> $isbns
      * @return list<string>
      */
     public function isbnsOfOtherLibraryRecords(int $bookId, array $isbns): array
     {
-        return array_values(BookIsbn::whereIn('isbn', $isbns)
+        return [...BookIsbn::whereIn('isbn', $isbns)
             ->where('book_id', '!=', $bookId)
             ->whereIn('book_id', Book::whereNotNull('libis_code')->select('id'))
             ->get()
-            ->map(static fn (BookIsbn $row): string => $row->isbn)
-            ->all());
+            ->map(static fn (BookIsbn $row): string => $row->isbn)];
     }
 
     public function idByLibisCode(string $code): ?int
@@ -133,7 +132,7 @@ final class CanonicalBookRepository
         ShopBook::whereIn('book_id', BookIsbn::where('isbn', $isbn)->where('book_id', '!=', $bookId)->select('book_id'))
             ->whereIn(
                 DB::raw("replace(replace(isbn, '-', ''), ' ', '')"),
-                [$isbn, Isbn::toIsbn10($isbn) ?? $isbn, Isbn::toIsbn13($isbn) ?? $isbn],
+                [Isbn::toIsbn10($isbn) ?? $isbn, Isbn::toIsbn13($isbn) ?? $isbn],
             )
             ->update([
                 'book_id' => $bookId,
@@ -190,14 +189,13 @@ final class CanonicalBookRepository
      */
     public function authorIds(int $bookId): array
     {
-        return array_values(DB::table('book_authors')
+        return [...DB::table('book_authors')
             ->where('book_id', $bookId)
             ->where('role', CanonicalAuthor::AUTHOR)
             ->orderBy('position')
             ->orderBy('author_id')
             ->get(['author_id'])
-            ->map(static fn (mixed $row): int => DatabaseRow::from($row)->int('author_id'))
-            ->all());
+            ->map(static fn (mixed $row): int => DatabaseRow::from($row)->int('author_id'))];
     }
 
     public function credit(int $bookId, int $authorId, string $role, int $position): void
@@ -227,7 +225,7 @@ final class CanonicalBookRepository
     {
         return array_map(
             static fn (mixed $value): mixed => is_array($value)
-                ? PostgresTextArray::encode(array_values(array_filter($value, is_string(...))))
+                ? PostgresTextArray::encode(array_filter($value, is_string(...)))
                 : $value,
             $columns,
         );

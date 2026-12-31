@@ -48,7 +48,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
     public static function parseProductPage(string $content): ParsedProduct
     {
         $json = new Crawler($content)->filter('[data-product]');
-        $product = Value::items(json_decode($json->count() > 0 ? (string) $json->attr('data-product') : '', true));
+        $product = Value::items(json_decode($json->attr('data-product', '') ?? '', true));
         $features = self::features($product['features'] ?? null);
 
         $coverType = $features['Įrišimas'] ?? null;

@@ -44,6 +44,41 @@ final class DatabaseRowTest extends TestCase
         $this->row(true)->nullableString('v');
     }
 
+    #[DataProvider('numbers')]
+    public function testNullableFloatReadsPostgresSpellings(mixed $value, ?float $expected): void
+    {
+        self::assertSame($expected, $this->row($value)->nullableFloat('v'));
+    }
+
+    /**
+     * @return iterable<string, array{mixed, float|null}>
+     */
+    public static function numbers(): iterable
+    {
+        yield 'null' => [null, null];
+        yield 'integer' => [12, 12.0];
+        yield 'float' => [1.5, 1.5];
+        yield 'numeric' => ['12.50', 12.5];
+    }
+
+    #[DataProvider('notNumbers')]
+    public function testFloatNamesTheColumnWithoutANumber(mixed $value, string $message): void
+    {
+        $this->expectException(UnexpectedValueException::class);
+        $this->expectExceptionMessageIsOrContains($message);
+
+        $this->row($value)->float('v');
+    }
+
+    /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function notNumbers(): iterable
+    {
+        yield 'null' => [null, 'Database column v must contain number.'];
+        yield 'text' => ['abc', 'Database column v must contain number or null.'];
+    }
+
     #[DataProvider('booleans')]
     public function testNullableBoolReadsPostgresSpellings(mixed $value, ?bool $expected): void
     {

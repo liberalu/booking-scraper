@@ -124,16 +124,18 @@ final readonly class CanonicalBookUpsertService
     {
         $byIsbn = $record->isbns === []
             ? null
-            : $this->books->idByIsbns(array_map(strval(...), array_keys($record->isbns)));
+            : $this->books->idByIsbns(array_keys($record->isbns));
         $byCode = $record->libisCode === null ? null : $this->books->idByLibisCode($record->libisCode);
         if ($byIsbn !== null && $record->parentLibisCode !== null && $this->books->get($byIsbn)->libis_code !== null) {
             // A volume may list the ISBN of the whole work, which is another library record.
             return $byCode;
         }
 
-        return $byIsbn !== null && $byCode !== null && $byIsbn !== $byCode
-            ? $this->absorbBookWithoutCode($byIsbn, $byCode)
-            : $byIsbn ?? $byCode;
+        if ($byCode === null) {
+            return $byIsbn;
+        }
+
+        return $byIsbn === null ? $byCode : $this->absorbBookWithoutCode($byIsbn, $byCode);
     }
 
     /**
@@ -165,7 +167,7 @@ final readonly class CanonicalBookUpsertService
      */
     private function freeIsbns(int $bookId, array $isbns): array
     {
-        foreach ($this->books->isbnsOfOtherLibraryRecords($bookId, array_map(strval(...), array_keys($isbns))) as $taken) {
+        foreach ($this->books->isbnsOfOtherLibraryRecords($bookId, array_keys($isbns)) as $taken) {
             unset($isbns[$taken], $isbns[Isbn::toIsbn10($taken) ?? ''], $isbns[Isbn::toIsbn13($taken) ?? '']);
         }
 

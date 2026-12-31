@@ -13,9 +13,12 @@ use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 use RuntimeException;
+use Symfony\Component\Process\Process;
 
 final class CrawlSpawner implements RunLauncher
 {
+    private const int POSTGRES_PORT = 5432;
+
     public function spawn(
         string $phase,
         string $shop,
@@ -202,65 +205,31 @@ final class CrawlSpawner implements RunLauncher
      * @param  list<string>  $cmd
      * @param  array<string, string>  $environment
      */
-    private function detach(array $cmd, string $log, array $environment = []): ?int
+    private function detach(array $cmd, string $log, array $environment): int
     {
-        $quoted = implode(' ', array_map(
-            escapeshellarg(...),
-            $cmd,
-        ));
         // The redirection below fails inside the backgrounded subshell, so a
         // log directory the process cannot write to would still yield a pid —
         // a crawl that never started, reported as spawned. Check up front.
         $dir = dirname($log);
-        if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
-            throw new RuntimeException("Spawn log directory {$dir} could not be created");
-        }
+        @mkdir($dir, 0700, true);
         if (!is_writable($dir)) {
-            throw new RuntimeException("Spawn log directory {$dir} is not writable by " . get_current_user());
+            throw new RuntimeException(sprintf('Spawn log directory %s is not writable by %s', $dir, get_current_user()));
         }
         $script = sprintf(
             'nohup %s >> %s 2>&1 & echo $!',
-            $quoted,
+            implode(' ', array_map(escapeshellarg(...), $cmd)),
             escapeshellarg($log),
         );
 
-        $descriptors = [
-            1 => ['pipe', 'w'],
-            2 => ['pipe', 'w'],
-        ];
-        $inherited = getenv();
-        $process = @proc_open(
-            ['/bin/sh', '-c', $script],
-            $descriptors,
-            $pipes,
-            null,
-            [...$inherited, ...$environment],
-        );
-        if (!is_resource($process)) {
-            throw new RuntimeException('Could not spawn a crawl process');
-        }
-        $out = trim((string) stream_get_contents($pipes[1]));
-        $err = trim((string) stream_get_contents($pipes[2]));
-        foreach ($pipes as $pipe) {
-            fclose($pipe);
-        }
-        $status = proc_close($process);
-        if ($status !== 0) {
-            throw new RuntimeException(
-                'Crawl spawn failed' . ($err !== '' ? ": {$err}" : ''),
-            );
-        }
+        // Left to itself, Process passes on only what $_SERVER repeats, which in a web request is not everything.
+        $environment = [...getenv(), ...$environment];
 
-        return ctype_digit($out) ? (int) $out : null;
+        return (int) Process::fromShellCommandline($script, env: $environment)->mustRun()->getOutput();
     }
 
     private function phpBinary(): string
     {
-        $configured = getenv('CRAWLER_PHP_BINARY');
-        if (is_string($configured) && $configured !== '' && is_executable($configured)) {
-            return $configured;
-        }
-        foreach (['/opt/homebrew/opt/php@8.6/bin/php', PHP_BINARY] as $candidate) {
+        foreach ([(string) getenv('CRAWLER_PHP_BINARY'), '/opt/homebrew/opt/php@8.6/bin/php', PHP_BINARY] as $candidate) {
             if (is_executable($candidate)) {
                 return $candidate;
             }
@@ -295,13 +264,6 @@ final class CrawlSpawner implements RunLauncher
 
     private function configurationPort(mixed $value): int
     {
-        if (is_int($value)) {
-            return $value;
-        }
-        if (is_string($value) && ctype_digit($value)) {
-            return (int) $value;
-        }
-
-        return 5432;
+        return is_numeric($value) ? (int) $value : self::POSTGRES_PORT;
     }
 }

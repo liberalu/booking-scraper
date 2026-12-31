@@ -65,6 +65,7 @@ final class ShopBookConditionTest extends TestCase
         yield ['Man skauda (KNYG A SU DEFEKTAIS)', ShopBookCondition::Used, 'Man skauda'];
         yield ['Kudos (knyga su defektais', ShopBookCondition::Used, 'Kudos'];
         yield ['Aš (nedideli viršelio defektai)', ShopBookCondition::Used, 'Aš'];
+        yield ['(su defektais) Kudos', ShopBookCondition::Used, 'Kudos'];
         yield ['Produkto defektai', ShopBookCondition::New, 'Produkto defektai'];
         yield ['(su defektu)', ShopBookCondition::Used, '(su defektu)'];
     }

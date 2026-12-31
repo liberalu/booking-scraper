@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Library;
 
 use App\DTO\FieldChange;
+use App\DTO\ScrapedBook;
 use App\Models\Shop;
 use App\Models\ShopBook;
 use App\Services\Books\ShopBookUpsertService;
@@ -228,6 +229,36 @@ final class ShopBookUpsertServiceFieldsTest extends TestCase
         ]);
 
         self::assertEquals([FieldChange::between('isbn', null, '9780306406157')], $result->changes);
+    }
+
+    public function testANewIsbnIsReportedAfterTheOtherChanges(): void
+    {
+        $this->upsert();
+
+        $result = $this->repo->upsert($this->shopId, self::URL, 'Kitas', [
+            'author' => 'Ona Onaitė',
+            'isbn' => '9780306406157',
+        ]);
+
+        self::assertSame(['title', 'author', 'isbn'], array_column($result->changes, 'field'));
+    }
+
+    public function testStoresWhatThePageSaysBesidesTheTrackedFields(): void
+    {
+        $columns = [
+            'image_url' => 'https://fields.test/a.jpg',
+            'categories' => ['Romanai'],
+            'price' => '9.99',
+            'price_original' => '12.99',
+            'planned_availability_date' => '2027-01-18',
+            'rating' => '4.5',
+            'review_count' => 10,
+        ];
+
+        self::assertSame($columns, ScrapedBook::from([
+            ...$columns,
+            'categories' => [7, 'Romanai'],
+        ])->untrackedColumns());
     }
 
     /**

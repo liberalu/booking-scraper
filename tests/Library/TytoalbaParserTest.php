@@ -25,8 +25,8 @@ final class TytoalbaParserTest extends TestCase
     public function testDecodesSitemapEntities(): void
     {
         self::assertSame(
-            ['https://www.tytoalba.lt/x?a=1&b=2'],
-            Parser::parseSitemapUrls('<url><loc> https://www.tytoalba.lt/x?a=1&amp;b=2 </loc></url>'),
+            ["https://www.tytoalba.lt/x?a=1&b='2'"],
+            Parser::parseSitemapUrls('<url><loc> https://www.tytoalba.lt/x?a=1&amp;b=&apos;2&apos; </loc></url>'),
         );
     }
 
@@ -112,10 +112,20 @@ final class TytoalbaParserTest extends TestCase
     {
         $data = Parser::parseProductPage(
             '<h1>X</h1><div class="product-attributes"><div data-attribute-name="Autorius">'
-            . '<div class="product-attribute-value"><span class="db">Jonas O\'Brien</span><span class="db">Ona</span></div></div></div>',
+            . '<div class="product-attribute-value"><span class="db">Jonas O\'Brien</span><span class="db"> </span><span class="db">Ona</span></div></div></div>',
         )->fields;
 
         self::assertSame("Jonas O'Brien, Ona", $data['author']);
+    }
+
+    public function testANamelessCrumbIsNoCategory(): void
+    {
+        $data = Parser::parseProductPage(
+            '<h1>X</h1><script type="application/ld+json">{"@type":"BreadcrumbList","itemListElement":'
+            . '[{"item":{"name":"Pradžia"}},{"item":{}},{"item":{"name":"Knygos"}},{"item":{"name":"X"}}]}</script>',
+        )->fields;
+
+        self::assertSame(['Knygos'], $data['categories']);
     }
 
     #[DataProvider('damagedCodes')]

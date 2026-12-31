@@ -22,7 +22,7 @@ final class Isbn
     {
         $cleaned = self::normalize($raw);
 
-        return preg_match('/^(?:\d{9}[\dX]|\d{13})$/D', $cleaned) === 1 ? $cleaned : null;
+        return preg_match('/^(?:\d{9}[\dX]|\d{13})$/', $cleaned) === 1 ? $cleaned : null;
     }
 
     /**

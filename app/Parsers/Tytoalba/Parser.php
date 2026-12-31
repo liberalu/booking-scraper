@@ -80,7 +80,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             'image_url' => Html::text($product['image'] ?? null),
             'categories' => $categories,
             'year' => preg_match('/\d{4}/', $year, $m) === 1 ? (int) $m[0] : null,
-            'pages' => preg_match('/^\d+/', $pages, $m) === 1 ? (int) $m[0] : null,
+            'pages' => Html::firstInteger('/(\d+)/', $pages),
             'author' => $attributes['Autorius'] ?? null,
             'cover_type' => $coverType,
             'format' => CoverType::toFormat($coverType) ?? 'book',

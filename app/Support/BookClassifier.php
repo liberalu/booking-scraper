@@ -24,9 +24,8 @@ final class BookClassifier
     /**
      * Shelves that mix goods with real books: only a book ISBN tells them apart.
      */
-    private const array NON_BOOK_WITHOUT_ISBN_CATEGORY_KEYWORDS = [self::STATIONERY_CATEGORY];
-
     private const string STATIONERY_CATEGORY = 'darbo knygos ir kalendoriai';
+
     private const string TAROT_CATEGORY = 'taro ir orakulo kortos';
 
     /**
@@ -109,7 +108,7 @@ final class BookClassifier
             $categories,
             $validIsbn
                 ? self::NON_BOOK_CATEGORY_KEYWORDS
-                : [...self::NON_BOOK_CATEGORY_KEYWORDS, ...self::NON_BOOK_WITHOUT_ISBN_CATEGORY_KEYWORDS],
+                : [...self::NON_BOOK_CATEGORY_KEYWORDS, self::STATIONERY_CATEGORY],
         );
         $author = $data['author'] ?? null;
         $hasAuthor = is_string($author) && trim($author) !== '';

@@ -10,6 +10,7 @@ use App\Support\Database;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TestDatabase;
 
@@ -36,7 +37,8 @@ final class DiscoveredUrlUnreachableTest extends TestCase
         DB::rollBack();
     }
 
-    public function testThree404sDelistTheBookAndA200BringsItBack(): void
+    #[DataProvider('goneStatuses')]
+    public function testThreeMissesDelistTheBookAndA200BringsItBack(int $status): void
     {
         $url = 'https://unreachable.test/gone';
         $bookId = DB::table('shop_books')->insertGetId([
@@ -63,19 +65,28 @@ final class DiscoveredUrlUnreachableTest extends TestCase
         ]);
         $urls = new DiscoveredUrlService();
 
-        $urls->markUnreachable($this->shopId, $url, 404);
-        $urls->markUnreachable($this->shopId, $url, 404);
+        $urls->markUnreachable($this->shopId, $url, $status);
+        $urls->markUnreachable($this->shopId, $url, $status);
         self::assertTrue((bool) DB::table('shop_books')->where('id', $bookId)->value('is_active'), 'two misses are not yet gone');
 
-        $row = $urls->markUnreachable($this->shopId, $url, 404);
+        $row = $urls->markUnreachable($this->shopId, $url, $status);
         self::assertNotNull($row);
         self::assertSame('unreachable', $row->url_type);
-        self::assertSame(404, $row->last_http_status);
+        self::assertSame($status, $row->last_http_status);
         self::assertTrue(DB::table('shop_books')->where('id', $bookId)->where('is_active', false)->exists());
 
         $back = $urls->linkToShopBook($this->shopId, $url, $bookId);
         self::assertSame('product', $back->url_type);
         self::assertSame(0, $back->fail_count);
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function goneStatuses(): iterable
+    {
+        yield 'not found' => [404];
+        yield 'gone' => [410];
     }
 
     public function testAProductPageThatStopsBeingAProductCountsAsAMiss(): void

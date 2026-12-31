@@ -76,8 +76,11 @@ final readonly class ShopBookUpsertService
         }
 
         $byUrl = $this->shopBooks->findByUrl($shopId, $url);
-        if (!$bySku instanceof ShopBook || !$byUrl instanceof ShopBook) {
-            return $byUrl ?? $bySku;
+        if (!$byUrl instanceof ShopBook) {
+            return $bySku;
+        }
+        if (!$bySku instanceof ShopBook) {
+            return $byUrl;
         }
 
         $this->logger->warning(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\Models\Book;
 use App\Models\CronJob;
 use App\Models\DiscoveredUrl;
 use App\Models\Price;
@@ -54,6 +55,7 @@ final class ModelAttributesTest extends TestCase
         yield 'cron job enabled' => [CronJob::class, 'enabled', 1, true];
         yield 'url fail count' => [DiscoveredUrl::class, 'fail_count', '3', 3];
         yield 'price in stock' => [Price::class, 'in_stock', 0, false];
+        yield 'book languages' => [Book::class, 'languages', 'lietuvių', ['lietuvių']];
         yield 'run urls total' => [ScrapeRun::class, 'urls_total', '12', 12];
     }
 

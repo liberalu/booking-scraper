@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Library;
 
+use App\DTO\CanonicalRecord;
+use App\Models\Book;
 use App\Models\ShopBook;
 use App\Repositories\CanonicalBookRepository;
 use App\Repositories\DatabaseRow;
@@ -74,6 +76,17 @@ final class CanonicalBookUpsertServiceTest extends TestCase
         ]];
         yield 'blank isbn' => [['', self::ISBN], [
             self::ISBN => 'unknown',
+        ]];
+        yield 'a mistyped short form does not change the type' => [[
+            [
+                'isbn' => '9780306406157',
+                'type' => 'ebook',
+            ],
+            '0306406150',
+        ], [
+            '9780306406157' => 'ebook',
+            '0306406152' => 'isbn10',
+            '0306406150' => 'unknown',
         ]];
         yield 'the first mention sets the type' => [[
             [
@@ -322,7 +335,51 @@ final class CanonicalBookUpsertServiceTest extends TestCase
     {
         yield 'after the author' => ['Istorija', 'Istorija, Teodoras (1784–1864). Istorija, T. 5', 'Istorija, T. 5'];
         yield 'without an author' => ['Lietuvos balsai', 'Lietuvos balsai, 2 diskas', 'Lietuvos balsai, 2 diskas'];
+        yield 'a title that only starts the same' => ['Istorija', 'Testinis, T. Istorija ir mitai, T. 5', 'Testinis, T. Istorija ir mitai, T. 5'];
         yield 'another title' => ['Kita', 'Testinis, T. Istorija, T. 5', 'Testinis, T. Istorija, T. 5'];
+    }
+
+    public function testAVolumeCreditsTheAuthorsOfItsWorkOnce(): void
+    {
+        $author = [
+            'name' => 'Testinis, Teodoras',
+        ];
+        $this->upsert([
+            'libis_code' => 'TEST-WORK',
+            'authors' => [$author],
+        ]);
+
+        $volumeId = $this->upsert([
+            'libis_code' => 'TEST-VOLUME-5',
+            'parent_libis_code' => 'TEST-WORK',
+            'authors' => [$author, $author + [
+                'role' => 'translator',
+                'position' => 3,
+            ]],
+        ]);
+
+        self::assertSame(
+            [['author', 0], ['translator', 3]],
+            array_map(static fn (array $credit): array => [$credit['role'], $credit['position']], $this->authors($volumeId)),
+        );
+    }
+
+    public function testAWorkWithItsOwnRecordWinsOverOneMergedUnderTheSameCode(): void
+    {
+        $workId = $this->upsert([
+            'libis_code' => 'TEST-WORK',
+            'authors' => [[
+                'name' => 'Testinis, Teodoras',
+            ]],
+        ]);
+        new CanonicalBookRepository()->keepMergedLibisCode($this->upsert([]), 'TEST-WORK');
+
+        $volumeId = $this->upsert([
+            'libis_code' => 'TEST-VOLUME-5',
+            'parent_libis_code' => 'TEST-WORK',
+        ]);
+
+        self::assertSame($this->authors($workId), $this->authors($volumeId));
     }
 
     public function testAVolumeOfAnUnknownWorkKeepsItsCitationAsTheTitle(): void
@@ -474,6 +531,122 @@ final class CanonicalBookUpsertServiceTest extends TestCase
                 DB::table('publishers')->where('id', $row->int('publisher_id'))->value('name'),
             );
         }
+    }
+
+    public function testAShopsRecordOfALibraryBookKeepsNoMergedCode(): void
+    {
+        $bookId = $this->upsert([
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+        ]);
+
+        self::assertSame($bookId, $this->upsert([
+            'isbns' => [self::ISBN],
+        ]));
+        self::assertFalse(DB::table('book_merged_libis_codes')->where('book_id', $bookId)->exists());
+    }
+
+    public function testTheLibrarysRecordIsKept(): void
+    {
+        $bookId = $this->upsert([
+            'unimarc' => '010  $a978-609',
+        ]);
+
+        self::assertSame('010  $a978-609', DB::table('book_library_records')->where('book_id', $bookId)->value('unimarc'));
+    }
+
+    public function testAnAbsorbedBookBringsAllItsIsbns(): void
+    {
+        $libraryId = $this->upsert([
+            'data_source' => 'ibiblioteka',
+            'libis_code' => 'TEST-LIBIS-1',
+        ]);
+        $this->upsert([
+            'isbns' => [self::ISBN, '9791032305690'],
+        ]);
+
+        $this->upsert([
+            'data_source' => 'ibiblioteka',
+            'libis_code' => 'TEST-LIBIS-1',
+            'isbns' => [self::ISBN],
+        ]);
+
+        self::assertSame($libraryId, DB::table('book_isbns')->where('isbn', '9791032305690')->value('book_id'));
+    }
+
+    public function testAShortIsbnTakesAlongTheListingThatWritesTheLongOne(): void
+    {
+        $formerId = $this->upsert([]);
+        $books = new CanonicalBookRepository();
+        $books->assignIsbn($formerId, '0306406152', 'isbn10');
+
+        $shopBookId = $this->linkedShopBook($formerId, self::OTHER_ISBN);
+        $bookId = $this->upsert([]);
+
+        $books->assignIsbn($bookId, '0306406152', 'isbn10');
+
+        self::assertSame($bookId, DB::table('shop_books')->where('id', $shopBookId)->value('book_id'));
+    }
+
+    public function testAnAssignedIsbnLeavesTheBookThatHadIt(): void
+    {
+        $this->upsert([
+            'isbns' => [self::ISBN],
+        ]);
+        $bookId = $this->upsert([]);
+
+        new CanonicalBookRepository()->assignIsbn($bookId, self::ISBN, 'ebook');
+
+        self::assertSame($bookId, DB::table('book_isbns')->where('isbn', self::ISBN)->value('book_id'));
+    }
+
+    public function testOnlyTextIsStoredInATextColumn(): void
+    {
+        $bookId = new CanonicalBookRepository()->create([
+            'title' => 'Knyga',
+            'data_source' => 'manual',
+            'subjects' => ['Romanai', 7, 'Poezija'],
+        ]);
+
+        self::assertSame(['Romanai', 'Poezija'], Book::query()->findOrFail($bookId)->getAttribute('subjects'));
+    }
+
+    public function testBlankAuthorsAndTextsAreLeftOutOfARecord(): void
+    {
+        $record = CanonicalRecord::from([
+            'authors' => ['junk', [
+                'name' => ' ',
+            ], [
+                'name' => ' Testinis, Jonas ',
+            ]],
+            'subjects' => [7, ' ', ' Romanai '],
+        ]);
+
+        self::assertSame(['Romanai'], $record->columns['subjects']);
+        self::assertSame([0], array_keys($record->authors));
+        self::assertSame('Testinis, Jonas', $record->authors[0]->name);
+    }
+
+    public function testAnAuthorsCodeCountsMoreThanTheName(): void
+    {
+        $coded = [
+            'name' => 'Testinis, Jonas',
+            'libis_code' => 'TEST-AUTHOR-1',
+        ];
+        $this->upsert([
+            'authors' => [$coded, [
+                'name' => 'Testinis, Petras',
+            ]],
+        ]);
+
+        $bookId = $this->upsert([
+            'authors' => [[
+                ...$coded,
+                'name' => 'Testinis, Petras',
+            ]],
+        ]);
+
+        self::assertSame(['Testinis, Jonas'], array_column($this->authors($bookId), 'name'));
     }
 
     public function testANewAuthorIsStoredNormalised(): void

@@ -32,7 +32,7 @@ final class BookListReadRepository
             ->loadMin('newCopies', 'price')
             ->loadMax('newCopies', 'price');
 
-        return new Page(array_values($books->all()), $total, $input->page, $input->perPage);
+        return new Page([...$books], $total, $input->page, $input->perPage);
     }
 
     /**

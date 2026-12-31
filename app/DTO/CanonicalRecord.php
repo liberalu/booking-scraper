@@ -88,12 +88,10 @@ final readonly class CanonicalRecord
      */
     public function volumeTitle(string $workTitle): ?string
     {
-        if ($this->volumeCitation === null) {
-            return null;
-        }
-        $at = strrpos(self::CITATION_BREAK . $this->volumeCitation, self::CITATION_BREAK . $workTitle . ',');
+        $citation = self::CITATION_BREAK . $this->volumeCitation;
+        $at = strrpos($citation, self::CITATION_BREAK . $workTitle . ',');
 
-        return $at === false ? null : substr($this->volumeCitation, $at);
+        return $at === false ? null : substr($citation, $at + strlen(self::CITATION_BREAK));
     }
 
     /**

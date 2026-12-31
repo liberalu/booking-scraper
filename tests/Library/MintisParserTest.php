@@ -101,6 +101,41 @@ final class MintisParserTest extends TestCase
         ], $parsed);
     }
 
+    public function testTheFullerFieldWinsAndABlankOneIsIgnored(): void
+    {
+        $parsed = Parser::parseProductPage($this->page([
+            'name' => 'Knyga',
+            'description' => 'Ilgai',
+            'description_short' => 'Trumpai',
+            'price_without_reduction' => 10,
+            'features' => [
+                [
+                    'name' => 'Autorius',
+                    'value' => 'Pirmas',
+                ],
+                [
+                    'name' => 'Autorius',
+                    'value' => ' ',
+                ],
+                [
+                    'name' => 'ISBN / EAN',
+                    'value' => '4777000008638',
+                ],
+                [
+                    'name' => 'ean13',
+                    'value' => '9786099520612',
+                ],
+            ],
+        ]))->fields;
+
+        $this->assertFields([
+            'author' => 'Pirmas',
+            'description' => 'Ilgai',
+            'price_original' => null,
+            'isbn' => '9786099520612',
+        ], $parsed);
+    }
+
     #[DataProvider('sparseProducts')]
     public function testASparsePageIsABookUnlessItIsKnownToBeSomethingElse(string $name, string $category, ?string $code, string $type): void
     {

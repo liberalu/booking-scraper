@@ -59,10 +59,12 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             ];
         });
 
-        preg_match_all('/[?&]cntnt01page=(\d+)">\d+</', $content, $pages);
-        $lastPage = max([0, ...array_map(intval(...), $pages[1])]);
+        $pageLinks = preg_match_all('/[?&]cntnt01page=(\d+)">\d+</', $content, $pages);
 
-        return ParsedListing::of(array_values(array_filter($products, static fn (array $product): bool => $product['url'] !== '')), $lastPage > 0 ? $lastPage * self::PAGE_SIZE : null);
+        return ParsedListing::of(
+            array_values(array_filter($products, static fn (array $product): bool => $product['url'] !== '')),
+            $pageLinks > 0 ? intval(max($pages[1]) * self::PAGE_SIZE) : null,
+        );
     }
 
     public static function parseProductPage(string $content): ParsedProduct
@@ -71,8 +73,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         $book = $page->filter('.book_data');
         // "Iš anglų kalbos vertė X<br>15x22x3 cm, 336 p., kietas viršelis,<br>Jotema, 2014 m.<div>ISBN …</div>"
         $specs = $book->filter('.desc');
-        $lines = $specs->count() > 0 ? self::lines($specs->html()) : [];
-        $text = implode("\n", $lines);
+        $text = $specs->count() > 0 ? self::lines($specs->html()) : '';
         [$price, $original] = self::prices($book->filter('.controls .price'));
         $cover = $page->filter('.book_cover a.fancy');
         $description = $book->filter('.block-tabs .collapsable');
@@ -89,7 +90,7 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
             'publisher' => self::PUBLISHER,
             'image_url' => $cover->count() > 0 ? self::BASE_URL . $cover->attr('href') : null,
             'categories' => array_values(array_diff(
-                $page->filter('.s-menu-nav li a')->each(static fn (Crawler $link): string => trim($link->text())),
+                $page->filter('.s-menu-nav li a')->each(static fn (Crawler $link): string => $link->text()),
                 self::GROUPING_CATEGORIES,
             )),
             'year' => Html::firstInteger('/\b((?:19|20)\d{2})\s*m\./u', $text),
@@ -121,17 +122,8 @@ final class Parser implements DiscoveryParser, ProductParser, StatesOriginalPric
         return [array_last($values), count($values) > 1 ? $values[0] : null];
     }
 
-    /**
-     * @return list<string>
-     */
-    private static function lines(string $html): array
+    private static function lines(string $html): string
     {
-        $text = strip_tags((string) preg_replace('~<br\s*/?>|</?div>~', "\n", $html));
-        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
-        return array_values(array_filter(
-            array_map(trim(...), explode("\n", $text)),
-            static fn (string $line): bool => $line !== '',
-        ));
+        return html_entity_decode(strip_tags((string) preg_replace('~<br\s*/?>|</?div>~', "\n", $html)));
     }
 }

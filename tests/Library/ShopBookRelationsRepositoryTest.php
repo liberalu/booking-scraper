@@ -57,6 +57,16 @@ final class ShopBookRelationsRepositoryTest extends TestCase
         ], $this->positions());
     }
 
+    public function testAPageWithoutAttributesCostsNoQuery(): void
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        new ShopBookRelationsRepository()->syncAttributes($this->bookId, []);
+        DB::disableQueryLog();
+
+        self::assertSame([], DB::getQueryLog());
+    }
+
     #[DataProvider('attributeValues')]
     public function testAttributeValuesAreStoredAsText(mixed $value, ?string $expected): void
     {

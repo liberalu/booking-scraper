@@ -36,6 +36,16 @@ final class PostgresTextArrayLiteralTest extends TestCase
         yield 'text that only ends with a brace' => ['Romanas {II}', ['Romanas {II}']];
     }
 
+    public function testOnlyANullableColumnStaysNull(): void
+    {
+        $book = new ShopBook();
+        $nullable = new PostgresTextArray('nullable');
+
+        self::assertSame([], new PostgresTextArray()->get($book, 'categories', null, []));
+        self::assertNull($nullable->get($book, 'categories', null, []));
+        self::assertSame(['Romanai'], $nullable->get($book, 'categories', '{Romanai}', []));
+    }
+
     /**
      * @param list<string>|string|null $value
      */

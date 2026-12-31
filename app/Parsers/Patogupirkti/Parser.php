@@ -22,14 +22,14 @@ final class Parser implements DiscoveryParser, ProductParser
     private const string SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
     private const string CARD_OPEN = '/<div\s+class="product"[^>]*>/i';
     private const string CARD_LINK = '/href="(https?:\/\/www\.patogupirkti\.lt\/knyga\/[^"]+\.html)"/i';
-    private const string CARD_TITLE = '/<h5\b[^>]*>\s*<a\b[^>]*>(.*?)<\/a>\s*<\/h5>/si';
+    private const string CARD_TITLE = '/<h5\b[^>]*>\s*<a\b[^>]*>.*?<\/a>\s*<\/h5>/si';
     private const string CARD_TRACKING_ID = '/trackProductClick\(\s*product_tracking_data_(\d+)\b/';
     private const string TRACKING_DATA = '/var\s+product_tracking_data_(\d+)\s*=\s*(\{.*?\})\s*;/s';
     private const string PRICE_VALUE = '/([\d ]+[.,]\d+)\s*(?:<[^>]+>)?\s*€/u';
     private const string NEW_PRICE = '/<div\s+class="new-price"[^>]*>(.*?)<\/div>/si';
     private const string OLD_PRICE = '/<strong[^>]*\bclass="[^"]*\bold-price\b[^"]*"[^>]*>(.*?)<\/strong>/si';
-    private const string REGULAR_PRICE = '/<div\s+class="pp-price__regular"[^>]*>(.*?)<\/div>/si';
-    private const string REGISTERED_PRICE = '/<span\s+class="pp-price__main"[^>]*>(.*?)<\/span>/si';
+    private const string REGULAR_PRICE = '/<div\s+class="pp-price__regular"[^>]*>.*?<\/div>/si';
+    private const string REGISTERED_PRICE = '/<span\s+class="pp-price__main"[^>]*>.*?<\/span>/si';
     private const string SOLD_OUT = '/<div\s+class="price-wrapper"[^>]*>\s*<p\b[^>]*>\s*Išparduota\s*<\/p>/iu';
     private const string STOCK = '/<div\s+class="(instock|outstock)\s+stock-status\b[^"]*"[^>]*>(.*?)<\/div>/si';
     private const string IN_STOCK = '/(?:^|\/)InStock$/i';
@@ -122,7 +122,7 @@ final class Parser implements DiscoveryParser, ProductParser
 
             $title = Html::singleLine(Value::scalarString($data['name'] ?? null));
             if ($title === null && preg_match(self::CARD_TITLE, $card, $heading) === 1) {
-                $title = Html::singleLine(strip_tags($heading[1]));
+                $title = Html::singleLine(strip_tags($heading[0]));
             }
             if ($title === null) {
                 continue;
@@ -142,7 +142,7 @@ final class Parser implements DiscoveryParser, ProductParser
             $regularPrice = self::priceWithoutRegistration($card);
             if ($regularPrice !== null) {
                 $registeredPrice = preg_match(self::REGISTERED_PRICE, $card, $registered) === 1
-                    ? self::normalizePrice(Html::singleLine(strip_tags($registered[1])))
+                    ? self::normalizePrice(Html::singleLine(strip_tags($registered[0])))
                     : null;
                 $price = $registeredPrice ?? $regularPrice;
                 $priceOriginal = $registeredPrice === null ? null : $regularPrice;
@@ -476,7 +476,7 @@ final class Parser implements DiscoveryParser, ProductParser
             return null;
         }
 
-        $text = Html::singleLine(strip_tags($regular[1]));
+        $text = Html::singleLine(strip_tags($regular[0]));
 
         return $text !== null && str_starts_with($text, 'Be registracijos')
             ? self::normalizePrice($text)

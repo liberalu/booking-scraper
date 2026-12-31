@@ -89,6 +89,16 @@ final class KitosknygosParserTest extends TestCase
         self::assertSame('non_book', $parsed['type']);
     }
 
+    public function testReadsACoverInCapitalsAndTrimsTheDescription(): void
+    {
+        $parsed = Parser::parseProductPage(
+            '<div class="knyga"><p class="duomenys">romanas / KIETI VIRŠELIAI</p><div class="anotacija"> <p>Apie</p> </div></div>',
+        )->fields;
+
+        self::assertSame('KIETI VIRŠELIAI', $parsed['cover_type']);
+        self::assertSame('<p>Apie</p>', $parsed['description']);
+    }
+
     #[DataProvider('urls')]
     public function testCollectsPublishedBooksOnly(string $path, bool $collected): void
     {

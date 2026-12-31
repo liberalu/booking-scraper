@@ -22,6 +22,8 @@ final class CronPresenterTest extends TestCase
         yield 'seconds' => [59.9, '59s'];
         yield 'whole minutes' => [120.0, '2m'];
         yield 'minutes and seconds' => [125.0, '2m 5s'];
+        yield 'just under two hours' => [7199.0, '1h 59m'];
+        yield 'just over an hour' => [3600.0, '1h'];
         yield 'whole hours' => [7205.0, '2h'];
         yield 'hours and minutes' => [7265.0, '2h 1m'];
     }
@@ -38,6 +40,7 @@ final class CronPresenterTest extends TestCase
 
         self::assertSame('—', CronPresenter::countdown(null, $now));
         self::assertSame('in < 1m', CronPresenter::countdown($now->copy()->addSeconds(59), $now));
+        self::assertSame('in 1m', CronPresenter::countdown($now->copy()->addSeconds(60), $now));
         self::assertSame('in 2m', CronPresenter::countdown($now->copy()->addSeconds(125), $now));
         self::assertSame('in 1h 1m', CronPresenter::countdown($now->copy()->addSeconds(3661), $now));
     }

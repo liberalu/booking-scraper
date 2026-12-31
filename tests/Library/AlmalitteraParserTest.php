@@ -322,6 +322,7 @@ final class AlmalitteraParserTest extends TestCase
     {
         yield 'no space' => ['Radybos. E.knyga', 'ebook'];
         yield 'space' => ['Radybos. E. knyga', 'ebook'];
+        yield 'word ending in an accented letter and e' => ['Pasaka apiųe. knyga vaikams', 'book'];
         yield 'word ending in e' => ['Pasaka apie. Knyga vaikams', 'book'];
     }
 
