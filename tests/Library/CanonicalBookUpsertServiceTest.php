@@ -310,6 +310,7 @@ final class CanonicalBookUpsertServiceTest extends TestCase
             'data_source' => 'ibiblioteka',
             'libis_code' => 'TEST-VOLUME-5',
             'parent_libis_code' => 'TEST-WORK',
+            'parent_record_code' => 'TEST-STALE',
             'isbns' => [self::ISBN],
             'authors' => [[
                 'name' => 'Testinė, Reda',
